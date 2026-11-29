@@ -332,6 +332,7 @@
           <option value="30">30分</option>
           <option value="45">45分</option>
           <option value="60">60分</option>
+          <option value="90">90分</option>
         </select>
       </div>
       <button class="gen-btn" id="genBtn" onclick="generateProgram()">プログラムを生成する</button>
@@ -1096,7 +1097,7 @@ async function generateProgram(){
   btn.disabled = true;
   resultEl.innerHTML = `<div class="loading">生成中です…</div>`;
 
-  const durationToCount = { "10": 3, "20": 5, "30": 6, "45": 8, "60": 10 };
+  const durationToCount = { "10": 3, "20": 5, "30": 6, "45": 8, "60": 10, "90": 14 };
   const itemCount = durationToCount[duration] || 5;
 
   // 候補種目リスト（スクリーニング系は除外し、一般エクササイズのみ）
