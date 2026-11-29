@@ -1186,7 +1186,11 @@ ${candidateList}
         sawItem = true;
         itemIndex++;
         const num = itemIndex;
-        let raw = p.replace(/^・\s*/, "");
+        // 1行目（種目名）はカードの中、2行目以降（解説）はカードの下に出す（評価と同じ形）
+        const itemText = p.replace(/^・\s*/, "");
+        const nlPos = itemText.indexOf("\n");
+        let raw = nlPos >= 0 ? itemText.slice(0, nlPos).trim() : itemText;
+        const itemDesc = nlPos >= 0 ? itemText.slice(nlPos + 1).trim() : "";
         const nameMatch = raw.match(/\*\*(.+?)\*\*/);
         const rawName = nameMatch ? nameMatch[1] : null;
         const matched = rawName ? allExercises.find(e => e.name_ja === rawName) : null;
@@ -1203,6 +1207,10 @@ ${candidateList}
           clickAttr = ` onclick="openDetailByName('${escapeAttr(matched.name_ja)}')" style="cursor:pointer;"`;
         }
         html += `<div class="gen-tl-item item"${clickAttr}><div class="gen-tl-badge item">${num}</div><div class="gen-tl-body"><div class="gen-item-body">${body}</div>${tagsHtml}</div></div>`;
+        if(itemDesc){
+          html += `</div>`; inTimeline = false;
+          html += `<div class="gen-para">${boldify(itemDesc, "gen-exname")}</div>`;
+        }
         return;
       }
       if(inTimeline){ html += `</div>`; inTimeline = false; }
