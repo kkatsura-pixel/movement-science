@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>姿勢角度テスト（試験用）</title>
+<!-- 試験用ページ 第1版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。 -->
+<style>
+  :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system, "Hiragino Sans", sans-serif; }
+  header { background:#1e3a17; color:#fff; padding:12px 16px; }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:4px 0 0; font-size:12px; opacity:.8; }
+  main { padding:12px 16px 40px; max-width:1100px; margin:0 auto; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  button, select { font-size:16px; padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.on { background:var(--warn); color:#fff; border-color:var(--warn); }
+  #status { font-size:13px; color:var(--sub); margin:6px 0 10px; min-height:1.2em; }
+  .layout { display:grid; grid-template-columns: 1fr; gap:12px; }
+  @media (min-width: 900px) { .layout { grid-template-columns: 3fr 2fr; } }
+  .stage { position:relative; background:#000; border-radius:10px; overflow:hidden; aspect-ratio: 4 / 3; }
+  .stage video, .stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  .mirror { transform: scaleX(-1); }
+  table { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; font-size:15px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; }
+  th { background:#ebe7da; font-size:13px; color:var(--sub); }
+  td.num { text-align:right; font-variant-numeric: tabular-nums; font-weight:600; width:70px; }
+  .note { font-size:12px; color:var(--sub); line-height:1.6; margin-top:10px; }
+  .frozen { outline:3px solid var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <h1>姿勢角度テスト（試験用）</h1>
+  <p>カメラの映像から関節の角度を表示します。映像は端末の外へ送りません。</p>
+</header>
+<main>
+  <div class="controls">
+    <button id="startBtn" class="primary">カメラを開始</button>
+    <button id="flipBtn">カメラ切替（前／後）</button>
+    <select id="modelSel" aria-label="モデル">
+      <option value="lite">軽い（Lite）</option>
+      <option value="full">標準（Full）</option>
+      <option value="heavy">重い（Heavy）</option>
+    </select>
+    <button id="freezeBtn">数字を止める</button>
+  </div>
+  <div id="status">「カメラを開始」を押してください。</div>
+  <div class="layout">
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="canvas"></canvas>
+    </div>
+    <div>
+      <table id="angleTable">
+        <thead><tr><th>関節</th><th>左</th><th>右</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <table id="extraTable" style="margin-top:10px">
+        <thead><tr><th>全体</th><th colspan="2">値</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="note">
+        ・角度は「カメラに映った平面上」の値です。横から撮れば曲げ伸ばし、正面から撮れば横への開きの目安になります。<br>
+        ・手首・肘・股関節・膝：まっすぐ＝0°、曲がるほど大きい値。<br>
+        ・肩：腕を体の横に下ろした状態＝0°、真上＝180°付近。<br>
+        ・足首：すねと足の裏（かかと→つま先）が直角＝0°。＋はつま先が上がる側（背屈）、−は下がる側（底屈）。<br>
+        ・前後（屈曲か伸展か）の向きは区別しません。<br>
+        ・点が見えにくいときは「—」になります。<br>
+        ・体幹の傾き・頭の前方：線と「垂直」との角度。頭の前方は横から撮ったときの目安です。<br>
+        ・肩・骨盤の高さ：左右を結ぶ線と「水平」との角度（＋は右が下がる）。正面から撮ったときだけ意味があります。
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ===== 角度の計算（カメラなしでも確かめられるよう、ここだけ独立させる） =====
+// 点の番号（MediaPipe Pose の33点のうち使うもの）
+const P = { NOSE:0, L_EAR:7, R_EAR:8, L_SH:11, R_SH:12, L_EL:13, R_EL:14, L_WR:15, R_WR:16,
+  L_IDX:19, R_IDX:20, L_HIP:23, R_HIP:24, L_KN:25, R_KN:26, L_AN:27, R_AN:28, L_HEEL:29, R_HEEL:30, L_FT:31, R_FT:32 };
+const MIN_VIS = 0.5;
+
+function pt(lm, i, w, h) {
+  const p = lm[i];
+  if (!p) return null;
+  if (p.visibility !== undefined && p.visibility < MIN_VIS) return null;
+  return { x: p.x * w, y: p.y * h };  // 画面の縦横比を戻して計算する
+}
+function angleAt(a, b, c) {         // b での内角（度）
+  if (!a || !b || !c) return null;
+  const v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y;
+  const n1 = Math.hypot(v1x, v1y), n2 = Math.hypot(v2x, v2y);
+  if (n1 === 0 || n2 === 0) return null;
+  let cos = (v1x * v2x + v1y * v2y) / (n1 * n2);
+  cos = Math.max(-1, Math.min(1, cos));
+  return Math.acos(cos) * 180 / Math.PI;
+}
+function vecAngle(a1, a2, b1, b2) {  // 線a（a1→a2）と線b（b1→b2）のなす角（度）
+  if (!a1 || !a2 || !b1 || !b2) return null;
+  return angleAt({ x: a1.x + (a2.x - a1.x), y: a1.y + (a2.y - a1.y) }, a1, { x: a1.x + (b2.x - b1.x), y: a1.y + (b2.y - b1.y) });
+}
+function fromVertical(lower, upper) {  // 下の点→上の点の線と、垂直（上向き）との角度
+  if (!lower || !upper) return null;
+  const dx = upper.x - lower.x, dy = lower.y - upper.y; // 画面のyは下向きなので反転
+  if (dx === 0 && dy === 0) return null;
+  return Math.abs(Math.atan2(dx, dy) * 180 / Math.PI);
+}
+function tiltFromHorizontal(left, right) { // 左右を結ぶ線と水平との角度。＋は右が下がる
+  if (!left || !right) return null;
+  const dx = Math.abs(left.x - right.x), dy = right.y - left.y;
+  if (dx === 0 && dy === 0) return null;
+  return Math.atan2(dy, dx) * 180 / Math.PI;
+}
+function mid(a, b) { return (a && b) ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null; }
+const flex = (v) => v === null ? null : 180 - v;   // まっすぐ＝0°に直す
+
+function computeAll(lm, w, h) {
+  const g = (i) => pt(lm, i, w, h);
+  const side = (s) => {
+    const SH = g(s === 'L' ? P.L_SH : P.R_SH), EL = g(s === 'L' ? P.L_EL : P.R_EL),
+          WR = g(s === 'L' ? P.L_WR : P.R_WR), IDX = g(s === 'L' ? P.L_IDX : P.R_IDX),
+          HIP = g(s === 'L' ? P.L_HIP : P.R_HIP), KN = g(s === 'L' ? P.L_KN : P.R_KN),
+          AN = g(s === 'L' ? P.L_AN : P.R_AN), HEEL = g(s === 'L' ? P.L_HEEL : P.R_HEEL), FT = g(s === 'L' ? P.L_FT : P.R_FT);
+    const ank = vecAngle(AN, KN, HEEL, FT);  // すね（足首→膝）と足の裏（かかと→つま先）の角度
+    return {
+      wrist: flex(angleAt(EL, WR, IDX)),
+      elbow: flex(angleAt(SH, EL, WR)),
+      shoulder: angleAt(HIP, SH, EL),
+      hip: flex(angleAt(SH, HIP, KN)),
+      knee: flex(angleAt(HIP, KN, AN)),
+      ankle: ank === null ? null : 90 - ank,
+    };
+  };
+  const L = side('L'), R = side('R');
+  const midSh = mid(g(P.L_SH), g(P.R_SH)), midHip = mid(g(P.L_HIP), g(P.R_HIP));
+  return {
+    L, R,
+    trunk: fromVertical(midHip, midSh),
+    headL: fromVertical(g(P.L_SH), g(P.L_EAR)),
+    headR: fromVertical(g(P.R_SH), g(P.R_EAR)),
+    shoulderTilt: tiltFromHorizontal(g(P.L_SH), g(P.R_SH)),
+    pelvisTilt: tiltFromHorizontal(g(P.L_HIP), g(P.R_HIP)),
+  };
+}
+
+// ===== 表示 =====
+const JOINTS = [['wrist','手首'],['elbow','肘'],['shoulder','肩'],['hip','股関節'],['knee','膝'],['ankle','足首']];
+const fmt = (v, signed) => v === null || v === undefined || Number.isNaN(v) ? '—'
+  : (signed && v > 0 ? '+' : '') + Math.round(v) + '°';
+
+function renderTables(r) {
+  const tb = document.querySelector('#angleTable tbody');
+  tb.innerHTML = JOINTS.map(([k, name]) =>
+    `<tr><td>${name}</td><td class="num">${fmt(r ? r.L[k] : null, k === 'ankle')}</td><td class="num">${fmt(r ? r.R[k] : null, k === 'ankle')}</td></tr>`).join('');
+  const eb = document.querySelector('#extraTable tbody');
+  const rows = [
+    ['体幹の傾き', fmt(r ? r.trunk : null), ''],
+    ['頭の前方（左側から）', fmt(r ? r.headL : null), ''],
+    ['頭の前方（右側から）', fmt(r ? r.headR : null), ''],
+    ['肩の高さの左右差', fmt(r ? r.shoulderTilt : null, true), ''],
+    ['骨盤の高さの左右差', fmt(r ? r.pelvisTilt : null, true), ''],
+  ];
+  eb.innerHTML = rows.map(([n, v]) => `<tr><td>${n}</td><td class="num" colspan="2">${v}</td></tr>`).join('');
+}
+renderTables(null);
+
+// ===== カメラと MediaPipe =====
+const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+// 模型のファイル：Google公式の説明ページ（2026-12確認）の配布先を先に試し、だめなら旧来の配布先を試す
+const MODELS = {
+  lite: ['https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite/resolve/main/pose_landmarker_lite.task',
+         'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'],
+  full: ['https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Full/resolve/main/pose_landmarker_full.task',
+         'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'],
+  heavy: ['https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Heavy/resolve/main/pose_landmarker_heavy.task',
+          'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task'],
+};
+const video = document.getElementById('video'), canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
+const statusEl = document.getElementById('status');
+let vision = null, landmarker = null, stream = null, facing = 'environment', running = false, frozen = false, lastTime = -1;
+
+async function loadModel(kind) {
+  statusEl.textContent = '準備中…（初回は数秒かかります）';
+  if (!vision) {
+    const mod = await import(TV + '/vision_bundle.mjs');
+    window.__mp = mod;
+    vision = await mod.FilesetResolver.forVisionTasks(TV + '/wasm');
+  }
+  if (landmarker) { landmarker.close(); landmarker = null; }
+  const opts = (url, delegate) => ({ baseOptions: { modelAssetPath: url, delegate }, runningMode: 'VIDEO', numPoses: 1 });
+  let lastErr = null;
+  for (const url of MODELS[kind]) {
+    for (const d of ['GPU', 'CPU']) {
+      try { landmarker = await window.__mp.PoseLandmarker.createFromOptions(vision, opts(url, d)); return; }
+      catch (e) { lastErr = e; }
+    }
+  }
+  throw lastErr || new Error('モデルを読み込めませんでした');
+}
+
+async function startCamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+  video.srcObject = stream;
+  await video.play();
+  const mirror = facing === 'user';
+  video.classList.toggle('mirror', mirror); canvas.classList.toggle('mirror', mirror);
+}
+
+function drawPose(lm) {
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!lm) return;
+  const C = window.__mp.PoseLandmarker.POSE_CONNECTIONS;
+  ctx.lineWidth = Math.max(2, canvas.width / 320); ctx.strokeStyle = '#ffffff';
+  for (const c of C) {
+    const a = lm[c.start], b = lm[c.end];
+    if (!a || !b || a.visibility < MIN_VIS || b.visibility < MIN_VIS) continue;
+    ctx.beginPath(); ctx.moveTo(a.x * canvas.width, a.y * canvas.height); ctx.lineTo(b.x * canvas.width, b.y * canvas.height); ctx.stroke();
+  }
+  ctx.fillStyle = '#4fd1ff';
+  for (const p of lm) {
+    if (p.visibility < MIN_VIS) continue;
+    ctx.beginPath(); ctx.arc(p.x * canvas.width, p.y * canvas.height, ctx.lineWidth * 1.5, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function loop() {
+  if (!running) return;
+  if (!frozen && landmarker && video.readyState >= 2 && video.currentTime !== lastTime) {
+    lastTime = video.currentTime;
+    const res = landmarker.detectForVideo(video, performance.now());
+    const lm = res.landmarks && res.landmarks[0];
+    drawPose(lm);
+    renderTables(lm ? computeAll(lm, video.videoWidth, video.videoHeight) : null);
+    statusEl.textContent = lm ? '読み取り中' : '体が映っていません';
+  }
+  requestAnimationFrame(loop);
+}
+
+document.getElementById('startBtn').onclick = async () => {
+  try {
+    await loadModel(document.getElementById('modelSel').value);
+    await startCamera();
+    running = true; frozen = false; loop();
+    document.getElementById('startBtn').textContent = '再開始';
+  } catch (e) {
+    statusEl.textContent = '開始できませんでした：' + (e && e.message ? e.message : e);
+  }
+};
+document.getElementById('flipBtn').onclick = async () => {
+  facing = facing === 'user' ? 'environment' : 'user';
+  if (running) { try { await startCamera(); } catch (e) { statusEl.textContent = 'カメラを切り替えられませんでした'; } }
+};
+document.getElementById('modelSel').onchange = async (e) => {
+  if (!running) return;
+  try { await loadModel(e.target.value); statusEl.textContent = '読み取り中'; } catch (err) { statusEl.textContent = 'モデルを読み込めませんでした'; }
+};
+document.getElementById('freezeBtn').onclick = () => {
+  frozen = !frozen;
+  const b = document.getElementById('freezeBtn');
+  b.textContent = frozen ? '再開する' : '数字を止める';
+  b.classList.toggle('on', frozen);
+  document.getElementById('stage').classList.toggle('frozen', frozen);
+  if (frozen) { video.pause(); statusEl.textContent = '止めています（画面と数字はそのまま）'; }
+  else { video.play(); }
+};
+window.__computeAll = computeAll;
+</script>
+</body>
+</html>
