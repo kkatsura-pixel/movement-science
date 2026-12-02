@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第1版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。 -->
+<!-- 試験用ページ 第2版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+     第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面（映像・点と線・角度）を画像で保存できるようにした。「数字を止める」は「撮影」に置き換え。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -14,22 +15,25 @@
   header h1 { margin:0; font-size:18px; }
   header p { margin:4px 0 0; font-size:12px; opacity:.8; }
   main { padding:12px 16px 40px; max-width:1100px; margin:0 auto; }
-  .controls { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center; }
   button, select { font-size:16px; padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-  button.on { background:var(--warn); color:#fff; border-color:var(--warn); }
+  button.shoot { background:var(--warn); color:#fff; border-color:var(--warn); }
+  button:disabled { opacity:.4; }
+  .hidden { display:none !important; }
   #status { font-size:13px; color:var(--sub); margin:6px 0 10px; min-height:1.2em; }
   .layout { display:grid; grid-template-columns: 1fr; gap:12px; }
   @media (min-width: 900px) { .layout { grid-template-columns: 3fr 2fr; } }
   .stage { position:relative; background:#000; border-radius:10px; overflow:hidden; aspect-ratio: 4 / 3; }
   .stage video, .stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
   .mirror { transform: scaleX(-1); }
+  #count { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:160px; font-weight:800; color:#fff; text-shadow:0 0 24px rgba(0,0,0,.7); pointer-events:none; }
   table { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; font-size:15px; }
   th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; }
   th { background:#ebe7da; font-size:13px; color:var(--sub); }
   td.num { text-align:right; font-variant-numeric: tabular-nums; font-weight:600; width:70px; }
   .note { font-size:12px; color:var(--sub); line-height:1.6; margin-top:10px; }
-  .frozen { outline:3px solid var(--warn); }
+  .frozen { outline:4px solid var(--warn); }
 </style>
 </head>
 <body>
@@ -46,13 +50,22 @@
       <option value="full">標準（Full）</option>
       <option value="heavy">重い（Heavy）</option>
     </select>
-    <button id="freezeBtn">数字を止める</button>
+    <select id="timerSel" aria-label="タイマー">
+      <option value="0">タイマーなし</option>
+      <option value="3">3秒後に撮影</option>
+      <option value="6">6秒後に撮影</option>
+      <option value="10">10秒後に撮影</option>
+    </select>
+    <button id="shootBtn" class="shoot" disabled>撮影</button>
+    <button id="saveBtn" class="hidden">画像を保存</button>
+    <button id="resumeBtn" class="hidden">再開する</button>
   </div>
   <div id="status">「カメラを開始」を押してください。</div>
   <div class="layout">
     <div class="stage" id="stage">
       <video id="video" playsinline muted></video>
       <canvas id="canvas"></canvas>
+      <div id="count" class="hidden"></div>
     </div>
     <div>
       <table id="angleTable">
@@ -71,15 +84,15 @@
         ・前後（屈曲か伸展か）の向きは区別しません。<br>
         ・点が見えにくいときは「—」になります。<br>
         ・体幹の傾き・頭の前方：線と「垂直」との角度。頭の前方は横から撮ったときの目安です。<br>
-        ・肩・骨盤の高さ：左右を結ぶ線と「水平」との角度（＋は右が下がる）。正面から撮ったときだけ意味があります。
+        ・肩・骨盤の高さ：左右を結ぶ線と「水平」との角度（＋は右が下がる）。正面から撮ったときだけ意味があります。<br>
+        ・「撮影」：タイマーの秒数の後に、映像・点と線・角度がその場で止まります。「画像を保存」で、止めた画面を1枚の画像にして保存できます。
       </div>
     </div>
   </div>
 </main>
 
 <script>
-// ===== 角度の計算（カメラなしでも確かめられるよう、ここだけ独立させる） =====
-// 点の番号（MediaPipe Pose の33点のうち使うもの）
+// ===== 角度の計算（第1版と同じ。カメラなしでも確かめられるよう、ここだけ独立させる） =====
 const P = { NOSE:0, L_EAR:7, R_EAR:8, L_SH:11, R_SH:12, L_EL:13, R_EL:14, L_WR:15, R_WR:16,
   L_IDX:19, R_IDX:20, L_HIP:23, R_HIP:24, L_KN:25, R_KN:26, L_AN:27, R_AN:28, L_HEEL:29, R_HEEL:30, L_FT:31, R_FT:32 };
 const MIN_VIS = 0.5;
@@ -88,9 +101,9 @@ function pt(lm, i, w, h) {
   const p = lm[i];
   if (!p) return null;
   if (p.visibility !== undefined && p.visibility < MIN_VIS) return null;
-  return { x: p.x * w, y: p.y * h };  // 画面の縦横比を戻して計算する
+  return { x: p.x * w, y: p.y * h };
 }
-function angleAt(a, b, c) {         // b での内角（度）
+function angleAt(a, b, c) {
   if (!a || !b || !c) return null;
   const v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y;
   const n1 = Math.hypot(v1x, v1y), n2 = Math.hypot(v2x, v2y);
@@ -99,24 +112,24 @@ function angleAt(a, b, c) {         // b での内角（度）
   cos = Math.max(-1, Math.min(1, cos));
   return Math.acos(cos) * 180 / Math.PI;
 }
-function vecAngle(a1, a2, b1, b2) {  // 線a（a1→a2）と線b（b1→b2）のなす角（度）
+function vecAngle(a1, a2, b1, b2) {
   if (!a1 || !a2 || !b1 || !b2) return null;
   return angleAt({ x: a1.x + (a2.x - a1.x), y: a1.y + (a2.y - a1.y) }, a1, { x: a1.x + (b2.x - b1.x), y: a1.y + (b2.y - b1.y) });
 }
-function fromVertical(lower, upper) {  // 下の点→上の点の線と、垂直（上向き）との角度
+function fromVertical(lower, upper) {
   if (!lower || !upper) return null;
-  const dx = upper.x - lower.x, dy = lower.y - upper.y; // 画面のyは下向きなので反転
+  const dx = upper.x - lower.x, dy = lower.y - upper.y;
   if (dx === 0 && dy === 0) return null;
   return Math.abs(Math.atan2(dx, dy) * 180 / Math.PI);
 }
-function tiltFromHorizontal(left, right) { // 左右を結ぶ線と水平との角度。＋は右が下がる
+function tiltFromHorizontal(left, right) {
   if (!left || !right) return null;
   const dx = Math.abs(left.x - right.x), dy = right.y - left.y;
   if (dx === 0 && dy === 0) return null;
   return Math.atan2(dy, dx) * 180 / Math.PI;
 }
 function mid(a, b) { return (a && b) ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null; }
-const flex = (v) => v === null ? null : 180 - v;   // まっすぐ＝0°に直す
+const flex = (v) => v === null ? null : 180 - v;
 
 function computeAll(lm, w, h) {
   const g = (i) => pt(lm, i, w, h);
@@ -125,7 +138,7 @@ function computeAll(lm, w, h) {
           WR = g(s === 'L' ? P.L_WR : P.R_WR), IDX = g(s === 'L' ? P.L_IDX : P.R_IDX),
           HIP = g(s === 'L' ? P.L_HIP : P.R_HIP), KN = g(s === 'L' ? P.L_KN : P.R_KN),
           AN = g(s === 'L' ? P.L_AN : P.R_AN), HEEL = g(s === 'L' ? P.L_HEEL : P.R_HEEL), FT = g(s === 'L' ? P.L_FT : P.R_FT);
-    const ank = vecAngle(AN, KN, HEEL, FT);  // すね（足首→膝）と足の裏（かかと→つま先）の角度
+    const ank = vecAngle(AN, KN, HEEL, FT);
     return {
       wrist: flex(angleAt(EL, WR, IDX)),
       elbow: flex(angleAt(SH, EL, WR)),
@@ -151,20 +164,20 @@ function computeAll(lm, w, h) {
 const JOINTS = [['wrist','手首'],['elbow','肘'],['shoulder','肩'],['hip','股関節'],['knee','膝'],['ankle','足首']];
 const fmt = (v, signed) => v === null || v === undefined || Number.isNaN(v) ? '—'
   : (signed && v > 0 ? '+' : '') + Math.round(v) + '°';
-
-function renderTables(r) {
-  const tb = document.querySelector('#angleTable tbody');
-  tb.innerHTML = JOINTS.map(([k, name]) =>
-    `<tr><td>${name}</td><td class="num">${fmt(r ? r.L[k] : null, k === 'ankle')}</td><td class="num">${fmt(r ? r.R[k] : null, k === 'ankle')}</td></tr>`).join('');
-  const eb = document.querySelector('#extraTable tbody');
-  const rows = [
-    ['体幹の傾き', fmt(r ? r.trunk : null), ''],
-    ['頭の前方（左側から）', fmt(r ? r.headL : null), ''],
-    ['頭の前方（右側から）', fmt(r ? r.headR : null), ''],
-    ['肩の高さの左右差', fmt(r ? r.shoulderTilt : null, true), ''],
-    ['骨盤の高さの左右差', fmt(r ? r.pelvisTilt : null, true), ''],
+function extraRows(r) {
+  return [
+    ['体幹の傾き', fmt(r ? r.trunk : null)],
+    ['頭の前方（左側から）', fmt(r ? r.headL : null)],
+    ['頭の前方（右側から）', fmt(r ? r.headR : null)],
+    ['肩の高さの左右差', fmt(r ? r.shoulderTilt : null, true)],
+    ['骨盤の高さの左右差', fmt(r ? r.pelvisTilt : null, true)],
   ];
-  eb.innerHTML = rows.map(([n, v]) => `<tr><td>${n}</td><td class="num" colspan="2">${v}</td></tr>`).join('');
+}
+function renderTables(r) {
+  document.querySelector('#angleTable tbody').innerHTML = JOINTS.map(([k, name]) =>
+    `<tr><td>${name}</td><td class="num">${fmt(r ? r.L[k] : null, k === 'ankle')}</td><td class="num">${fmt(r ? r.R[k] : null, k === 'ankle')}</td></tr>`).join('');
+  document.querySelector('#extraTable tbody').innerHTML = extraRows(r).map(([n, v]) =>
+    `<tr><td>${n}</td><td class="num" colspan="2">${v}</td></tr>`).join('');
 }
 renderTables(null);
 
@@ -180,8 +193,10 @@ const MODELS = {
           'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task'],
 };
 const video = document.getElementById('video'), canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
-const statusEl = document.getElementById('status');
+const statusEl = document.getElementById('status'), countEl = document.getElementById('count');
+const shootBtn = document.getElementById('shootBtn'), saveBtn = document.getElementById('saveBtn'), resumeBtn = document.getElementById('resumeBtn');
 let vision = null, landmarker = null, stream = null, facing = 'environment', running = false, frozen = false, lastTime = -1;
+let lastLm = null, lastRes = null, counting = null, shotBlob = null, shotName = '';
 
 async function loadModel(kind) {
   statusEl.textContent = '準備中…（初回は数秒かかります）';
@@ -211,22 +226,25 @@ async function startCamera() {
   video.classList.toggle('mirror', mirror); canvas.classList.toggle('mirror', mirror);
 }
 
+function drawSkeleton(c, lm, w, h) {
+  if (!lm) return;
+  const C = window.__mp && window.__mp.PoseLandmarker ? window.__mp.PoseLandmarker.POSE_CONNECTIONS : [];
+  c.lineWidth = Math.max(2, w / 320); c.strokeStyle = '#ffffff';
+  for (const k of C) {
+    const a = lm[k.start], b = lm[k.end];
+    if (!a || !b || a.visibility < MIN_VIS || b.visibility < MIN_VIS) continue;
+    c.beginPath(); c.moveTo(a.x * w, a.y * h); c.lineTo(b.x * w, b.y * h); c.stroke();
+  }
+  c.fillStyle = '#4fd1ff';
+  for (const p of lm) {
+    if (p.visibility < MIN_VIS) continue;
+    c.beginPath(); c.arc(p.x * w, p.y * h, c.lineWidth * 1.5, 0, Math.PI * 2); c.fill();
+  }
+}
 function drawPose(lm) {
   canvas.width = video.videoWidth; canvas.height = video.videoHeight;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (!lm) return;
-  const C = window.__mp.PoseLandmarker.POSE_CONNECTIONS;
-  ctx.lineWidth = Math.max(2, canvas.width / 320); ctx.strokeStyle = '#ffffff';
-  for (const c of C) {
-    const a = lm[c.start], b = lm[c.end];
-    if (!a || !b || a.visibility < MIN_VIS || b.visibility < MIN_VIS) continue;
-    ctx.beginPath(); ctx.moveTo(a.x * canvas.width, a.y * canvas.height); ctx.lineTo(b.x * canvas.width, b.y * canvas.height); ctx.stroke();
-  }
-  ctx.fillStyle = '#4fd1ff';
-  for (const p of lm) {
-    if (p.visibility < MIN_VIS) continue;
-    ctx.beginPath(); ctx.arc(p.x * canvas.width, p.y * canvas.height, ctx.lineWidth * 1.5, 0, Math.PI * 2); ctx.fill();
-  }
+  drawSkeleton(ctx, lm, canvas.width, canvas.height);
 }
 
 function loop() {
@@ -235,18 +253,116 @@ function loop() {
     lastTime = video.currentTime;
     const res = landmarker.detectForVideo(video, performance.now());
     const lm = res.landmarks && res.landmarks[0];
-    drawPose(lm);
-    renderTables(lm ? computeAll(lm, video.videoWidth, video.videoHeight) : null);
-    statusEl.textContent = lm ? '読み取り中' : '体が映っていません';
+    lastLm = lm || null;
+    lastRes = lm ? computeAll(lm, video.videoWidth, video.videoHeight) : null;
+    drawPose(lastLm);
+    renderTables(lastRes);
+    if (!counting) statusEl.textContent = lm ? '読み取り中' : '体が映っていません';
   }
   requestAnimationFrame(loop);
 }
+
+// ===== 撮影・保存 =====
+function stamp() {
+  const d = new Date(), z = (n) => String(n).padStart(2, '0');
+  return { text: `${d.getFullYear()}/${z(d.getMonth() + 1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`,
+           file: `pose_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.png` };
+}
+// 止めた映像・点と線・角度の表を、1枚の画像にする（左に映像、右に表）
+function composeImage(when) {
+  const vw = video.videoWidth || 1280, vh = video.videoHeight || 960;
+  const panelW = Math.round(vh * 0.75), out = document.createElement('canvas');
+  out.width = vw + panelW; out.height = vh;
+  const c = out.getContext('2d');
+  c.fillStyle = '#000'; c.fillRect(0, 0, vw, vh);
+  const mirror = facing === 'user';
+  c.save();
+  if (mirror) { c.translate(vw, 0); c.scale(-1, 1); }   // 画面と同じ向きにする
+  try { c.drawImage(video, 0, 0, vw, vh); } catch (e) {}
+  drawSkeleton(c, lastLm, vw, vh);
+  c.restore();
+  // 右の表
+  c.fillStyle = '#f4f2ec'; c.fillRect(vw, 0, panelW, vh);
+  const fs = Math.round(vh / 30), x0 = vw + fs, lh = Math.round(fs * 1.55);
+  let y = fs * 1.6;
+  c.fillStyle = '#1d2a1a'; c.font = `bold ${fs}px -apple-system, "Hiragino Sans", sans-serif`;
+  c.fillText('姿勢角度テスト（試験用）', x0, y); y += lh;
+  c.font = `${Math.round(fs * 0.8)}px -apple-system, "Hiragino Sans", sans-serif`; c.fillStyle = '#5b6658';
+  c.fillText(when, x0, y); y += lh * 1.2;
+  const colL = vw + panelW * 0.62, colR = vw + panelW * 0.85;
+  c.font = `bold ${Math.round(fs * 0.8)}px -apple-system, "Hiragino Sans", sans-serif`; c.fillStyle = '#5b6658';
+  c.fillText('関節', x0, y); c.textAlign = 'right'; c.fillText('左', colL, y); c.fillText('右', colR, y); c.textAlign = 'left'; y += lh;
+  c.font = `${fs}px -apple-system, "Hiragino Sans", sans-serif`; c.fillStyle = '#1d2a1a';
+  for (const [k, name] of JOINTS) {
+    c.fillText(name, x0, y); c.textAlign = 'right';
+    c.fillText(fmt(lastRes ? lastRes.L[k] : null, k === 'ankle'), colL, y);
+    c.fillText(fmt(lastRes ? lastRes.R[k] : null, k === 'ankle'), colR, y);
+    c.textAlign = 'left'; y += lh;
+  }
+  y += lh * 0.4;
+  c.font = `bold ${Math.round(fs * 0.8)}px -apple-system, "Hiragino Sans", sans-serif`; c.fillStyle = '#5b6658';
+  c.fillText('全体', x0, y); y += lh;
+  c.font = `${fs}px -apple-system, "Hiragino Sans", sans-serif`; c.fillStyle = '#1d2a1a';
+  for (const [n, v] of extraRows(lastRes)) {
+    c.fillText(n, x0, y); c.textAlign = 'right'; c.fillText(v, colR, y); c.textAlign = 'left'; y += lh;
+  }
+  return out;
+}
+
+function freezeNow() {
+  frozen = true; video.pause();
+  document.getElementById('stage').classList.add('frozen');
+  shootBtn.classList.add('hidden'); resumeBtn.classList.remove('hidden');
+  saveBtn.classList.remove('hidden'); saveBtn.disabled = true;
+  statusEl.textContent = '撮影しました（画像を準備中…）';
+  const s = stamp(); shotName = s.file;
+  composeImage(s.text).toBlob((b) => {   // 保存ボタンを押した瞬間にすぐ渡せるよう、先に画像を作っておく
+    shotBlob = b; saveBtn.disabled = !b;
+    statusEl.textContent = b ? '撮影しました。「画像を保存」で保存できます。' : '画像を作れませんでした';
+  }, 'image/png');
+}
+
+shootBtn.onclick = () => {
+  if (!running || frozen || counting) return;
+  const sec = parseInt(document.getElementById('timerSel').value, 10);
+  if (!sec) { freezeNow(); return; }
+  let n = sec; countEl.textContent = n; countEl.classList.remove('hidden'); shootBtn.disabled = true;
+  statusEl.textContent = `${sec}秒後に撮影します`;
+  counting = setInterval(() => {
+    n -= 1;
+    if (n > 0) { countEl.textContent = n; return; }
+    clearInterval(counting); counting = null; countEl.classList.add('hidden'); shootBtn.disabled = false;
+    freezeNow();
+  }, 1000);
+};
+saveBtn.onclick = async () => {
+  if (!shotBlob) return;
+  const file = new File([shotBlob], shotName, { type: 'image/png' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file] });   // iPadでは共有の画面が出る（「画像を保存」などを選ぶ）
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a');           // 共有が使えないときは、ファイルとしてダウンロード
+  a.href = URL.createObjectURL(shotBlob); a.download = shotName;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+resumeBtn.onclick = () => {
+  frozen = false; shotBlob = null; video.play();
+  document.getElementById('stage').classList.remove('frozen');
+  resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden');
+};
 
 document.getElementById('startBtn').onclick = async () => {
   try {
     await loadModel(document.getElementById('modelSel').value);
     await startCamera();
-    running = true; frozen = false; loop();
+    if (counting) { clearInterval(counting); counting = null; countEl.classList.add('hidden'); }
+    if (frozen) resumeBtn.onclick();
+    shootBtn.disabled = false;
+    if (!running) { running = true; loop(); }
     document.getElementById('startBtn').textContent = '再開始';
   } catch (e) {
     statusEl.textContent = '開始できませんでした：' + (e && e.message ? e.message : e);
@@ -259,15 +375,6 @@ document.getElementById('flipBtn').onclick = async () => {
 document.getElementById('modelSel').onchange = async (e) => {
   if (!running) return;
   try { await loadModel(e.target.value); statusEl.textContent = '読み取り中'; } catch (err) { statusEl.textContent = 'モデルを読み込めませんでした'; }
-};
-document.getElementById('freezeBtn').onclick = () => {
-  frozen = !frozen;
-  const b = document.getElementById('freezeBtn');
-  b.textContent = frozen ? '再開する' : '数字を止める';
-  b.classList.toggle('on', frozen);
-  document.getElementById('stage').classList.toggle('frozen', frozen);
-  if (frozen) { video.pause(); statusEl.textContent = '止めています（画面と数字はそのまま）'; }
-  else { video.play(); }
 };
 window.__computeAll = computeAll;
 </script>
