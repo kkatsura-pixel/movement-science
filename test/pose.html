@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第13版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第14版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -21,7 +21,8 @@
                    「肩の前後位置（くるぶしの垂線から、身長に対する％）」を追加。
      第12版での変更：静的姿勢（横）で撮影すると、背中の輪郭から4つの点（首の付け根・背中の一番出ているところ・腰の一番へこんでいるところ・お尻の一番出ているところ）を自動で置き、
                    「猫背具合（背中の丸み）」と「腰の反り具合」を角度で出す。点は指で動かして直せる。輪郭は MediaPipe の人の形の切り抜き（撮影した1枚だけ）から取る。
-     第13版での変更：「動画を読み込む」を追加。写真アプリなどの動画を読み込み、再生・一時停止・1コマ送り／戻し・位置の移動をしながら測れる。止めたコマはぶれ抑えをせず、そのコマの値を出す。 -->
+     第13版での変更：「動画を読み込む」を追加。写真アプリなどの動画を読み込み、再生・一時停止・1コマ送り／戻し・位置の移動をしながら測れる。止めたコマはぶれ抑えをせず、そのコマの値を出す。
+     第14版での変更：動画の「再生速度」（1倍・0.75倍・0.5倍・0.25倍）を選べるようにした。コマ送りはそのまま。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -107,6 +108,12 @@
     <button id="playBtn">再生</button>
     <button id="stepBack">◀ 1コマ</button>
     <button id="stepFwd">1コマ ▶</button>
+    <select id="rateSel" aria-label="再生速度">
+      <option value="1" selected>速度 1倍</option>
+      <option value="0.75">速度 0.75倍</option>
+      <option value="0.5">速度 0.5倍</option>
+      <option value="0.25">速度 0.25倍</option>
+    </select>
     <input type="range" id="seek" min="0" max="1" step="0.001" value="0" aria-label="動画の位置">
     <span id="vidTime">0.00秒</span>
     <button id="camBackBtn">カメラに戻る</button>
@@ -166,7 +173,7 @@
         ・点の色：水色＝読み取りが確か、橙＝読み取りが不確か（その点を使う数字は参考程度に）。<br>
         ・ぶれ抑え：数字は、直近15コマの平均です（大きく外れた値は除きます）。数字が揺れにくくなるかわりに、動いたときに少し遅れて追いつきます。撮影した数字も同じです。点と線は、その瞬間の位置です。<br>
         ・前後（屈曲か伸展か）の向きは区別しません。点が見えにくいときは「—」になります。<br>
-        ・動画を読み込む：写真アプリなどの動画を選ぶと、カメラの代わりにその動画で測ります。「1コマ ▶」「◀ 1コマ」は約1/30秒ずつ動かします（動画のコマの間隔によっては、同じコマが続いたり、1コマ飛んだりします）。止めているときは、ぶれ抑えをせず、そのコマだけの値を出します。再生中は、カメラと同じく直近15コマの平均です。参考最大値は、再生やコマ送りで通ったコマから数えます。動画では、iPadの傾きの表示は出ません（撮った時の傾きは分からないため）。「撮影」を押すと、そのコマで止めて画像を保存できます。<br>
+        ・動画を読み込む：写真アプリなどの動画を選ぶと、カメラの代わりにその動画で測ります。「速度」で再生の速さ（1倍・0.75倍・0.5倍・0.25倍）を選べます。「1コマ ▶」「◀ 1コマ」は約1/30秒ずつ動かします（動画のコマの間隔によっては、同じコマが続いたり、1コマ飛んだりします）。止めているときは、ぶれ抑えをせず、そのコマだけの値を出します。再生中は、カメラと同じく直近15コマの平均です。参考最大値は、再生やコマ送りで通ったコマから数えます。動画では、iPadの傾きの表示は出ません（撮った時の傾きは分からないため）。「撮影」を押すと、そのコマで止めて画像を保存できます。<br>
         ・「撮影」：タイマーの秒数の後に、映像・点と線・角度がその場で止まります。「画像を保存」で、止めた画面を1枚の画像にして保存できます。
       </div>
     </div>
@@ -1204,6 +1211,11 @@ document.getElementById('modelSel').onchange = async (e) => {
 
 // ===== 第13版：動画を読み込む =====
 const FRAME = 1 / 30;   // 1コマ送りの幅（約1/30秒）
+const rateSel = document.getElementById('rateSel');
+function applyRate() {   // 選んだ再生速度を動画に反映する（読み込み直すと元に戻るブラウザがあるため、再生のたびにも反映する）
+  const r = parseFloat(rateSel.value) || 1;
+  video.defaultPlaybackRate = r; video.playbackRate = r;
+}
 const fileIn = document.getElementById('fileIn'), seekEl = document.getElementById('seek'), playBtn = document.getElementById('playBtn');
 let seekDragging = false;
 function fmtSec(t) { return (isFinite(t) ? t : 0).toFixed(2) + '秒'; }
@@ -1215,7 +1227,7 @@ function updVidBar() {
 }
 function exitFile() {   // 動画をやめる（カメラに戻る前に呼ぶ）
   fileMode = false;
-  try { video.pause(); } catch (e) {}
+  try { video.pause(); video.defaultPlaybackRate = 1; video.playbackRate = 1; } catch (e) {}   // カメラの映像は等速に戻す
   video.removeAttribute('src'); video.load();
   if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = null; }
   document.getElementById('vidBar').classList.add('hidden');
@@ -1250,6 +1262,7 @@ fileIn.onchange = async () => {
     try { await video.play(); } catch (e) {}   // iPadで最初のコマを出すため、一度再生してすぐ止める
     video.pause();
     const sk = waitEvent(video, 'seeked', 10000); video.currentTime = 0; await sk.catch(() => {});
+    applyRate();
     lastTime = -1; clearSmoothing(); resetStats();
     document.getElementById('vidBar').classList.remove('hidden');
     shootBtn.disabled = false;
@@ -1263,7 +1276,7 @@ fileIn.onchange = async () => {
 };
 playBtn.onclick = () => {
   if (!fileMode || frozen) return;
-  if (video.paused) { clearSmoothing(); video.play().catch(() => {}); }
+  if (video.paused) { clearSmoothing(); applyRate(); video.play().catch(() => {}); }
   else { video.pause(); clearSmoothing(); lastTime = -1; }   // 止めたコマは、ぶれ抑えなしで出し直す
   updVidBar();
 };
@@ -1273,6 +1286,7 @@ function stepFrame(dir) {
   const d = isFinite(video.duration) ? video.duration : 0;
   video.currentTime = Math.max(0, Math.min(d, video.currentTime + dir * FRAME));
 }
+rateSel.onchange = () => { if (fileMode) applyRate(); };
 document.getElementById('stepFwd').onclick = () => stepFrame(1);
 document.getElementById('stepBack').onclick = () => stepFrame(-1);
 seekEl.addEventListener('pointerdown', () => { seekDragging = true; });
