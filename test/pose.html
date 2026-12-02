@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第9版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第10版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -15,7 +15,8 @@
      第7版での変更：模型の選択を2つに整理。「標準」＝Heavy（最初から選択）、「ライト」＝Full。Liteは削除。
      第8版での変更：①最大値・最小値の記録（リセットボタン付き）、②iPadの傾きの表示（傾きセンサー）、③どの場面でも役立つ撮影の案内、
                    ④「映像に数字」の切り替え（最初は切）、⑤見えにくい点の色分け（橙）を追加。
-     第9版での変更：「最大値」を「参考最大値」（＋−の項目は「参考最小値」も）に名称変更。体の参考最大値は、計算に使う点がすべて「確か」（水色）のコマだけで数える。 -->
+     第9版での変更：「最大値」を「参考最大値」（＋−の項目は「参考最小値」も）に名称変更。体の参考最大値は、計算に使う点がすべて「確か」（水色）のコマだけで数える。
+     第10版での変更：iPadを横向きにしたとき、左右の傾きが90°と出る不具合を修正（画面の向きの情報に頼らず、一番近い縦・横の向きからのずれを出す）。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -404,12 +405,13 @@ renderTables(null, null, null);
 
 // ===== ② iPadの傾き（傾きセンサー。重力の向きから、画面の回転＝左右、画面の前後の傾きを出す） =====
 let tiltRoll = null, tiltPitch = null;
-function tiltFromGravity(ax, ay, az, screenAngle) {
+// 第10版：画面の向き（縦・横）の情報は使わない。重力の向きが、iPadの縦・横どちらかの辺に一番近い向きから何度ずれているかを出す
+function tiltFromGravity(ax, ay, az) {
   if (![ax, ay, az].every(v => typeof v === 'number')) return null;
-  const r = (screenAngle || 0) * Math.PI / 180;
-  const sx = ax * Math.cos(r) + ay * Math.sin(r), sy = -ax * Math.sin(r) + ay * Math.cos(r);
-  const th = Math.abs(Math.atan2(sx, -sy) * 180 / Math.PI);   // 画面の縦の線と重力の線のずれ（線どうしなので 0〜90° に折り返す）
-  return { roll: Math.min(th, 180 - th), pitch: Math.abs(Math.atan2(az, Math.hypot(sx, sy)) * 180 / Math.PI) };
+  const inPlane = Math.hypot(ax, ay);
+  if (inPlane === 0) return { roll: 0, pitch: 90 };
+  const th = Math.abs(Math.atan2(ax, ay) * 180 / Math.PI) % 90;   // 0〜90°
+  return { roll: Math.min(th, 90 - th), pitch: Math.abs(Math.atan2(az, inPlane) * 180 / Math.PI) };
 }
 const TILT_OK_ROLL = 2, TILT_OK_PITCH = 5;
 function tiltLabel() {
@@ -419,8 +421,7 @@ function tiltLabel() {
 }
 function onMotion(e) {
   const g = e.accelerationIncludingGravity; if (!g) return;
-  const ang = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
-  const t = tiltFromGravity(g.x, g.y, g.z, ang); if (!t) return;
+  const t = tiltFromGravity(g.x, g.y, g.z); if (!t) return;
   tiltRoll = t.roll; tiltPitch = t.pitch;
   const el = document.getElementById('tilt'), lb = tiltLabel();
   el.textContent = lb.text; el.classList.toggle('ok', lb.ok); el.classList.remove('hidden');
