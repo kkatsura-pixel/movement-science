@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第7版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第8版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
      第4版での変更：肩の挙上・下制（耳と肩の距離÷肩幅）を追加。「顔も測る」の切り替えを追加（MediaPipe Face Landmarker の頭の向きの推定で、首の回旋と頭の上下の向きを出す。普段は切っておく）。
      第5版での変更：「ぶれ抑え」（なし／弱＝直近5コマ／強＝直近15コマの、外れ値を除いた平均）を追加。表示と撮影の数字に使う。点と線の表示は変えない。
      第6版での変更：ぶれ抑えを「強」（直近15コマ）に固定し、選択の項目を削除。
-     第7版での変更：模型の選択を2つに整理。「標準」＝Heavy（最初から選択）、「ライト」＝Full。Liteは削除。 -->
+     第7版での変更：模型の選択を2つに整理。「標準」＝Heavy（最初から選択）、「ライト」＝Full。Liteは削除。
+     第8版での変更：①最大値・最小値の記録（リセットボタン付き）、②iPadの傾きの表示（傾きセンサー）、③どの場面でも役立つ撮影の案内、
+                   ④「映像に数字」の切り替え（最初は切）、⑤見えにくい点の色分け（橙）を追加。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -43,6 +45,10 @@
   td small { color:var(--sub); font-size:11px; display:block; }
   .note { font-size:12px; color:var(--sub); line-height:1.6; margin-top:6px; }
   .frozen { outline:4px solid var(--warn); }
+  td small.mx { display:block; font-size:11px; color:#1e5aa8; font-weight:500; white-space:nowrap; }
+  #tilt { position:absolute; left:8px; top:8px; padding:4px 8px; border-radius:6px; font-size:13px; background:rgba(0,0,0,.55); color:#fff; pointer-events:none; }
+  #tilt.ok { background:rgba(30,120,40,.75); }
+  #guide { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); padding:6px 12px; border-radius:8px; font-size:15px; background:rgba(170,51,51,.85); color:#fff; pointer-events:none; white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -69,6 +75,8 @@
     <button id="shootBtn" class="shoot" disabled>撮影</button>
     <button id="saveBtn" class="hidden">画像を保存</button>
     <button id="resumeBtn" class="hidden">再開する</button>
+    <button id="numBtn" class="toggle">映像に数字：切</button>
+    <button id="maxResetBtn">最大値をリセット</button>
   </div>
   <div id="status">「カメラを開始」を押してください。</div>
   <div class="layout">
@@ -76,6 +84,8 @@
       <video id="video" playsinline muted></video>
       <canvas id="canvas"></canvas>
       <div id="count" class="hidden"></div>
+      <div id="tilt" class="hidden"></div>
+      <div id="guide" class="hidden"></div>
     </div>
     <div>
       <table id="angleTable">
@@ -109,6 +119,9 @@
         ・肩の挙上・下制（正面）：耳と肩の縦の距離を、肩幅に対する割合（％）で表示。すくめると小さく、下げると大きくなります。首の長さで人ごとに違うので、同じ人の楽な姿勢と比べて見てください。<br>
         ・首の回旋・頭の上下の向き（「顔も測る：入」のとき）：顔の向きから推定した値。正面＝0°。首の回旋は＋が本人の右を向く側、頭の上下は＋が見上げる側（試験中のため、＋−の向きが逆の可能性があります）。<br>
         ・手・指（「手も測る：入」のとき）：まっすぐ＝0°、曲がるほど大きい値。指の横（手の甲に対して横）から撮ると正確になります。手首は手の点で測った値です。<br>
+        ・最大値：表の数字の下の青い小さな数字は、「最大値をリセット」を押してから（または開始・再開してから）の記録です。＋−のある項目は「最大／最小」を出します。<br>
+        ・iPadの傾き：映像の左上に、iPadの左右の傾き（画面の回転）と前後の傾きを出します。両方が小さいと緑になります。体幹の傾き・頭の前方・肩や骨盤の高さなどは、iPadが傾くとずれるので、緑の状態で測ってください。<br>
+        ・点の色：水色＝読み取りが確か、橙＝読み取りが不確か（その点を使う数字は参考程度に）。<br>
         ・ぶれ抑え：数字は、直近15コマの平均です（大きく外れた値は除きます）。数字が揺れにくくなるかわりに、動いたときに少し遅れて追いつきます。撮影した数字も同じです。点と線は、その瞬間の位置です。<br>
         ・前後（屈曲か伸展か）の向きは区別しません。点が見えにくいときは「—」になります。<br>
         ・「撮影」：タイマーの秒数の後に、映像・点と線・角度がその場で止まります。「画像を保存」で、止めた画面を1枚の画像にして保存できます。
@@ -122,6 +135,7 @@
 const P = { NOSE:0, L_EYE:2, R_EYE:5, L_EAR:7, R_EAR:8, L_SH:11, R_SH:12, L_EL:13, R_EL:14, L_WR:15, R_WR:16,
   L_IDX:19, R_IDX:20, L_HIP:23, R_HIP:24, L_KN:25, R_KN:26, L_AN:27, R_AN:28, L_HEEL:29, R_HEEL:30, L_FT:31, R_FT:32 };
 const MIN_VIS = 0.5;
+const SURE_VIS = 0.8;   // これ以上なら「確か」、0.5〜0.8は「不確か」（橙）
 
 function pt(lm, i, w, h) {
   const p = lm[i];
@@ -317,20 +331,20 @@ const fmt = (v, signed, unit) => !isNum(v) ? '—' : (signed && Math.round(v) > 
 const diff = (a, b, unit) => (isNum(a) && isNum(b)) ? Math.round(Math.abs(a - b)) + (unit || '°') : '—';
 function jointRows(r) {
   return JOINTS.map(([k, name, how]) => { const u = PERCENT.has(k) ? '%' : '°';
-    return [name, how, fmt(r ? r.L[k] : null, SIGNED.has(k), u), fmt(r ? r.R[k] : null, SIGNED.has(k), u), diff(r ? r.L[k] : null, r ? r.R[k] : null, u)]; });
+    return [name, how, fmt(r ? r.L[k] : null, SIGNED.has(k), u), fmt(r ? r.R[k] : null, SIGNED.has(k), u), diff(r ? r.L[k] : null, r ? r.R[k] : null, u), SIGNED.has(k)]; });
 }
 function faceRows(f) {
-  return [['首の回旋（＋右／−左）', fmt(f ? f.yaw : null, true)], ['頭の上下の向き（＋見上げ／−うつむき）', fmt(f ? f.pitch : null, true)]];
+  return [['首の回旋（＋右／−左）', fmt(f ? f.yaw : null, true), true], ['頭の上下の向き（＋見上げ／−うつむき）', fmt(f ? f.pitch : null, true), true]];
 }
 function extraRows(r) {
   return [
-    ['体幹の傾き', fmt(r ? r.trunk : null)],
-    ['頭の前方（左側から）', fmt(r ? r.headL : null)],
-    ['頭の前方（右側から）', fmt(r ? r.headR : null)],
-    ['肩の高さの左右差', fmt(r ? r.shoulderTilt : null, true)],
-    ['骨盤の高さの左右差', fmt(r ? r.pelvisTilt : null, true)],
-    ['首の横の傾き（両耳）', fmt(r ? r.neckTilt : null, true)],
-    ['頭の傾き（両目）', fmt(r ? r.headTilt : null, true)],
+    ['体幹の傾き', fmt(r ? r.trunk : null), false],
+    ['頭の前方（左側から）', fmt(r ? r.headL : null), false],
+    ['頭の前方（右側から）', fmt(r ? r.headR : null), false],
+    ['肩の高さの左右差', fmt(r ? r.shoulderTilt : null, true), true],
+    ['骨盤の高さの左右差', fmt(r ? r.pelvisTilt : null, true), true],
+    ['首の横の傾き（両耳）', fmt(r ? r.neckTilt : null, true), true],
+    ['頭の傾き（両目）', fmt(r ? r.headTilt : null, true), true],
   ];
 }
 function handRows(hr) {
@@ -338,16 +352,121 @@ function handRows(hr) {
   return rows.map(([k, n]) => [n, fmt(hr && hr.L ? hr.L[k] : null), fmt(hr && hr.R ? hr.R[k] : null),
     diff(hr && hr.L ? hr.L[k] : null, hr && hr.R ? hr.R[k] : null)]);
 }
+// ===== ① 最大値・最小値の記録 =====
+function updStats(st, r) {
+  if (!r || typeof r !== 'object') return st;
+  st = st || {};
+  for (const k of Object.keys(r)) {
+    const v = r[k];
+    if (v && typeof v === 'object') { st[k] = updStats(st[k], v); continue; }
+    if (!isNum(v)) continue;
+    const e = st[k] || { max: v, min: v };
+    e.max = Math.max(e.max, v); e.min = Math.min(e.min, v); st[k] = e;
+  }
+  return st;
+}
+function projStats(st, which) {
+  if (!st) return null;
+  const out = {};
+  for (const k of Object.keys(st)) {
+    const e = st[k];
+    out[k] = (e && typeof e.max === 'number' && typeof e.min === 'number' && Object.keys(e).length === 2) ? e[which] : projStats(e, which);
+  }
+  return out;
+}
+let statBody = null, statHand = null, statFace = null;
+function resetStats() { statBody = null; statHand = null; statFace = null; }
+// 最大値の小さな表示。＋−のある項目は「最大／最小」
+function mxText(maxV, minV, signed) {
+  if (maxV === '—') return '';
+  return signed ? `最大${maxV}／最小${minV}` : `最大${maxV}`;
+}
+const mx = (t) => t ? `<small class="mx">${t.replace('／', '<br>')}</small>` : '';   // 表では「最大」と「最小」を2行に分ける
+
 function renderTables(r, hr, f) {
-  document.querySelector('#faceTable tbody').innerHTML = faceRows(f).map(([n, v]) => `<tr><td>${n}</td><td class="num">${v}</td></tr>`).join('');
-  document.querySelector('#angleTable tbody').innerHTML = jointRows(r).map(([n, how, l, rr, d]) =>
-    `<tr><td>${n}<small>${how}</small></td><td class="num">${l}</td><td class="num">${rr}</td><td class="num diff">${d}</td></tr>`).join('');
-  document.querySelector('#extraTable tbody').innerHTML = extraRows(r).map(([n, v]) =>
-    `<tr><td>${n}</td><td class="num">${v}</td></tr>`).join('');
-  document.querySelector('#handTable tbody').innerHTML = handRows(hr).map(([n, l, rr, d]) =>
-    `<tr><td>${n}</td><td class="num">${l}</td><td class="num">${rr}</td><td class="num diff">${d}</td></tr>`).join('');
+  const fMax = faceRows(projStats(statFace, 'max')), fMin = faceRows(projStats(statFace, 'min'));
+  document.querySelector('#faceTable tbody').innerHTML = faceRows(f).map(([n, v, sg], i) =>
+    `<tr><td>${n}</td><td class="num">${v}${mx(mxText(fMax[i][1], fMin[i][1], sg))}</td></tr>`).join('');
+  const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min');
+  const jMax = jointRows(bMax), jMin = jointRows(bMin);
+  document.querySelector('#angleTable tbody').innerHTML = jointRows(r).map(([n, how, l, rr, d, sg], i) =>
+    `<tr><td>${n}<small>${how}</small></td><td class="num">${l}${mx(mxText(jMax[i][2], jMin[i][2], sg))}</td><td class="num">${rr}${mx(mxText(jMax[i][3], jMin[i][3], sg))}</td><td class="num diff">${d}</td></tr>`).join('');
+  const eMax = extraRows(bMax), eMin = extraRows(bMin);
+  document.querySelector('#extraTable tbody').innerHTML = extraRows(r).map(([n, v, sg], i) =>
+    `<tr><td>${n}</td><td class="num">${v}${mx(mxText(eMax[i][1], eMin[i][1], sg))}</td></tr>`).join('');
+  const hMax = handRows(projStats(statHand, 'max'));
+  document.querySelector('#handTable tbody').innerHTML = handRows(hr).map(([n, l, rr, d], i) =>
+    `<tr><td>${n}</td><td class="num">${l}${mx(mxText(hMax[i][1], null, false))}</td><td class="num">${rr}${mx(mxText(hMax[i][2], null, false))}</td><td class="num diff">${d}</td></tr>`).join('');
 }
 renderTables(null, null, null);
+
+// ===== ② iPadの傾き（傾きセンサー。重力の向きから、画面の回転＝左右、画面の前後の傾きを出す） =====
+let tiltRoll = null, tiltPitch = null;
+function tiltFromGravity(ax, ay, az, screenAngle) {
+  if (![ax, ay, az].every(v => typeof v === 'number')) return null;
+  const r = (screenAngle || 0) * Math.PI / 180;
+  const sx = ax * Math.cos(r) + ay * Math.sin(r), sy = -ax * Math.sin(r) + ay * Math.cos(r);
+  const th = Math.abs(Math.atan2(sx, -sy) * 180 / Math.PI);   // 画面の縦の線と重力の線のずれ（線どうしなので 0〜90° に折り返す）
+  return { roll: Math.min(th, 180 - th), pitch: Math.abs(Math.atan2(az, Math.hypot(sx, sy)) * 180 / Math.PI) };
+}
+const TILT_OK_ROLL = 2, TILT_OK_PITCH = 5;
+function tiltLabel() {
+  if (tiltRoll === null) return null;
+  const ok = tiltRoll <= TILT_OK_ROLL && tiltPitch <= TILT_OK_PITCH;
+  return { ok, text: `iPadの傾き　左右 ${Math.round(tiltRoll)}°・前後 ${Math.round(tiltPitch)}°${ok ? '　OK' : ''}` };
+}
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity; if (!g) return;
+  const ang = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+  const t = tiltFromGravity(g.x, g.y, g.z, ang); if (!t) return;
+  tiltRoll = t.roll; tiltPitch = t.pitch;
+  const el = document.getElementById('tilt'), lb = tiltLabel();
+  el.textContent = lb.text; el.classList.toggle('ok', lb.ok); el.classList.remove('hidden');
+}
+let motionAsked = false;
+function askMotion() {   // iPadのSafariは、ボタンを押した直後にしか許可を求められないため、開始ボタンの最初で呼ぶ
+  if (motionAsked) return; motionAsked = true;
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      DeviceMotionEvent.requestPermission().then(st => { if (st === 'granted') window.addEventListener('devicemotion', onMotion); }).catch(() => {});
+    } else if (typeof DeviceMotionEvent !== 'undefined') {
+      window.addEventListener('devicemotion', onMotion);
+    }
+  } catch (e) {}
+}
+
+// ===== ③ どの場面でも役立つ撮影の案内 =====
+function guideText(lm) {
+  if (!lm) return '体が映っていません';
+  const vis = (i) => lm[i] && lm[i].visibility >= MIN_VIS && lm[i].y >= 0 && lm[i].y <= 1 && lm[i].x >= 0 && lm[i].x <= 1;
+  const msgs = [];
+  const a = lm[11], b = lm[12];
+  if (a && b && vis(11) && vis(12) && Math.abs(a.x - b.x) > 0.45) msgs.push('近すぎます（少し離れてください）');
+  if (!vis(0)) msgs.push('頭が画面に入っていません');
+  if (!vis(27) && !vis(28)) msgs.push('足が画面に入っていません');
+  return msgs.join('／') || null;
+}
+
+// ===== ④ 映像に数字 =====
+let numOn = false;
+const NUM_POINTS = [['wrist', 15, 16], ['elbow', 13, 14], ['shoulder', 11, 12], ['hip', 23, 24], ['knee', 25, 26], ['ankle', 27, 28]];
+function drawNumbers(c, lm, r, w, h, mirror) {
+  if (!lm || !r) return;
+  const fs = Math.max(14, Math.round(h / 28));
+  c.font = `bold ${fs}px -apple-system, "Hiragino Sans", sans-serif`; c.textAlign = 'left'; c.textBaseline = 'middle';
+  for (const [k, li, ri] of NUM_POINTS) {
+    for (const [side, idx] of [['L', li], ['R', ri]]) {
+      const p = lm[idx], v = r[side] ? r[side][k] : null;
+      if (!p || p.visibility < MIN_VIS || !isNum(v)) continue;
+      const t = fmt(v, SIGNED.has(k)), x = p.x * w + fs * 0.4, y = p.y * h - fs * 0.6;
+      c.save(); c.translate(x, y); if (mirror) c.scale(-1, 1);   // 左右反転の画面でも、文字は正しい向きにする
+      const tw = c.measureText(t).width;
+      c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(mirror ? -tw - 6 : -3, -fs * 0.6, tw + 9, fs * 1.2);
+      c.fillStyle = '#ffffff'; c.fillText(t, mirror ? -tw - 1 : 1, 0);
+      c.restore();
+    }
+  }
+}
 
 // ===== カメラと MediaPipe =====
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -421,15 +540,16 @@ async function startCamera() {
 function drawSkeleton(c, lm, w, h) {
   if (!lm) return;
   const C = window.__mp && window.__mp.PoseLandmarker ? window.__mp.PoseLandmarker.POSE_CONNECTIONS : [];
-  c.lineWidth = Math.max(2, w / 320); c.strokeStyle = '#ffffff';
+  c.lineWidth = Math.max(2, w / 320);
   for (const k of C) {
     const a = lm[k.start], b = lm[k.end];
     if (!a || !b || a.visibility < MIN_VIS || b.visibility < MIN_VIS) continue;
+    c.strokeStyle = (a.visibility < SURE_VIS || b.visibility < SURE_VIS) ? '#ffb347' : '#ffffff';   // ⑤ 不確かな線は橙
     c.beginPath(); c.moveTo(a.x * w, a.y * h); c.lineTo(b.x * w, b.y * h); c.stroke();
   }
-  c.fillStyle = '#4fd1ff';
   for (const p of lm) {
     if (p.visibility < MIN_VIS) continue;
+    c.fillStyle = p.visibility < SURE_VIS ? '#ff8a00' : '#4fd1ff';                                   // ⑤ 不確かな点は橙
     c.beginPath(); c.arc(p.x * w, p.y * h, c.lineWidth * 1.5, 0, Math.PI * 2); c.fill();
   }
 }
@@ -460,6 +580,7 @@ function drawPose(lm, hands, face) {
   drawSkeleton(ctx, lm, canvas.width, canvas.height);
   drawHands(ctx, hands, canvas.width, canvas.height);
   drawFace(ctx, face, canvas.width, canvas.height);
+  if (numOn) drawNumbers(ctx, lm, lastRes, canvas.width, canvas.height, facing === 'user');
 }
 
 function loop() {
@@ -482,8 +603,11 @@ function loop() {
       lastFace = fres.faceLandmarks && fres.faceLandmarks[0] ? fres.faceLandmarks[0] : null;
       lastFaceRes = smFace.push(fres.facialTransformationMatrixes && fres.facialTransformationMatrixes[0] ? headPose(fres.facialTransformationMatrixes[0]) : null, N);
     } else { lastFace = null; lastFaceRes = null; smFace.clear(); }
+    statBody = updStats(statBody, lastRes); statHand = updStats(statHand, lastHandRes); statFace = updStats(statFace, lastFaceRes);
     drawPose(lastLm, lastHands, lastFace);
     renderTables(lastRes, lastHandRes, lastFaceRes);
+    const gt = guideText(lastLm), ge = document.getElementById('guide');
+    ge.textContent = gt || ''; ge.classList.toggle('hidden', !gt);
     if (!counting) statusEl.textContent = lm ? '読み取り中' : '体が映っていません';
   }
   requestAnimationFrame(loop);
@@ -500,8 +624,8 @@ function composeImage(when) {
   const vw = video.videoWidth || 1280, vh = video.videoHeight || 960;
   const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
   const jr = jointRows(lastRes), er = extraRows(lastRes), hr = handOn ? handRows(lastHandRes) : [], fr = faceOn ? faceRows(lastFaceRes) : [];
-  const lines = 3 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + 1;
-  const panelW = Math.round(vh * 0.95), outH = Math.max(vh, Math.ceil(lines * lh + fs));
+  const lines = 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + 1;
+  const panelW = Math.round(vh * 0.95), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length) * fs * 0.62 + fs));
   const out = document.createElement('canvas'); out.width = vw + panelW; out.height = outH;
   const c = out.getContext('2d');
   c.fillStyle = '#000'; c.fillRect(0, 0, vw, outH);
@@ -509,28 +633,38 @@ function composeImage(when) {
   if (facing === 'user') { c.translate(vw, 0); c.scale(-1, 1); }   // 画面と同じ向きにする
   try { c.drawImage(video, 0, 0, vw, vh); } catch (e) {}
   drawSkeleton(c, lastLm, vw, vh); drawHands(c, lastHands, vw, vh); drawFace(c, lastFace, vw, vh);
+  if (numOn) drawNumbers(c, lastLm, lastRes, vw, vh, facing === 'user');
   c.restore();
   c.fillStyle = '#f4f2ec'; c.fillRect(vw, 0, panelW, outH);
   const F = (sz, bold) => `${bold ? 'bold ' : ''}${Math.round(sz)}px -apple-system, "Hiragino Sans", sans-serif`;
   const x0 = vw + fs, c1 = vw + panelW * 0.60, c2 = vw + panelW * 0.77, c3 = vw + panelW * 0.94;
   let y = fs * 1.6;
   c.textAlign = 'left'; c.fillStyle = '#1d2a1a'; c.font = F(fs * 1.1, true); c.fillText('姿勢角度テスト（試験用）', x0, y); y += lh;
-  c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, x0, y); y += lh * 1.2;
+  c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, x0, y); y += lh;
+  const tl = tiltLabel(); c.fillText(tl ? tl.text : 'iPadの傾き：—', x0, y); y += lh * 1.2;
   const header = (t, cols) => {
     c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(t, x0, y);
     c.textAlign = 'right'; cols.forEach((s, i) => c.fillText(s, [c1, c2, c3][i], y)); c.textAlign = 'left'; y += lh;
   };
-  const row = (name, vals) => {
+  const row = (name, vals, subs) => {
     c.font = F(fs); c.fillStyle = '#1d2a1a'; c.textAlign = 'left'; c.fillText(name, x0, y);
     c.textAlign = 'right'; vals.forEach((v, i) => { c.fillStyle = i === 2 ? '#5b6658' : '#1d2a1a'; c.fillText(v, [c1, c2, c3][i], y); });
+    if (subs && subs.some(t => t)) {   // 最大値（青・小さく）
+      c.font = F(fs * 0.62); c.fillStyle = '#1e5aa8';
+      subs.forEach((t, i) => { if (t) c.fillText(t, [c1, c2, c3][i], y + fs * 0.62); });
+      y += fs * 0.62;
+    }
     c.textAlign = 'left'; y += lh;
   };
+  const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min');
+  const jMax = jointRows(bMax), jMin = jointRows(bMin), eMax = extraRows(bMax), eMin = extraRows(bMin);
+  const fMax = faceRows(projStats(statFace, 'max')), fMin = faceRows(projStats(statFace, 'min')), hMax = handRows(projStats(statHand, 'max'));
   header('関節', ['左', '右', '差']);
-  for (const [n, , l, r, d] of jr) row(n, [l, r, d]);
+  jr.forEach(([n, , l, r, d, sg], i) => row(n, [l, r, d], [mxText(jMax[i][2], jMin[i][2], sg), mxText(jMax[i][3], jMin[i][3], sg), '']));
   y += lh * 0.4; header('全体', ['', '', '値']);
-  for (const [n, v] of er) row(n, ['', '', v]);
-  if (fr.length) { y += lh * 0.4; header('頭の向き', ['', '', '値']); for (const [n, v] of fr) row(n, ['', '', v]); }
-  if (hr.length) { y += lh * 0.4; header('手・指', ['左', '右', '差']); for (const [n, l, r, d] of hr) row(n, [l, r, d]); }
+  er.forEach(([n, v, sg], i) => row(n, ['', '', v], ['', '', mxText(eMax[i][1], eMin[i][1], sg)]));
+  if (fr.length) { y += lh * 0.4; header('頭の向き', ['', '', '値']); fr.forEach(([n, v, sg], i) => row(n, ['', '', v], ['', '', mxText(fMax[i][1], fMin[i][1], sg)])); }
+  if (hr.length) { y += lh * 0.4; header('手・指', ['左', '右', '差']); hr.forEach(([n, l, r, d], i) => row(n, [l, r, d], [mxText(hMax[i][1], null, false), mxText(hMax[i][2], null, false), ''])); }
   return out;
 }
 
@@ -575,7 +709,7 @@ saveBtn.onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
 resumeBtn.onclick = () => {
-  clearSmoothing();
+  clearSmoothing(); resetStats();
   frozen = false; shotBlob = null; video.play();
   document.getElementById('stage').classList.remove('frozen');
   resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden');
@@ -612,7 +746,15 @@ faceBtn.onclick = async () => {
   }
 };
 
+document.getElementById('numBtn').onclick = () => {
+  numOn = !numOn; const b = document.getElementById('numBtn');
+  b.textContent = numOn ? '映像に数字：入' : '映像に数字：切'; b.classList.toggle('on', numOn);
+};
+document.getElementById('maxResetBtn').onclick = () => { resetStats(); renderTables(lastRes, lastHandRes, lastFaceRes); };
+
 document.getElementById('startBtn').onclick = async () => {
+  askMotion();
+  resetStats();
   try {
     await loadModel(document.getElementById('modelSel').value);
     await startCamera();
@@ -637,6 +779,7 @@ window.__computeAll = computeAll;
 window.__assignHands = assignHands;
 window.__headPose = headPose;
 window.__medianOf = medianOf; window.__makeSmoother = makeSmoother;
+window.__updStats = updStats; window.__projStats = projStats; window.__tiltFromGravity = tiltFromGravity; window.__guideText = guideText;
 </script>
 </body>
 </html>
