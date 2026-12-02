@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第2版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
-     第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面（映像・点と線・角度）を画像で保存できるようにした。「数字を止める」は「撮影」に置き換え。 -->
+<!-- 試験用ページ 第3版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+     第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
+     第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
+                   「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -14,11 +16,12 @@
   header { background:#1e3a17; color:#fff; padding:12px 16px; }
   header h1 { margin:0; font-size:18px; }
   header p { margin:4px 0 0; font-size:12px; opacity:.8; }
-  main { padding:12px 16px 40px; max-width:1100px; margin:0 auto; }
+  main { padding:12px 16px 40px; max-width:1200px; margin:0 auto; }
   .controls { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center; }
   button, select { font-size:16px; padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   button.shoot { background:var(--warn); color:#fff; border-color:var(--warn); }
+  button.toggle.on { background:#1e5aa8; color:#fff; border-color:#1e5aa8; }
   button:disabled { opacity:.4; }
   .hidden { display:none !important; }
   #status { font-size:13px; color:var(--sub); margin:6px 0 10px; min-height:1.2em; }
@@ -28,11 +31,13 @@
   .stage video, .stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
   .mirror { transform: scaleX(-1); }
   #count { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:160px; font-weight:800; color:#fff; text-shadow:0 0 24px rgba(0,0,0,.7); pointer-events:none; }
-  table { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; font-size:15px; }
-  th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; }
+  table { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; font-size:15px; margin-bottom:10px; }
+  th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:left; }
   th { background:#ebe7da; font-size:13px; color:var(--sub); }
-  td.num { text-align:right; font-variant-numeric: tabular-nums; font-weight:600; width:70px; }
-  .note { font-size:12px; color:var(--sub); line-height:1.6; margin-top:10px; }
+  td.num { text-align:right; font-variant-numeric: tabular-nums; font-weight:600; width:62px; }
+  td.diff { color:var(--sub); font-weight:500; }
+  td small { color:var(--sub); font-size:11px; display:block; }
+  .note { font-size:12px; color:var(--sub); line-height:1.6; margin-top:6px; }
   .frozen { outline:4px solid var(--warn); }
 </style>
 </head>
@@ -50,6 +55,7 @@
       <option value="full">標準（Full）</option>
       <option value="heavy">重い（Heavy）</option>
     </select>
+    <button id="handBtn" class="toggle">手も測る：切</button>
     <select id="timerSel" aria-label="タイマー">
       <option value="0">タイマーなし</option>
       <option value="3">3秒後に撮影</option>
@@ -69,22 +75,31 @@
     </div>
     <div>
       <table id="angleTable">
-        <thead><tr><th>関節</th><th>左</th><th>右</th></tr></thead>
+        <thead><tr><th>関節</th><th>左</th><th>右</th><th>左右差</th></tr></thead>
         <tbody></tbody>
       </table>
-      <table id="extraTable" style="margin-top:10px">
-        <thead><tr><th>全体</th><th colspan="2">値</th></tr></thead>
+      <table id="extraTable">
+        <thead><tr><th>全体</th><th>値</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <table id="handTable" class="hidden">
+        <thead><tr><th>手・指（手も測る：入）</th><th>左</th><th>右</th><th>左右差</th></tr></thead>
         <tbody></tbody>
       </table>
       <div class="note">
-        ・角度は「カメラに映った平面上」の値です。横から撮れば曲げ伸ばし、正面から撮れば横への開きの目安になります。<br>
-        ・手首・肘・股関節・膝：まっすぐ＝0°、曲がるほど大きい値。<br>
-        ・肩：腕を体の横に下ろした状態＝0°、真上＝180°付近。<br>
-        ・足首：すねと足の裏（かかと→つま先）が直角＝0°。＋はつま先が上がる側（背屈）、−は下がる側（底屈）。<br>
-        ・前後（屈曲か伸展か）の向きは区別しません。<br>
-        ・点が見えにくいときは「—」になります。<br>
+        ・角度は「カメラに映った平面上」の値です。項目ごとに、決まった姿勢・向きで撮ったときだけ意味があります。<br>
+        ・手首・肘・股関節・膝：まっすぐ＝0°、曲がるほど大きい値（横から）。<br>
+        ・肩：腕を体の横に下ろした状態＝0°、真上＝180°付近（横からなら屈曲、正面なら外転）。<br>
+        ・足首：すねと足の裏（かかと→つま先）が直角＝0°。＋は背屈、−は底屈（横から）。<br>
+        ・膝の内外反（正面）：太ももとすねの線の曲がり。＋は膝が内に入る側、−は外に開く側。<br>
+        ・つま先の向き（正面）：かかと→つま先の線の、まっすぐ下からのずれ。＋は外向き。正面からは奥行きが見えないので、大まかな目安です。<br>
+        ・肩の外旋・内旋（横から）：肩を横に90°上げ、肘を90°に曲げた姿勢で、前腕と水平の角度。＋は上向き（外旋側）、−は下向き（内旋側）。<br>
+        ・股関節の外旋・内旋（正面）：座って膝を90°に曲げた姿勢で、すねと垂直の角度。＋は足が外へ動く側（内旋）、−は内へ動く側（外旋）。<br>
+        ・左右差：左右の数字の差（大きさのみ）。<br>
         ・体幹の傾き・頭の前方：線と「垂直」との角度。頭の前方は横から撮ったときの目安です。<br>
-        ・肩・骨盤の高さ：左右を結ぶ線と「水平」との角度（＋は右が下がる）。正面から撮ったときだけ意味があります。<br>
+        ・肩・骨盤の高さ、首の横の傾き（両耳の線）、頭の傾き（両目の線）：「水平」との角度（＋は右が下がる）。正面から撮ったときだけ意味があります。<br>
+        ・手・指（「手も測る：入」のとき）：まっすぐ＝0°、曲がるほど大きい値。指の横（手の甲に対して横）から撮ると正確になります。手首は手の点で測った値です。<br>
+        ・前後（屈曲か伸展か）の向きは区別しません。点が見えにくいときは「—」になります。<br>
         ・「撮影」：タイマーの秒数の後に、映像・点と線・角度がその場で止まります。「画像を保存」で、止めた画面を1枚の画像にして保存できます。
       </div>
     </div>
@@ -92,8 +107,8 @@
 </main>
 
 <script>
-// ===== 角度の計算（第1版と同じ。カメラなしでも確かめられるよう、ここだけ独立させる） =====
-const P = { NOSE:0, L_EAR:7, R_EAR:8, L_SH:11, R_SH:12, L_EL:13, R_EL:14, L_WR:15, R_WR:16,
+// ===== 角度の計算（カメラなしでも確かめられるよう、ここだけ独立させる） =====
+const P = { NOSE:0, L_EYE:2, R_EYE:5, L_EAR:7, R_EAR:8, L_SH:11, R_SH:12, L_EL:13, R_EL:14, L_WR:15, R_WR:16,
   L_IDX:19, R_IDX:20, L_HIP:23, R_HIP:24, L_KN:25, R_KN:26, L_AN:27, R_AN:28, L_HEEL:29, R_HEEL:30, L_FT:31, R_FT:32 };
 const MIN_VIS = 0.5;
 
@@ -131,13 +146,50 @@ function tiltFromHorizontal(left, right) {
 function mid(a, b) { return (a && b) ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null; }
 const flex = (v) => v === null ? null : 180 - v;
 
+// 膝の内外反（正面）：＋は膝が体の中心側（内）に入る
+function kneeVarusValgus(hip, knee, ankle, midX) {
+  if (!hip || !knee || !ankle || midX === null || ankle.y === hip.y) return null;
+  const a = angleAt(hip, knee, ankle); if (a === null) return null;
+  const lineX = hip.x + (ankle.x - hip.x) * (knee.y - hip.y) / (ankle.y - hip.y);
+  const inward = Math.abs(knee.x - midX) < Math.abs(lineX - midX);
+  return (inward ? 1 : -1) * (180 - a);
+}
+// つま先の向き（正面）：かかと→つま先の線の、真下からのずれ。＋は体の外側へ向く
+function toeOut(heel, toe, midX) {
+  if (!heel || !toe || midX === null) return null;
+  const dx = toe.x - heel.x, dy = toe.y - heel.y;
+  if (dx === 0 && dy === 0) return null;
+  const ang = Math.abs(Math.atan2(dx, Math.abs(dy)) * 180 / Math.PI);
+  const outward = Math.abs(toe.x - midX) > Math.abs(heel.x - midX);
+  return (outward ? 1 : -1) * ang;
+}
+// 肩の外旋・内旋（横から、肩90°外転・肘90°）：前腕と水平の角度。＋は手が上（外旋側）
+function forearmFromHorizontal(elbow, wrist) {
+  if (!elbow || !wrist) return null;
+  const dx = Math.abs(wrist.x - elbow.x), up = elbow.y - wrist.y;
+  if (dx === 0 && up === 0) return null;
+  return Math.atan2(up, dx) * 180 / Math.PI;
+}
+// 股関節の外旋・内旋（正面、座位・膝90°）：すねと垂直の角度。＋は足が外へ（内旋）
+function shankRotation(knee, ankle, midX) {
+  if (!knee || !ankle || midX === null) return null;
+  const dx = ankle.x - knee.x, down = ankle.y - knee.y;
+  if (dx === 0 && down === 0) return null;
+  const ang = Math.abs(Math.atan2(dx, Math.abs(down)) * 180 / Math.PI);
+  const outward = Math.abs(ankle.x - midX) > Math.abs(knee.x - midX);
+  return (outward ? 1 : -1) * ang;
+}
+
 function computeAll(lm, w, h) {
   const g = (i) => pt(lm, i, w, h);
+  const hipL = g(P.L_HIP), hipR = g(P.R_HIP);
+  const midHip = mid(hipL, hipR), midSh = mid(g(P.L_SH), g(P.R_SH));
+  const midX = midHip ? midHip.x : (midSh ? midSh.x : null);
   const side = (s) => {
-    const SH = g(s === 'L' ? P.L_SH : P.R_SH), EL = g(s === 'L' ? P.L_EL : P.R_EL),
-          WR = g(s === 'L' ? P.L_WR : P.R_WR), IDX = g(s === 'L' ? P.L_IDX : P.R_IDX),
-          HIP = g(s === 'L' ? P.L_HIP : P.R_HIP), KN = g(s === 'L' ? P.L_KN : P.R_KN),
-          AN = g(s === 'L' ? P.L_AN : P.R_AN), HEEL = g(s === 'L' ? P.L_HEEL : P.R_HEEL), FT = g(s === 'L' ? P.L_FT : P.R_FT);
+    const L = s === 'L';
+    const SH = g(L ? P.L_SH : P.R_SH), EL = g(L ? P.L_EL : P.R_EL), WR = g(L ? P.L_WR : P.R_WR),
+          IDX = g(L ? P.L_IDX : P.R_IDX), HIP = L ? hipL : hipR, KN = g(L ? P.L_KN : P.R_KN),
+          AN = g(L ? P.L_AN : P.R_AN), HEEL = g(L ? P.L_HEEL : P.R_HEEL), FT = g(L ? P.L_FT : P.R_FT);
     const ank = vecAngle(AN, KN, HEEL, FT);
     return {
       wrist: flex(angleAt(EL, WR, IDX)),
@@ -146,24 +198,68 @@ function computeAll(lm, w, h) {
       hip: flex(angleAt(SH, HIP, KN)),
       knee: flex(angleAt(HIP, KN, AN)),
       ankle: ank === null ? null : 90 - ank,
+      kneeVV: kneeVarusValgus(HIP, KN, AN, midX),
+      toe: toeOut(HEEL, FT, midX),
+      shRot: forearmFromHorizontal(EL, WR),
+      hipRot: shankRotation(KN, AN, midX),
     };
   };
-  const L = side('L'), R = side('R');
-  const midSh = mid(g(P.L_SH), g(P.R_SH)), midHip = mid(g(P.L_HIP), g(P.R_HIP));
   return {
-    L, R,
+    L: side('L'), R: side('R'),
     trunk: fromVertical(midHip, midSh),
     headL: fromVertical(g(P.L_SH), g(P.L_EAR)),
     headR: fromVertical(g(P.R_SH), g(P.R_EAR)),
     shoulderTilt: tiltFromHorizontal(g(P.L_SH), g(P.R_SH)),
-    pelvisTilt: tiltFromHorizontal(g(P.L_HIP), g(P.R_HIP)),
+    pelvisTilt: tiltFromHorizontal(hipL, hipR),
+    neckTilt: tiltFromHorizontal(g(P.L_EAR), g(P.R_EAR)),
+    headTilt: tiltFromHorizontal(g(P.L_EYE), g(P.R_EYE)),
   };
 }
 
+// ----- 手・指（Hand Landmarker の21点） -----
+const FINGERS = [
+  ['thumbMCP', '親指 MP', 1, 2, 3], ['thumbIP', '親指 IP', 2, 3, 4],
+  ['indexMCP', '人差し指 MP', 0, 5, 6], ['indexPIP', '人差し指 PIP', 5, 6, 7], ['indexDIP', '人差し指 DIP', 6, 7, 8],
+  ['middleMCP', '中指 MP', 0, 9, 10], ['middlePIP', '中指 PIP', 9, 10, 11], ['middleDIP', '中指 DIP', 10, 11, 12],
+  ['ringMCP', '薬指 MP', 0, 13, 14], ['ringPIP', '薬指 PIP', 13, 14, 15], ['ringDIP', '薬指 DIP', 14, 15, 16],
+  ['pinkyMCP', '小指 MP', 0, 17, 18], ['pinkyPIP', '小指 PIP', 17, 18, 19], ['pinkyDIP', '小指 DIP', 18, 19, 20],
+];
+function hp(h, i, w, hh) { const p = h[i]; return p ? { x: p.x * w, y: p.y * hh } : null; }  // 手の点には見えやすさの値がないので、そのまま使う
+// 1つの手の角度。elbow があれば、肘・手首・中指の付け根で手首の角度も出す
+function computeHand(hand, elbow, w, h) {
+  const g = (i) => hp(hand, i, w, h);
+  const out = { wrist: elbow ? flex(angleAt(elbow, g(0), g(9))) : null };
+  for (const [k, , a, b, c] of FINGERS) out[k] = flex(angleAt(g(a), g(b), g(c)));
+  return out;
+}
+// 見つかった手を、体の左右の手首（姿勢の点）に近いほうへ割り当てる
+function assignHands(hands, poseLm, w, h) {
+  const res = { L: null, R: null };
+  if (!hands || !hands.length) return res;
+  const pw = { L: poseLm ? pt(poseLm, P.L_WR, w, h) : null, R: poseLm ? pt(poseLm, P.R_WR, w, h) : null };
+  const pe = { L: poseLm ? pt(poseLm, P.L_EL, w, h) : null, R: poseLm ? pt(poseLm, P.R_EL, w, h) : null };
+  const d = (a, b) => (a && b) ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity;
+  const used = new Set();
+  for (const s of ['L', 'R']) {
+    let best = -1, bd = Infinity;
+    hands.forEach((hd, i) => { if (used.has(i)) return; const v = d(hp(hd, 0, w, h), pw[s]); if (v < bd) { bd = v; best = i; } });
+    if (best >= 0 && bd !== Infinity) { used.add(best); res[s] = computeHand(hands[best], pe[s], w, h); }
+  }
+  return res;
+}
+
 // ===== 表示 =====
-const JOINTS = [['wrist','手首'],['elbow','肘'],['shoulder','肩'],['hip','股関節'],['knee','膝'],['ankle','足首']];
-const fmt = (v, signed) => v === null || v === undefined || Number.isNaN(v) ? '—'
-  : (signed && v > 0 ? '+' : '') + Math.round(v) + '°';
+const JOINTS = [
+  ['wrist','手首','横'], ['elbow','肘','横'], ['shoulder','肩','横・正面'], ['hip','股関節','横・正面'], ['knee','膝','横'], ['ankle','足首','横'],
+  ['kneeVV','膝の内外反','正面'], ['toe','つま先の向き','正面'], ['shRot','肩の外旋・内旋','横・専用の姿勢'], ['hipRot','股関節の外旋・内旋','正面・専用の姿勢'],
+];
+const SIGNED = new Set(['ankle', 'kneeVV', 'toe', 'shRot', 'hipRot']);
+const isNum = (v) => v !== null && v !== undefined && !Number.isNaN(v);
+const fmt = (v, signed) => !isNum(v) ? '—' : (signed && Math.round(v) > 0 ? '+' : '') + Math.round(v) + '°';
+const diff = (a, b) => (isNum(a) && isNum(b)) ? Math.round(Math.abs(a - b)) + '°' : '—';
+function jointRows(r) {
+  return JOINTS.map(([k, name, how]) => [name, how, fmt(r ? r.L[k] : null, SIGNED.has(k)), fmt(r ? r.R[k] : null, SIGNED.has(k)), diff(r ? r.L[k] : null, r ? r.R[k] : null)]);
+}
 function extraRows(r) {
   return [
     ['体幹の傾き', fmt(r ? r.trunk : null)],
@@ -171,15 +267,24 @@ function extraRows(r) {
     ['頭の前方（右側から）', fmt(r ? r.headR : null)],
     ['肩の高さの左右差', fmt(r ? r.shoulderTilt : null, true)],
     ['骨盤の高さの左右差', fmt(r ? r.pelvisTilt : null, true)],
+    ['首の横の傾き（両耳）', fmt(r ? r.neckTilt : null, true)],
+    ['頭の傾き（両目）', fmt(r ? r.headTilt : null, true)],
   ];
 }
-function renderTables(r) {
-  document.querySelector('#angleTable tbody').innerHTML = JOINTS.map(([k, name]) =>
-    `<tr><td>${name}</td><td class="num">${fmt(r ? r.L[k] : null, k === 'ankle')}</td><td class="num">${fmt(r ? r.R[k] : null, k === 'ankle')}</td></tr>`).join('');
-  document.querySelector('#extraTable tbody').innerHTML = extraRows(r).map(([n, v]) =>
-    `<tr><td>${n}</td><td class="num" colspan="2">${v}</td></tr>`).join('');
+function handRows(hr) {
+  const rows = [['wrist', '手首（手の点）']].concat(FINGERS.map(([k, n]) => [k, n]));
+  return rows.map(([k, n]) => [n, fmt(hr && hr.L ? hr.L[k] : null), fmt(hr && hr.R ? hr.R[k] : null),
+    diff(hr && hr.L ? hr.L[k] : null, hr && hr.R ? hr.R[k] : null)]);
 }
-renderTables(null);
+function renderTables(r, hr) {
+  document.querySelector('#angleTable tbody').innerHTML = jointRows(r).map(([n, how, l, rr, d]) =>
+    `<tr><td>${n}<small>${how}</small></td><td class="num">${l}</td><td class="num">${rr}</td><td class="num diff">${d}</td></tr>`).join('');
+  document.querySelector('#extraTable tbody').innerHTML = extraRows(r).map(([n, v]) =>
+    `<tr><td>${n}</td><td class="num">${v}</td></tr>`).join('');
+  document.querySelector('#handTable tbody').innerHTML = handRows(hr).map(([n, l, rr, d]) =>
+    `<tr><td>${n}</td><td class="num">${l}</td><td class="num">${rr}</td><td class="num diff">${d}</td></tr>`).join('');
+}
+renderTables(null, null);
 
 // ===== カメラと MediaPipe =====
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -192,29 +297,42 @@ const MODELS = {
   heavy: ['https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Heavy/resolve/main/pose_landmarker_heavy.task',
           'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task'],
 };
+const HAND_MODEL = ['https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/resolve/main/hand_landmarker.task',
+                    'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'];
 const video = document.getElementById('video'), canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
 const statusEl = document.getElementById('status'), countEl = document.getElementById('count');
 const shootBtn = document.getElementById('shootBtn'), saveBtn = document.getElementById('saveBtn'), resumeBtn = document.getElementById('resumeBtn');
-let vision = null, landmarker = null, stream = null, facing = 'environment', running = false, frozen = false, lastTime = -1;
-let lastLm = null, lastRes = null, counting = null, shotBlob = null, shotName = '';
+const handBtn = document.getElementById('handBtn');
+let vision = null, landmarker = null, handLandmarker = null, handOn = false, stream = null, facing = 'environment', running = false, frozen = false, lastTime = -1;
+let lastLm = null, lastRes = null, lastHands = null, lastHandRes = null, counting = null, shotBlob = null, shotName = '';
 
-async function loadModel(kind) {
-  statusEl.textContent = '準備中…（初回は数秒かかります）';
+async function ensureVision() {
   if (!vision) {
     const mod = await import(TV + '/vision_bundle.mjs');
     window.__mp = mod;
     vision = await mod.FilesetResolver.forVisionTasks(TV + '/wasm');
   }
-  if (landmarker) { landmarker.close(); landmarker = null; }
-  const opts = (url, delegate) => ({ baseOptions: { modelAssetPath: url, delegate }, runningMode: 'VIDEO', numPoses: 1 });
+}
+async function createWithFallback(Task, urls, extra) {
   let lastErr = null;
-  for (const url of MODELS[kind]) {
+  for (const url of urls) {
     for (const d of ['GPU', 'CPU']) {
-      try { landmarker = await window.__mp.PoseLandmarker.createFromOptions(vision, opts(url, d)); return; }
+      try { return await Task.createFromOptions(vision, Object.assign({ baseOptions: { modelAssetPath: url, delegate: d }, runningMode: 'VIDEO' }, extra)); }
       catch (e) { lastErr = e; }
     }
   }
   throw lastErr || new Error('モデルを読み込めませんでした');
+}
+async function loadModel(kind) {
+  statusEl.textContent = '準備中…（初回は数秒かかります）';
+  await ensureVision();
+  if (landmarker) { landmarker.close(); landmarker = null; }
+  landmarker = await createWithFallback(window.__mp.PoseLandmarker, MODELS[kind], { numPoses: 1 });
+}
+async function loadHandModel() {
+  statusEl.textContent = '手の読み取りを準備中…';
+  await ensureVision();
+  if (!handLandmarker) handLandmarker = await createWithFallback(window.__mp.HandLandmarker, HAND_MODEL, { numHands: 2 });
 }
 
 async function startCamera() {
@@ -241,22 +359,41 @@ function drawSkeleton(c, lm, w, h) {
     c.beginPath(); c.arc(p.x * w, p.y * h, c.lineWidth * 1.5, 0, Math.PI * 2); c.fill();
   }
 }
-function drawPose(lm) {
+function drawHands(c, hands, w, h) {
+  if (!hands) return;
+  const C = window.__mp && window.__mp.HandLandmarker ? window.__mp.HandLandmarker.HAND_CONNECTIONS : [];
+  c.lineWidth = Math.max(1.5, w / 480); c.strokeStyle = '#ffd34f'; c.fillStyle = '#ff8a3d';
+  for (const hd of hands) {
+    for (const k of C) {
+      const a = hd[k.start], b = hd[k.end]; if (!a || !b) continue;
+      c.beginPath(); c.moveTo(a.x * w, a.y * h); c.lineTo(b.x * w, b.y * h); c.stroke();
+    }
+    for (const p of hd) { c.beginPath(); c.arc(p.x * w, p.y * h, c.lineWidth * 1.4, 0, Math.PI * 2); c.fill(); }
+  }
+}
+function drawPose(lm, hands) {
   canvas.width = video.videoWidth; canvas.height = video.videoHeight;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawSkeleton(ctx, lm, canvas.width, canvas.height);
+  drawHands(ctx, hands, canvas.width, canvas.height);
 }
 
 function loop() {
   if (!running) return;
   if (!frozen && landmarker && video.readyState >= 2 && video.currentTime !== lastTime) {
     lastTime = video.currentTime;
-    const res = landmarker.detectForVideo(video, performance.now());
+    const now = performance.now(), w = video.videoWidth, h = video.videoHeight;
+    const res = landmarker.detectForVideo(video, now);
     const lm = res.landmarks && res.landmarks[0];
     lastLm = lm || null;
-    lastRes = lm ? computeAll(lm, video.videoWidth, video.videoHeight) : null;
-    drawPose(lastLm);
-    renderTables(lastRes);
+    lastRes = lm ? computeAll(lm, w, h) : null;
+    if (handOn && handLandmarker) {
+      const hres = handLandmarker.detectForVideo(video, now);
+      lastHands = hres.landmarks && hres.landmarks.length ? hres.landmarks : null;
+      lastHandRes = assignHands(lastHands, lastLm, w, h);
+    } else { lastHands = null; lastHandRes = null; }
+    drawPose(lastLm, lastHands);
+    renderTables(lastRes, lastHandRes);
     if (!counting) statusEl.textContent = lm ? '読み取り中' : '体が映っていません';
   }
   requestAnimationFrame(loop);
@@ -268,44 +405,41 @@ function stamp() {
   return { text: `${d.getFullYear()}/${z(d.getMonth() + 1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`,
            file: `pose_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.png` };
 }
-// 止めた映像・点と線・角度の表を、1枚の画像にする（左に映像、右に表）
+// 止めた映像・点と線・角度の表を、1枚の画像にする（左に映像、右に表。表が長いときは縦に伸ばす）
 function composeImage(when) {
   const vw = video.videoWidth || 1280, vh = video.videoHeight || 960;
-  const panelW = Math.round(vh * 0.75), out = document.createElement('canvas');
-  out.width = vw + panelW; out.height = vh;
+  const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
+  const jr = jointRows(lastRes), er = extraRows(lastRes), hr = handOn ? handRows(lastHandRes) : [];
+  const lines = 3 + 1 + jr.length + 1.4 + er.length + (hr.length ? 1.4 + 1 + hr.length : 0) + 1;
+  const panelW = Math.round(vh * 0.95), outH = Math.max(vh, Math.ceil(lines * lh + fs));
+  const out = document.createElement('canvas'); out.width = vw + panelW; out.height = outH;
   const c = out.getContext('2d');
-  c.fillStyle = '#000'; c.fillRect(0, 0, vw, vh);
-  const mirror = facing === 'user';
+  c.fillStyle = '#000'; c.fillRect(0, 0, vw, outH);
   c.save();
-  if (mirror) { c.translate(vw, 0); c.scale(-1, 1); }   // 画面と同じ向きにする
+  if (facing === 'user') { c.translate(vw, 0); c.scale(-1, 1); }   // 画面と同じ向きにする
   try { c.drawImage(video, 0, 0, vw, vh); } catch (e) {}
-  drawSkeleton(c, lastLm, vw, vh);
+  drawSkeleton(c, lastLm, vw, vh); drawHands(c, lastHands, vw, vh);
   c.restore();
-  // 右の表
-  c.fillStyle = '#f4f2ec'; c.fillRect(vw, 0, panelW, vh);
-  const fs = Math.round(vh / 30), x0 = vw + fs, lh = Math.round(fs * 1.55);
+  c.fillStyle = '#f4f2ec'; c.fillRect(vw, 0, panelW, outH);
+  const F = (sz, bold) => `${bold ? 'bold ' : ''}${Math.round(sz)}px -apple-system, "Hiragino Sans", sans-serif`;
+  const x0 = vw + fs, c1 = vw + panelW * 0.60, c2 = vw + panelW * 0.77, c3 = vw + panelW * 0.94;
   let y = fs * 1.6;
-  c.fillStyle = '#1d2a1a'; c.font = `bold ${fs}px -apple-system, "Hiragino Sans", sans-serif`;
-  c.fillText('姿勢角度テスト（試験用）', x0, y); y += lh;
-  c.font = `${Math.round(fs * 0.8)}px -apple-system, "Hiragino Sans", sans-serif`; c.fillStyle = '#5b6658';
-  c.fillText(when, x0, y); y += lh * 1.2;
-  const colL = vw + panelW * 0.62, colR = vw + panelW * 0.85;
-  c.font = `bold ${Math.round(fs * 0.8)}px -apple-system, "Hiragino Sans", sans-serif`; c.fillStyle = '#5b6658';
-  c.fillText('関節', x0, y); c.textAlign = 'right'; c.fillText('左', colL, y); c.fillText('右', colR, y); c.textAlign = 'left'; y += lh;
-  c.font = `${fs}px -apple-system, "Hiragino Sans", sans-serif`; c.fillStyle = '#1d2a1a';
-  for (const [k, name] of JOINTS) {
-    c.fillText(name, x0, y); c.textAlign = 'right';
-    c.fillText(fmt(lastRes ? lastRes.L[k] : null, k === 'ankle'), colL, y);
-    c.fillText(fmt(lastRes ? lastRes.R[k] : null, k === 'ankle'), colR, y);
+  c.textAlign = 'left'; c.fillStyle = '#1d2a1a'; c.font = F(fs * 1.1, true); c.fillText('姿勢角度テスト（試験用）', x0, y); y += lh;
+  c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, x0, y); y += lh * 1.2;
+  const header = (t, cols) => {
+    c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(t, x0, y);
+    c.textAlign = 'right'; cols.forEach((s, i) => c.fillText(s, [c1, c2, c3][i], y)); c.textAlign = 'left'; y += lh;
+  };
+  const row = (name, vals) => {
+    c.font = F(fs); c.fillStyle = '#1d2a1a'; c.textAlign = 'left'; c.fillText(name, x0, y);
+    c.textAlign = 'right'; vals.forEach((v, i) => { c.fillStyle = i === 2 ? '#5b6658' : '#1d2a1a'; c.fillText(v, [c1, c2, c3][i], y); });
     c.textAlign = 'left'; y += lh;
-  }
-  y += lh * 0.4;
-  c.font = `bold ${Math.round(fs * 0.8)}px -apple-system, "Hiragino Sans", sans-serif`; c.fillStyle = '#5b6658';
-  c.fillText('全体', x0, y); y += lh;
-  c.font = `${fs}px -apple-system, "Hiragino Sans", sans-serif`; c.fillStyle = '#1d2a1a';
-  for (const [n, v] of extraRows(lastRes)) {
-    c.fillText(n, x0, y); c.textAlign = 'right'; c.fillText(v, colR, y); c.textAlign = 'left'; y += lh;
-  }
+  };
+  header('関節', ['左', '右', '差']);
+  for (const [n, , l, r, d] of jr) row(n, [l, r, d]);
+  y += lh * 0.4; header('全体', ['', '', '値']);
+  for (const [n, v] of er) row(n, ['', '', v]);
+  if (hr.length) { y += lh * 0.4; header('手・指', ['左', '右', '差']); for (const [n, l, r, d] of hr) row(n, [l, r, d]); }
   return out;
 }
 
@@ -354,6 +488,21 @@ resumeBtn.onclick = () => {
   document.getElementById('stage').classList.remove('frozen');
   resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden');
 };
+handBtn.onclick = async () => {
+  if (handOn) {
+    handOn = false; handBtn.textContent = '手も測る：切'; handBtn.classList.remove('on');
+    document.getElementById('handTable').classList.add('hidden');
+    return;
+  }
+  try {
+    await loadHandModel();
+    handOn = true; handBtn.textContent = '手も測る：入'; handBtn.classList.add('on');
+    document.getElementById('handTable').classList.remove('hidden');
+    statusEl.textContent = running ? '読み取り中（手も測っています）' : '「カメラを開始」を押してください。';
+  } catch (e) {
+    statusEl.textContent = '手の読み取りを準備できませんでした：' + (e && e.message ? e.message : e);
+  }
+};
 
 document.getElementById('startBtn').onclick = async () => {
   try {
@@ -377,6 +526,7 @@ document.getElementById('modelSel').onchange = async (e) => {
   try { await loadModel(e.target.value); statusEl.textContent = '読み取り中'; } catch (err) { statusEl.textContent = 'モデルを読み込めませんでした'; }
 };
 window.__computeAll = computeAll;
+window.__assignHands = assignHands;
 </script>
 </body>
 </html>
