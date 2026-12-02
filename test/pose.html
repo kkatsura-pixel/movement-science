@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第10版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第11版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -16,7 +16,9 @@
      第8版での変更：①最大値・最小値の記録（リセットボタン付き）、②iPadの傾きの表示（傾きセンサー）、③どの場面でも役立つ撮影の案内、
                    ④「映像に数字」の切り替え（最初は切）、⑤見えにくい点の色分け（橙）を追加。
      第9版での変更：「最大値」を「参考最大値」（＋−の項目は「参考最小値」も）に名称変更。体の参考最大値は、計算に使う点がすべて「確か」（水色）のコマだけで数える。
-     第10版での変更：iPadを横向きにしたとき、左右の傾きが90°と出る不具合を修正（画面の向きの情報に頼らず、一番近い縦・横の向きからのずれを出す）。 -->
+     第10版での変更：iPadを横向きにしたとき、左右の傾きが90°と出る不具合を修正（画面の向きの情報に頼らず、一番近い縦・横の向きからのずれを出す）。
+     第11版での変更：「測定の種類」（自由測定／静的姿勢（正面）／静的姿勢（横）／ROM／フォームチェック）を追加。種類ごとに必要な項目だけを表示し、撮り方を案内する。
+                   「肩の前後位置（くるぶしの垂線から、身長に対する％）」を追加。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -50,6 +52,9 @@
   td small.mx { display:block; font-size:11px; color:#1e5aa8; font-weight:500; white-space:nowrap; }
   #tilt { position:absolute; left:8px; top:8px; padding:4px 8px; border-radius:6px; font-size:13px; background:rgba(0,0,0,.55); color:#fff; pointer-events:none; }
   #tilt.ok { background:rgba(30,120,40,.75); }
+  #modeGuide { position:absolute; left:50%; top:8px; transform:translateX(-50%); max-width:70%; padding:6px 12px; border-radius:8px; font-size:14px; background:rgba(30,90,168,.85); color:#fff; pointer-events:none; text-align:center; }
+  #modeTable td.big { font-size:20px; font-weight:700; text-align:right; font-variant-numeric: tabular-nums; }
+  .modeRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
   #guide { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); padding:6px 12px; border-radius:8px; font-size:15px; background:rgba(170,51,51,.85); color:#fff; pointer-events:none; white-space:nowrap; }
 </style>
 </head>
@@ -80,6 +85,16 @@
     <button id="numBtn" class="toggle">映像に数字：切</button>
     <button id="maxResetBtn">参考最大値をリセット</button>
   </div>
+  <div class="modeRow">
+    <select id="modeSel" aria-label="測定の種類">
+      <option value="free">自由測定</option>
+      <option value="front">静的姿勢（正面）</option>
+      <option value="side">静的姿勢（横）</option>
+      <option value="rom">ROM</option>
+      <option value="form">フォームチェック</option>
+    </select>
+    <select id="subSel" aria-label="測定" class="hidden"></select>
+  </div>
   <div id="status">「カメラを開始」を押してください。</div>
   <div class="layout">
     <div class="stage" id="stage">
@@ -88,8 +103,13 @@
       <div id="count" class="hidden"></div>
       <div id="tilt" class="hidden"></div>
       <div id="guide" class="hidden"></div>
+      <div id="modeGuide" class="hidden"></div>
     </div>
     <div>
+      <table id="modeTable" class="hidden">
+        <thead><tr><th id="modeTitle">測定</th><th>左</th><th>右</th><th>左右差</th></tr></thead>
+        <tbody></tbody>
+      </table>
       <table id="angleTable">
         <thead><tr><th>関節</th><th>左</th><th>右</th><th>左右差</th></tr></thead>
         <tbody></tbody>
@@ -118,6 +138,8 @@
         ・左右差：左右の数字の差（大きさのみ）。<br>
         ・体幹の傾き・頭の前方：線と「垂直」との角度。頭の前方は横から撮ったときの目安です。<br>
         ・肩・骨盤の高さ、首の横の傾き（両耳の線）、頭の傾き（両目の線）：「水平」との角度（＋は右が下がる）。正面から撮ったときだけ意味があります。<br>
+        ・肩の前後位置（横）：くるぶしを通る垂直の線から、肩がどれだけ前（＋）または後ろ（−）にあるか。くるぶしから耳までの高さに対する割合（％）です。前後の向きは、つま先の向き（見えないときは鼻の向き）で決めます。<br>
+        ・測定の種類：「自由測定」以外を選ぶと、その測定に必要な項目だけを表示し、映像の上に撮り方を案内します。横向きの測定は、カメラ側に見えている体の側を自動で選びます。正面か横かは、肩幅と胴の長さの比から推定します（外れることがあります）。<br>
         ・肩の挙上・下制（正面）：耳と肩の縦の距離を、肩幅に対する割合（％）で表示。すくめると小さく、下げると大きくなります。首の長さで人ごとに違うので、同じ人の楽な姿勢と比べて見てください。<br>
         ・首の回旋・頭の上下の向き（「顔も測る：入」のとき）：顔の向きから推定した値。正面＝0°。首の回旋は＋が本人の右を向く側、頭の上下は＋が見上げる側（試験中のため、＋−の向きが逆の可能性があります）。<br>
         ・手・指（「手も測る：入」のとき）：まっすぐ＝0°、曲がるほど大きい値。指の横（手の甲に対して横）から撮ると正確になります。手首は手の点で測った値です。<br>
@@ -250,6 +272,18 @@ function makeSmoother() {
   };
 }
 
+// 肩の前後位置（横）：くるぶしの垂線から肩までの水平距離 ÷ くるぶしから耳までの高さ ×100。＋は前
+function shoulderForward(sh, an, ear, heel, toe, nose) {
+  if (!sh || !an) return null;
+  let dir = 0;
+  if (heel && toe && Math.abs(toe.x - heel.x) > 1) dir = Math.sign(toe.x - heel.x);
+  else if (nose && ear && Math.abs(nose.x - ear.x) > 1) dir = Math.sign(nose.x - ear.x);
+  if (!dir) return null;
+  const top = ear || sh, hgt = an.y - top.y;
+  if (hgt <= 0) return null;
+  return (sh.x - an.x) * dir / hgt * 100;
+}
+
 function computeAll(lm, w, h, minVis) {   // minVis を SURE_VIS にすると「確か」な点だけで計算する
   const g = (i) => pt(lm, i, w, h, minVis);
   const hipL = g(P.L_HIP), hipR = g(P.R_HIP);
@@ -275,6 +309,8 @@ function computeAll(lm, w, h, minVis) {   // minVis を SURE_VIS にすると「
       shRot: forearmFromHorizontal(EL, WR),
       hipRot: shankRotation(KN, AN, midX),
       shElev: shoulderElevation(EAR, SH, shW),
+      shFwd: shoulderForward(SH, AN, EAR, HEEL, FT, g(P.NOSE)),
+      trunkS: fromVertical(HIP, SH),   // 横から見た体幹の傾き（見えている側の肩と股関節）
     };
   };
   return {
@@ -326,10 +362,11 @@ const JOINTS = [
   ['wrist','手首','横'], ['elbow','肘','横'], ['shoulder','肩','横・正面'], ['hip','股関節','横・正面'], ['knee','膝','横'], ['ankle','足首','横'],
   ['kneeVV','膝の内外反','正面'], ['toe','つま先の向き','正面'], ['shRot','肩の外旋・内旋','横・専用の姿勢'], ['hipRot','股関節の外旋・内旋','正面・専用の姿勢'],
   ['shElev','肩の挙上・下制（耳〜肩÷肩幅）','正面・％'],
+  ['shFwd','肩の前後位置（くるぶしの垂線から）','横・％'],
 ];
-const SIGNED = new Set(['ankle', 'kneeVV', 'toe', 'shRot', 'hipRot']);
+const SIGNED = new Set(['ankle', 'kneeVV', 'toe', 'shRot', 'hipRot', 'shFwd', 'shoulderTilt', 'pelvisTilt', 'neckTilt', 'headTilt', 'yaw', 'pitch']);
 const isNum = (v) => v !== null && v !== undefined && !Number.isNaN(v);
-const PERCENT = new Set(['shElev']);
+const PERCENT = new Set(['shElev', 'shFwd']);
 const fmt = (v, signed, unit) => !isNum(v) ? '—' : (signed && Math.round(v) > 0 ? '+' : '') + Math.round(v) + (unit || '°');
 const diff = (a, b, unit) => (isNum(a) && isNum(b)) ? Math.round(Math.abs(a - b)) + (unit || '°') : '—';
 function jointRows(r) {
@@ -453,15 +490,23 @@ function guideText(lm) {
 // ===== ④ 映像に数字 =====
 let numOn = false;
 const NUM_POINTS = [['wrist', 15, 16], ['elbow', 13, 14], ['shoulder', 11, 12], ['hip', 23, 24], ['knee', 25, 26], ['ankle', 27, 28]];
-function drawNumbers(c, lm, r, w, h, mirror) {
+const NUM_AT = { wrist: [15, 16], elbow: [13, 14], shoulder: [11, 12], hip: [23, 24], knee: [25, 26], ankle: [27, 28],
+  kneeVV: [25, 26], shRot: [13, 14], hipRot: [25, 26], shFwd: [11, 12], shElev: [11, 12], toe: [31, 32] };
+// list：[項目, 'L'/'R'] の並び。省略すると、6つの関節の左右すべて（自由測定）
+function drawNumbers(c, lm, r, w, h, mirror, list) {
   if (!lm || !r) return;
   const fs = Math.max(14, Math.round(h / 28));
   c.font = `bold ${fs}px -apple-system, "Hiragino Sans", sans-serif`; c.textAlign = 'left'; c.textBaseline = 'middle';
-  for (const [k, li, ri] of NUM_POINTS) {
-    for (const [side, idx] of [['L', li], ['R', ri]]) {
+  const items = list || NUM_POINTS.flatMap(([k]) => [[k, 'L'], [k, 'R']]);
+  const placed = {};
+  for (const [k, side] of items) {
+    {
+      const at = NUM_AT[k]; if (!at) continue;
+      const idx = side === 'L' ? at[0] : at[1];
       const p = lm[idx], v = r[side] ? r[side][k] : null;
       if (!p || p.visibility < MIN_VIS || !isNum(v)) continue;
-      const t = fmt(v, SIGNED.has(k)), x = p.x * w + fs * 0.4, y = p.y * h - fs * 0.6;
+      const stack = placed[idx] = (placed[idx] || 0) + 1;   // 同じ点に2つ以上出すときは縦にずらす
+      const t = fmt(v, SIGNED.has(k), PERCENT.has(k) ? '%' : '°'), x = p.x * w + fs * 0.4, y = p.y * h - fs * 0.6 + (stack - 1) * fs * 1.3;
       c.save(); c.translate(x, y); if (mirror) c.scale(-1, 1);   // 左右反転の画面でも、文字は正しい向きにする
       const tw = c.measureText(t).width;
       c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(mirror ? -tw - 6 : -3, -fs * 0.6, tw + 9, fs * 1.2);
@@ -470,6 +515,138 @@ function drawNumbers(c, lm, r, w, h, mirror) {
     }
   }
 }
+
+// ===== ⑦ 測定の種類 =====
+// 項目の型：lr＝左右、vis＝見えている側だけ、one＝1つの値、face＝頭の向き（顔も測る）、hand＝手（手も測る）
+const MODE_DEF = {
+  free: { name: '自由測定' },
+  front: { name: '静的姿勢（正面）', facing: 'front', guide: '正面を向き、腕を体の横に下ろして、全身が入るように立ってください',
+    items: [['shoulderTilt', '肩の高さの左右差', 'one'], ['pelvisTilt', '骨盤の高さの左右差', 'one'], ['neckTilt', '首の横の傾き（両耳）', 'one'],
+            ['headTilt', '頭の傾き（両目）', 'one'], ['trunk', '体幹の傾き', 'one'], ['kneeVV', '膝の内外反', 'lr'], ['toe', 'つま先の向き', 'lr'],
+            ['shElev', '肩の挙上・下制（耳〜肩÷肩幅）', 'lr']] },
+  side: { name: '静的姿勢（横）', facing: 'side', guide: '横を向き、腕を体の横に下ろして、全身が入るように立ってください',
+    items: [['head', '頭の前方', 'vis'], ['shFwd', '肩の前後位置（くるぶしの垂線から）', 'vis'], ['trunkS', '体幹の傾き', 'vis'],
+            ['hip', '股関節', 'vis'], ['knee', '膝', 'vis'], ['ankle', '足首', 'vis']] },
+};
+const ROM_DEF = {
+  shFlex: { name: '肩 屈曲', facing: 'side', guide: '横向きで立ち、カメラ側の腕を前から上げてください', items: [['shoulder', '肩 屈曲', 'vis']] },
+  shAbd: { name: '肩 外転', facing: 'front', guide: '正面を向き、腕を横から上げてください', items: [['shoulder', '肩 外転', 'lr']] },
+  shRot: { name: '肩 外旋・内旋', facing: 'side', guide: '横向きで、肩を横に90°上げ、肘を90°に曲げて、前腕を上下に動かしてください', items: [['shRot', '肩 外旋（＋）・内旋（−）', 'vis']] },
+  elFlex: { name: '肘 屈曲', facing: 'side', guide: '横向きで、カメラ側の肘を曲げ伸ばししてください', items: [['elbow', '肘 屈曲', 'vis']] },
+  wrFlex: { name: '手首 掌屈・背屈', guide: '手を横から写し、手首を曲げ伸ばししてください', needHand: true, items: [['wrist', '手首（手の点）', 'hand']] },
+  hipFlex: { name: '股関節 屈曲', facing: 'side', guide: '横向きで、カメラ側の脚を前に上げてください（立位または仰向け）', items: [['hip', '股関節 屈曲', 'vis']] },
+  hipAbd: { name: '股関節 外転', facing: 'front', guide: '正面を向き、脚を横に開いてください', items: [['hip', '股関節 外転', 'lr']] },
+  hipRot: { name: '股関節 外旋・内旋', facing: 'front', guide: '正面を向いて座り、膝を90°に曲げ、すねを内外に動かしてください', items: [['hipRot', '股関節 内旋（＋）・外旋（−）', 'lr']] },
+  knFlex: { name: '膝 屈曲', facing: 'side', guide: '横向きで、カメラ側の膝を曲げ伸ばししてください', items: [['knee', '膝 屈曲', 'vis']] },
+  anFlex: { name: '足首 背屈・底屈', facing: 'side', guide: '横向きで、カメラ側の足首を動かしてください', items: [['ankle', '足首 背屈（＋）・底屈（−）', 'vis']] },
+  nkRot: { name: '首 回旋', facing: 'front', guide: '正面を向き、首を左右に回してください', needFace: true, items: [['yaw', '首 回旋（＋右／−左）', 'face']] },
+  nkLat: { name: '首 側屈', facing: 'front', guide: '正面を向き、首を左右に倒してください', items: [['neckTilt', '首 側屈（両耳の線）', 'one']] },
+  trFlex: { name: '体幹 前屈', facing: 'side', guide: '横向きで立ち、前屈してください', items: [['trunkS', '体幹 前屈（傾き）', 'vis']] },
+  trLat: { name: '体幹 側屈', facing: 'front', guide: '正面を向き、体を横に倒してください', items: [['trunk', '体幹 側屈（傾き）', 'one']] },
+};
+const FORM_DEF = {
+  sqSide: { name: 'スクワット（横）', facing: 'side', guide: '横から全身が入るようにして、スクワットしてください',
+    items: [['knee', '膝の屈曲', 'vis'], ['hip', '股関節の屈曲', 'vis'], ['trunkS', '体幹の前傾', 'vis'], ['ankle', '足首の背屈', 'vis']] },
+  sqFront: { name: 'スクワット（正面）', facing: 'front', guide: '正面から全身が入るようにして、スクワットしてください',
+    items: [['kneeVV', '膝の内外反', 'lr'], ['knee', '膝の屈曲', 'lr']] },
+  dlSide: { name: 'デッドリフト（横）', facing: 'side', guide: '横から全身が入るようにして、デッドリフトしてください',
+    items: [['hip', '股関節の屈曲', 'vis'], ['knee', '膝の屈曲', 'vis'], ['trunkS', '体幹の前傾', 'vis']] },
+  bpSide: { name: 'ベンチプレス（横）', guide: '横から、腕と肩が入るように撮ってください', items: [['elbow', '肘の屈曲', 'vis'], ['shoulder', '肩の角度', 'vis']] },
+};
+const modeSel = document.getElementById('modeSel'), subSel = document.getElementById('subSel');
+function currentMode() {
+  const m = modeSel.value;
+  if (m === 'rom') return ROM_DEF[subSel.value] || null;
+  if (m === 'form') return FORM_DEF[subSel.value] || null;
+  return m === 'free' ? null : MODE_DEF[m];
+}
+// カメラ側に見えている体の側（横向きの測定用）
+function visibleSide(lm) {
+  if (!lm) return null;
+  const sum = (ids) => ids.reduce((t, i) => t + (lm[i] ? lm[i].visibility || 0 : 0), 0);
+  return sum([7, 11, 13, 15, 23, 25, 27]) >= sum([8, 12, 14, 16, 24, 26, 28]) ? 'L' : 'R';
+}
+// 正面か横か（肩幅÷胴の長さ）。front／side／null（どちらとも言えない）
+// 横向きでは奥側の肩・股関節が隠れて「見えにくい」になるが、位置の推定は出るので、その位置も使う
+function facingOf(lm) {
+  if (!lm) return null;
+  const ok = (i) => lm[i] && lm[i].visibility >= MIN_VIS;
+  if (![11, 12, 23, 24].every(i => lm[i])) return null;
+  if (!(ok(11) || ok(12)) || !(ok(23) || ok(24))) return null;
+  const sw = Math.hypot(lm[11].x - lm[12].x, lm[11].y - lm[12].y);
+  const torso = Math.hypot((lm[11].x + lm[12].x - lm[23].x - lm[24].x) / 2, (lm[11].y + lm[12].y - lm[23].y - lm[24].y) / 2);
+  if (!torso) return null;
+  const ratio = sw / torso;
+  return ratio >= 0.5 ? 'front' : (ratio <= 0.3 ? 'side' : null);
+}
+// 1つの項目の値を取り出す（res：体、hr：手、f：顔）
+function itemValue(it, side, res, hr, f) {
+  const [k, , type] = it;
+  if (type === 'one') return [res ? res[k] : null];
+  if (type === 'lr') return [res ? res.L[k] : null, res ? res.R[k] : null];
+  if (type === 'vis') { if (k === 'head') return [res ? res[side === 'R' ? 'headR' : 'headL'] : null]; return [res && side ? res[side][k] : null]; }
+  if (type === 'face') return [f ? f[k] : null];
+  if (type === 'hand') return [hr && hr.L ? hr.L[k] : null, hr && hr.R ? hr.R[k] : null];
+  return [null];
+}
+// 測定の表の行：[名前, [値], [参考最大の文字], 左右差]
+function modeRows(md, side, res, hr, f) {
+  const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min');
+  const hMax = projStats(statHand, 'max'), fMax = projStats(statFace, 'max'), fMin = projStats(statFace, 'min');
+  return md.items.map((it) => {
+    const [k, name, type] = it, sg = SIGNED.has(k) || k === 'kneeVV', u = PERCENT.has(k) ? '%' : '°';
+    const cur = itemValue(it, side, res, hr, f);
+    const mxv = type === 'hand' ? itemValue(it, side, null, hMax, null) : type === 'face' ? itemValue(it, side, null, null, fMax) : itemValue(it, side, bMax, null, null);
+    const mnv = type === 'face' ? itemValue(it, side, null, null, fMin) : itemValue(it, side, bMin, null, null);
+    const vals = cur.map(v => fmt(v, sg, u));
+    const subs = mxv.map((v, i) => mxText(fmt(v, sg, u), fmt(mnv[i], sg, u), sg && type !== 'hand'));
+    const d = cur.length === 2 ? diff(cur[0], cur[1], u) : '';
+    const label = type === 'vis' && side ? `${name}（${side === 'L' ? '左' : '右'}側）` : name;
+    return [label, vals, subs, d];
+  });
+}
+// 映像に数字を出す項目（測定の種類ごと）
+function modeNumList(md, side) {
+  const out = [];
+  for (const [k, , type] of md.items) {
+    if (!NUM_AT[k]) continue;
+    if (type === 'lr') { out.push([k, 'L'], [k, 'R']); }
+    else if (type === 'vis' && side) out.push([k, side]);
+  }
+  return out;
+}
+let lastSide = null;
+function renderMode(res, hr, f) {
+  const md = currentMode(), free = !md;
+  document.getElementById('modeTable').classList.toggle('hidden', free);
+  document.getElementById('angleTable').classList.toggle('hidden', !free);
+  document.getElementById('extraTable').classList.toggle('hidden', !free);
+  const mg = document.getElementById('modeGuide');
+  if (free) { mg.classList.add('hidden'); return; }
+  let g = md.guide;
+  if (md.needHand && !handOn) g += '（「手も測る」を入にしてください）';
+  if (md.needFace && !faceOn) g += '（「顔も測る」を入にしてください）';
+  mg.textContent = g; mg.classList.remove('hidden');
+  document.getElementById('modeTitle').textContent = md.name;
+  document.querySelector('#modeTable tbody').innerHTML = modeRows(md, lastSide, res, hr, f).map(([n, vals, subs, d]) => {
+    if (vals.length === 2) return `<tr><td>${n}</td><td class="big">${vals[0]}${mx(subs[0])}</td><td class="big">${vals[1]}${mx(subs[1])}</td><td class="num diff">${d}</td></tr>`;
+    return `<tr><td>${n}</td><td class="big" colspan="2">${vals[0]}${mx(subs[0])}</td><td></td></tr>`;
+  }).join('');
+}
+function facingWarning(lm) {
+  const md = currentMode(); if (!md || !md.facing) return null;
+  const fc = facingOf(lm);
+  if (md.facing === 'front' && fc === 'side') return '正面を向いてください';
+  if (md.facing === 'side' && fc === 'front') return '横を向いてください';
+  return null;
+}
+function fillSub() {
+  const m = modeSel.value, defs = m === 'rom' ? ROM_DEF : (m === 'form' ? FORM_DEF : null);
+  subSel.classList.toggle('hidden', !defs);
+  if (defs) subSel.innerHTML = Object.entries(defs).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
+}
+modeSel.onchange = () => { fillSub(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
+subSel.onchange = () => { resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
 
 // ===== カメラと MediaPipe =====
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -583,7 +760,7 @@ function drawPose(lm, hands, face) {
   drawSkeleton(ctx, lm, canvas.width, canvas.height);
   drawHands(ctx, hands, canvas.width, canvas.height);
   drawFace(ctx, face, canvas.width, canvas.height);
-  if (numOn) drawNumbers(ctx, lm, lastRes, canvas.width, canvas.height, facing === 'user');
+  if (numOn) { const md = currentMode(); drawNumbers(ctx, lm, lastRes, canvas.width, canvas.height, facing === 'user', md ? modeNumList(md, lastSide) : null); }
 }
 
 function loop() {
@@ -608,9 +785,11 @@ function loop() {
       lastFaceRes = smFace.push(fres.facialTransformationMatrixes && fres.facialTransformationMatrixes[0] ? headPose(fres.facialTransformationMatrixes[0]) : null, N);
     } else { lastFace = null; lastFaceRes = null; smFace.clear(); }
     statBody = updStats(statBody, sureRes); statHand = updStats(statHand, lastHandRes); statFace = updStats(statFace, lastFaceRes);
+    lastSide = visibleSide(lastLm) || lastSide;
     drawPose(lastLm, lastHands, lastFace);
     renderTables(lastRes, lastHandRes, lastFaceRes);
-    const gt = guideText(lastLm), ge = document.getElementById('guide');
+    renderMode(lastRes, lastHandRes, lastFaceRes);
+    const gt = [guideText(lastLm), lastLm ? facingWarning(lastLm) : null].filter(Boolean).join('／'), ge = document.getElementById('guide');
     ge.textContent = gt || ''; ge.classList.toggle('hidden', !gt);
     if (!counting) statusEl.textContent = lm ? '読み取り中' : '体が映っていません';
   }
@@ -629,7 +808,7 @@ function composeImage(when) {
   const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
   const jr = jointRows(lastRes), er = extraRows(lastRes), hr = handOn ? handRows(lastHandRes) : [], fr = faceOn ? faceRows(lastFaceRes) : [];
   const lines = 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + 1;
-  const panelW = Math.round(vh * 0.95), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length) * fs * 0.62 + fs));
+  const panelW = Math.round(vh * 1.25), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length) * fs * 1.24 + fs));
   const out = document.createElement('canvas'); out.width = vw + panelW; out.height = outH;
   const c = out.getContext('2d');
   c.fillStyle = '#000'; c.fillRect(0, 0, vw, outH);
@@ -637,11 +816,11 @@ function composeImage(when) {
   if (facing === 'user') { c.translate(vw, 0); c.scale(-1, 1); }   // 画面と同じ向きにする
   try { c.drawImage(video, 0, 0, vw, vh); } catch (e) {}
   drawSkeleton(c, lastLm, vw, vh); drawHands(c, lastHands, vw, vh); drawFace(c, lastFace, vw, vh);
-  if (numOn) drawNumbers(c, lastLm, lastRes, vw, vh, facing === 'user');
+  if (numOn) { const md = currentMode(); drawNumbers(c, lastLm, lastRes, vw, vh, facing === 'user', md ? modeNumList(md, lastSide) : null); }
   c.restore();
   c.fillStyle = '#f4f2ec'; c.fillRect(vw, 0, panelW, outH);
   const F = (sz, bold) => `${bold ? 'bold ' : ''}${Math.round(sz)}px -apple-system, "Hiragino Sans", sans-serif`;
-  const x0 = vw + fs, c1 = vw + panelW * 0.60, c2 = vw + panelW * 0.77, c3 = vw + panelW * 0.94;
+  const x0 = vw + fs, c1 = vw + panelW * 0.66, c2 = vw + panelW * 0.81, c3 = vw + panelW * 0.95;
   let y = fs * 1.6;
   c.textAlign = 'left'; c.fillStyle = '#1d2a1a'; c.font = F(fs * 1.1, true); c.fillText('姿勢角度テスト（試験用）', x0, y); y += lh;
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, x0, y); y += lh;
@@ -651,18 +830,33 @@ function composeImage(when) {
     c.textAlign = 'right'; cols.forEach((s, i) => c.fillText(s, [c1, c2, c3][i], y)); c.textAlign = 'left'; y += lh;
   };
   const row = (name, vals, subs) => {
-    c.font = F(fs); c.fillStyle = '#1d2a1a'; c.textAlign = 'left'; c.fillText(name, x0, y);
+    c.font = F(fs); c.fillStyle = '#1d2a1a'; c.textAlign = 'left';
+    const room = c1 - x0 - fs * 3.2;                          // 名前の欄の幅（値と重ならない幅）
+    const nw = c.measureText(name).width; if (nw > room) c.font = F(fs * room / nw);
+    c.fillText(name, x0, y); c.font = F(fs);
     c.textAlign = 'right'; vals.forEach((v, i) => { c.fillStyle = i === 2 ? '#5b6658' : '#1d2a1a'; c.fillText(v, [c1, c2, c3][i], y); });
-    if (subs && subs.some(t => t)) {   // 参考最大値（青・小さく）
+    if (subs && subs.some(t => t)) {   // 参考最大値（青・小さく）。「参考最大」と「参考最小」は2行に分けて、隣の列と重ならないようにする
       c.font = F(fs * 0.62); c.fillStyle = '#1e5aa8';
-      subs.forEach((t, i) => { if (t) c.fillText(t, [c1, c2, c3][i], y + fs * 0.62); });
-      y += fs * 0.62;
+      let extra = 0;
+      subs.forEach((t, i) => { if (!t) return; t.split('／').forEach((line, j) => { c.fillText(line, [c1, c2, c3][i], y + fs * 0.62 * (j + 1)); extra = Math.max(extra, j + 1); }); });
+      y += fs * 0.62 * extra;
     }
     c.textAlign = 'left'; y += lh;
   };
   const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min');
   const jMax = jointRows(bMax), jMin = jointRows(bMin), eMax = extraRows(bMax), eMin = extraRows(bMin);
   const fMax = faceRows(projStats(statFace, 'max')), fMin = faceRows(projStats(statFace, 'min')), hMax = handRows(projStats(statHand, 'max'));
+  const md = currentMode();
+  if (md) {   // 測定の種類を選んでいるときは、その測定の項目だけを載せる
+    c.font = F(fs, true); c.fillStyle = '#1e5aa8'; c.fillText('測定：' + md.name, x0, y); y += lh * 1.1;
+    header('項目', ['左', '右', '差']);
+    for (const [n, vals, subs, d] of modeRows(md, lastSide, lastRes, lastHandRes, lastFaceRes)) {
+      if (vals.length === 2) row(n, [vals[0], vals[1], d], [subs[0], subs[1], '']);
+      else row(n, ['', vals[0], ''], ['', subs[0], '']);
+    }
+    if (fr.length && md.items.every(it => it[2] !== 'face')) { y += lh * 0.4; header('頭の向き', ['', '', '値']); fr.forEach(([n, v, sg], i) => row(n, ['', '', v], ['', '', mxText(fMax[i][1], fMin[i][1], sg)])); }
+    return out;
+  }
   header('関節', ['左', '右', '差']);
   jr.forEach(([n, , l, r, d, sg], i) => row(n, [l, r, d], [mxText(jMax[i][2], jMin[i][2], sg), mxText(jMax[i][3], jMin[i][3], sg), '']));
   y += lh * 0.4; header('全体', ['', '', '値']);
@@ -780,6 +974,8 @@ document.getElementById('modelSel').onchange = async (e) => {
   try { await loadModel(e.target.value); statusEl.textContent = '読み取り中'; } catch (err) { statusEl.textContent = 'モデルを読み込めませんでした'; }
 };
 window.__computeAll = computeAll;
+window.__facingOf = facingOf; window.__visibleSide = visibleSide; window.__shoulderForward = shoulderForward; window.__modeRows = modeRows;
+renderMode(null, null, null);
 window.__assignHands = assignHands;
 window.__headPose = headPose;
 window.__medianOf = medianOf; window.__makeSmoother = makeSmoother;
