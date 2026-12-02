@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第15版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第16版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -23,7 +23,10 @@
                    「猫背具合（背中の丸み）」と「腰の反り具合」を角度で出す。点は指で動かして直せる。輪郭は MediaPipe の人の形の切り抜き（撮影した1枚だけ）から取る。
      第13版での変更：「動画を読み込む」を追加。写真アプリなどの動画を読み込み、再生・一時停止・1コマ送り／戻し・位置の移動をしながら測れる。止めたコマはぶれ抑えをせず、そのコマの値を出す。
      第14版での変更：動画の「再生速度」（1倍・0.75倍・0.5倍・0.25倍）を選べるようにした。コマ送りはそのまま。
-     第15版での変更：「録画開始」を追加。読み込んだ動画を選んだ速度で再生しながら、映像・点と線・数字・右の表をまとめた絵を録画し、「ビデオを保存」で保存できる。 -->
+     第15版での変更：「録画開始」を追加。読み込んだ動画を選んだ速度で再生しながら、映像・点と線・数字・右の表をまとめた絵を録画し、「ビデオを保存」で保存できる。
+     第16版での変更：身長・性別の入力欄、グリッドの入／切、静的姿勢の垂直の基準線、膝の高さの左右差、
+                   静的姿勢（横）に「肩の垂直のずれ（肩峰〜外くるぶし、SAPO）」「膝の角度（大転子〜膝〜外くるぶし、SAPO。−は伸びすぎ）」、
+                   撮影後に「頭（耳）・肩・股関節・膝の、くるぶしの垂線からの前後のずれ（cm）」を追加。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -36,6 +39,8 @@
   button, select { font-size:16px; padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   button.shoot { background:var(--warn); color:#fff; border-color:var(--warn); }
+  .inlab { display:inline-flex; align-items:center; gap:6px; font-size:15px; }
+  #heightIn { width:6.5em; font-size:16px; padding:8px; border:1px solid #c9cfc4; border-radius:8px; }
   button.toggle.on { background:#1e5aa8; color:#fff; border-color:#1e5aa8; }
   button:disabled { opacity:.4; }
   .hidden { display:none !important; }
@@ -95,6 +100,7 @@
     <button id="saveBtn" class="hidden">画像を保存</button>
     <button id="resumeBtn" class="hidden">再開する</button>
     <button id="numBtn" class="toggle">映像に数字：切</button>
+    <button id="gridBtn" class="toggle">グリッド：切</button>
     <button id="maxResetBtn">参考最大値をリセット</button>
   </div>
   <div class="modeRow">
@@ -106,6 +112,12 @@
       <option value="form">フォームチェック</option>
     </select>
     <select id="subSel" aria-label="測定" class="hidden"></select>
+    <label class="inlab">身長 <input type="number" id="heightIn" inputmode="decimal" min="100" max="230" step="0.1" placeholder="未入力"> cm</label>
+    <select id="sexSel" aria-label="性別">
+      <option value="">性別：未選択</option>
+      <option value="m">男性</option>
+      <option value="f">女性</option>
+    </select>
   </div>
   <div id="vidBar" class="modeRow hidden">
     <button id="playBtn">再生</button>
@@ -167,6 +179,13 @@
         ・体幹の傾き・頭の前方：線と「垂直」との角度。頭の前方は横から撮ったときの目安です。<br>
         ・肩・骨盤の高さ、首の横の傾き（両耳の線）、頭の傾き（両目の線）：「水平」との角度（＋は右が下がる）。正面から撮ったときだけ意味があります。<br>
         ・肩の前後位置（横）：くるぶしを通る垂直の線から、肩がどれだけ前（＋）または後ろ（−）にあるか。くるぶしから耳までの高さに対する割合（％）です。前後の向きは、つま先の向き（見えないときは鼻の向き）で決めます。<br>
+        ・身長・性別：身長は、静的姿勢（横）で撮影したときの「前後のずれ（cm）」に使います（頭のてっぺんからかかとまでの長さを身長として、画面の長さをcmに直します。カメラの距離や角度で誤差が出ます）。性別は、今後の姿勢タイプの判定で使う予定です（この版ではまだ使いません）。入力した値は、このページを閉じると消えます。<br>
+        ・グリッド：映像に方眼を重ねます（保存画像・録画にも入ります）。<br>
+        ・垂直の基準線（静的姿勢のとき）：正面は左右のくるぶしの真ん中、横は見えている側のくるぶし（外くるぶし）を通る縦の線です。<br>
+        ・膝の高さの左右差：左右の膝の点を結ぶ線の傾きです（＋は右が低い向き。肩・骨盤と同じ向き）。<br>
+        ・肩の垂直のずれ（静的姿勢（横））：肩（肩峰）と外くるぶしを結ぶ線の、垂直からの傾きです。＋は肩がくるぶしより前。写真解析ソフトSAPOの「体の垂直の並び」と同じ考え方です。<br>
+        ・膝の角度（静的姿勢（横））：大転子（股関節の点）・膝・外くるぶしの角度で、まっすぐ＝0°、＋は曲がり、−は伸びすぎ（反張）。SAPOの「膝の角度」と同じ考え方です。<br>
+        ・前後のずれ（cm、静的姿勢（横）で撮影したとき）：耳・肩・股関節・膝が、外くるぶしを通る縦の線から前後に何cmずれているかです（＋は前）。身長の入力と、人の形の切り抜き（頭のてっぺんの位置）が必要です。<br>
         ・猫背具合・腰の反り具合（静的姿勢（横）で撮影したとき）：背中の輪郭に4つの点（①首の付け根、②背中の一番出ているところ、③腰の一番へこんでいるところ（へこみがなければ腰の高さ）、④お尻の一番出ているところ）を自動で置きます。猫背具合は①②③を結んだ線の②での曲がり、腰の反り具合は②③④を結んだ線の③での曲がりです（まっすぐ＝0°、曲がるほど大きい値）。腰の反り具合は、＋が反り、−が丸まりです。猫背具合で−のときは、背中が逆向き（平ら以上に反った向き）に曲がっています。腰にへこみがないときは、③を②と④のあいだの腰の高さに置きます。点がずれていたら、止めた画面で点を指で動かすと、数字と保存画像が変わります。体の表面の形から出した値で、レントゲンで測る背骨の角度とは別のものです。同じ人の変化を比べる目安にしてください。ゆったりした服や、腕が背中側にあると、輪郭がずれます。①の位置は肩の点から決めた目安です。<br>
         ・測定の種類：「自由測定」以外を選ぶと、その測定に必要な項目だけを表示し、映像の上に撮り方を案内します。横向きの測定は、カメラ側に見えている体の側を自動で選びます。正面か横かは、肩幅と胴の長さの比から推定します（外れることがあります）。<br>
         ・肩の挙上・下制（正面）：耳と肩の縦の距離を、肩幅に対する割合（％）で表示。すくめると小さく、下げると大きくなります。首の長さで人ごとに違うので、同じ人の楽な姿勢と比べて見てください。<br>
@@ -314,6 +333,24 @@ function shoulderForward(sh, an, ear, heel, toe, nose) {
   return (sh.x - an.x) * dir / hgt * 100;
 }
 
+// 第16版：お腹側の向き（映像の x の＋／−）。足先の向き、取れなければ鼻の向き
+function fwdDir(heel, toe, ear, nose) {
+  if (heel && toe && Math.abs(toe.x - heel.x) > 1) return Math.sign(toe.x - heel.x);
+  if (nose && ear && Math.abs(nose.x - ear.x) > 1) return Math.sign(nose.x - ear.x);
+  return 0;
+}
+// 肩の垂直のずれ（SAPO）：外くるぶし→肩峰の線の、垂直からの角度。＋は前
+function bodyVertical(sh, an, dir) {
+  if (!sh || !an || !dir || an.y - sh.y <= 0) return null;
+  return Math.atan2((sh.x - an.x) * dir, an.y - sh.y) * 180 / Math.PI;
+}
+// 膝の角度（SAPO）：大転子・膝・外くるぶし。まっすぐ＝0、＋曲がり、−伸びすぎ（膝が股関節〜くるぶしの線より後ろ）
+function kneeSagittal(hip, kn, an, dir) {
+  const a = angleAt(hip, kn, an); if (a === null || !dir || an.y === hip.y) return null;
+  const lx = hip.x + (an.x - hip.x) * (kn.y - hip.y) / (an.y - hip.y);
+  const s = (kn.x - lx) * dir;   // ＋：膝が線より前（曲がり）
+  return (180 - a) * (s < 0 ? -1 : 1);
+}
 function computeAll(lm, w, h, minVis) {   // minVis を SURE_VIS にすると「確か」な点だけで計算する
   const g = (i) => pt(lm, i, w, h, minVis);
   const hipL = g(P.L_HIP), hipR = g(P.R_HIP);
@@ -326,7 +363,7 @@ function computeAll(lm, w, h, minVis) {   // minVis を SURE_VIS にすると「
           IDX = g(L ? P.L_IDX : P.R_IDX), HIP = L ? hipL : hipR, KN = g(L ? P.L_KN : P.R_KN),
           AN = g(L ? P.L_AN : P.R_AN), HEEL = g(L ? P.L_HEEL : P.R_HEEL), FT = g(L ? P.L_FT : P.R_FT),
           EAR = g(L ? P.L_EAR : P.R_EAR);
-    const ank = vecAngle(AN, KN, HEEL, FT);
+    const ank = vecAngle(AN, KN, HEEL, FT), dir = fwdDir(HEEL, FT, EAR, g(P.NOSE));
     return {
       wrist: flex(angleAt(EL, WR, IDX)),
       elbow: flex(angleAt(SH, EL, WR)),
@@ -341,6 +378,8 @@ function computeAll(lm, w, h, minVis) {   // minVis を SURE_VIS にすると「
       shElev: shoulderElevation(EAR, SH, shW),
       shFwd: shoulderForward(SH, AN, EAR, HEEL, FT, g(P.NOSE)),
       trunkS: fromVertical(HIP, SH),   // 横から見た体幹の傾き（見えている側の肩と股関節）
+      bodyVA: bodyVertical(SH, AN, dir),
+      kneeS: kneeSagittal(HIP, KN, AN, dir),
     };
   };
   return {
@@ -350,6 +389,7 @@ function computeAll(lm, w, h, minVis) {   // minVis を SURE_VIS にすると「
     headR: fromVertical(g(P.R_SH), g(P.R_EAR)),
     shoulderTilt: tiltFromHorizontal(g(P.L_SH), g(P.R_SH)),
     pelvisTilt: tiltFromHorizontal(hipL, hipR),
+    kneeTilt: tiltFromHorizontal(g(P.L_KN), g(P.R_KN)),
     neckTilt: tiltFromHorizontal(g(P.L_EAR), g(P.R_EAR)),
     headTilt: tiltFromHorizontal(g(P.L_EYE), g(P.R_EYE)),
   };
@@ -393,8 +433,10 @@ const JOINTS = [
   ['kneeVV','膝の内外反','正面'], ['toe','つま先の向き','正面'], ['shRot','肩の外旋・内旋','横・専用の姿勢'], ['hipRot','股関節の外旋・内旋','正面・専用の姿勢'],
   ['shElev','肩の挙上・下制（耳〜肩÷肩幅）','正面・％'],
   ['shFwd','肩の前後位置（くるぶしの垂線から）','横・％'],
+  ['bodyVA','肩の垂直のずれ（肩峰〜外くるぶし）','横・＋前'],
+  ['kneeS','膝の角度（＋曲がり／−伸びすぎ）','横'],
 ];
-const SIGNED = new Set(['ankle', 'kneeVV', 'toe', 'shRot', 'hipRot', 'shFwd', 'shoulderTilt', 'pelvisTilt', 'neckTilt', 'headTilt', 'yaw', 'pitch']);
+const SIGNED = new Set(['ankle', 'kneeVV', 'toe', 'shRot', 'hipRot', 'shFwd', 'shoulderTilt', 'pelvisTilt', 'kneeTilt', 'neckTilt', 'headTilt', 'yaw', 'pitch', 'bodyVA', 'kneeS']);
 const isNum = (v) => v !== null && v !== undefined && !Number.isNaN(v);
 const PERCENT = new Set(['shElev', 'shFwd']);
 const fmt = (v, signed, unit) => !isNum(v) ? '—' : (signed && Math.round(v) > 0 ? '+' : '') + Math.round(v) + (unit || '°');
@@ -413,6 +455,7 @@ function extraRows(r) {
     ['頭の前方（右側から）', fmt(r ? r.headR : null), false],
     ['肩の高さの左右差', fmt(r ? r.shoulderTilt : null, true), true],
     ['骨盤の高さの左右差', fmt(r ? r.pelvisTilt : null, true), true],
+    ['膝の高さの左右差', fmt(r ? r.kneeTilt : null, true), true],
     ['首の横の傾き（両耳）', fmt(r ? r.neckTilt : null, true), true],
     ['頭の傾き（両目）', fmt(r ? r.headTilt : null, true), true],
   ];
@@ -522,7 +565,7 @@ function guideText(lm) {
 let numOn = false;
 const NUM_POINTS = [['wrist', 15, 16], ['elbow', 13, 14], ['shoulder', 11, 12], ['hip', 23, 24], ['knee', 25, 26], ['ankle', 27, 28]];
 const NUM_AT = { wrist: [15, 16], elbow: [13, 14], shoulder: [11, 12], hip: [23, 24], knee: [25, 26], ankle: [27, 28],
-  kneeVV: [25, 26], shRot: [13, 14], hipRot: [25, 26], shFwd: [11, 12], shElev: [11, 12], toe: [31, 32] };
+  kneeVV: [25, 26], shRot: [13, 14], hipRot: [25, 26], shFwd: [11, 12], shElev: [11, 12], toe: [31, 32], bodyVA: [11, 12], kneeS: [25, 26] };
 // list：[項目, 'L'/'R'] の並び。省略すると、6つの関節の左右すべて（自由測定）
 function drawNumbers(c, lm, r, w, h, mirror, list) {
   if (!lm || !r) return;
@@ -552,12 +595,13 @@ function drawNumbers(c, lm, r, w, h, mirror, list) {
 const MODE_DEF = {
   free: { name: '自由測定' },
   front: { name: '静的姿勢（正面）', facing: 'front', guide: '正面を向き、腕を体の横に下ろして、全身が入るように立ってください',
-    items: [['shoulderTilt', '肩の高さの左右差', 'one'], ['pelvisTilt', '骨盤の高さの左右差', 'one'], ['neckTilt', '首の横の傾き（両耳）', 'one'],
+    items: [['shoulderTilt', '肩の高さの左右差', 'one'], ['pelvisTilt', '骨盤の高さの左右差', 'one'], ['kneeTilt', '膝の高さの左右差', 'one'], ['neckTilt', '首の横の傾き（両耳）', 'one'],
             ['headTilt', '頭の傾き（両目）', 'one'], ['trunk', '体幹の傾き', 'one'], ['kneeVV', '膝の内外反', 'lr'], ['toe', 'つま先の向き', 'lr'],
             ['shElev', '肩の挙上・下制（耳〜肩÷肩幅）', 'lr']] },
   side: { name: '静的姿勢（横）', facing: 'side', guide: '横を向き、腕を体の横に下ろして、全身が入るように立ってください（体に沿った服で。撮影すると猫背・腰の反りも出ます）',
-    items: [['head', '頭の前方', 'vis'], ['shFwd', '肩の前後位置（くるぶしの垂線から）', 'vis'], ['trunkS', '体幹の傾き', 'vis'],
-            ['hip', '股関節', 'vis'], ['knee', '膝', 'vis'], ['ankle', '足首', 'vis'],
+    items: [['head', '頭の前方', 'vis'], ['bodyVA', '肩の垂直のずれ（肩峰〜外くるぶし、＋前）', 'vis'], ['trunkS', '体幹の傾き', 'vis'],
+            ['hip', '股関節', 'vis'], ['kneeS', '膝の角度（＋曲がり／−伸びすぎ）', 'vis'], ['ankle', '足首', 'vis'],
+            ['earCm', '耳の前後のずれ（＋前）', 'cm'], ['shCm', '肩の前後のずれ（＋前）', 'cm'], ['hipCm', '股関節の前後のずれ（＋前）', 'cm'], ['knCm', '膝の前後のずれ（＋前）', 'cm'],
             ['kyph', '猫背具合（背中の丸み）', 'back'], ['lord', '腰の反り具合（＋反り／−丸まり）', 'back']] },
 };
 const ROM_DEF = {
@@ -627,6 +671,15 @@ function modeRows(md, side, res, hr, f) {
   const hMax = projStats(statHand, 'max'), fMax = projStats(statFace, 'max'), fMin = projStats(statFace, 'min');
   return md.items.map((it) => {
     const [k, name, type] = it, sg = SIGNED.has(k) || k === 'kneeVV', u = PERCENT.has(k) ? '%' : '°';
+    if (type === 'cm') {     // 前後のずれ（cm）：撮影後に、身長と頭のてっぺんの位置から出す
+      const label = shotCm && shotCm.side ? `${name}（${shotCm.side === 'L' ? '左' : '右'}側）` : name;
+      let v;
+      if (!frozen) v = '撮影後に表示';
+      else if (!heightCm()) v = '身長を入れると表示';
+      else if (!shotCm || !shotCm.ok) v = '—';
+      else { const px = shotCm[k], sc = heightCm() / shotCm.bodyPx; v = isNum(px) ? ((px * sc) > 0.05 ? '+' : '') + (px * sc).toFixed(1) + 'cm' : '—'; }
+      return [label, [v], [''], ''];
+    }
     if (type === 'back') {   // 猫背具合・腰の反り具合：撮影して点を置いたときだけ出す（参考最大値はなし）
       const br = backPts ? backAngles(backPts) : null;
       const label = backPts ? `${name}（${backPts.side === 'L' ? '左' : '右'}側）` : name;
@@ -682,8 +735,57 @@ function fillSub() {
   subSel.classList.toggle('hidden', !defs);
   if (defs) subSel.innerHTML = Object.entries(defs).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
 }
-modeSel.onchange = () => { fillSub(); resetStats(); clearSmoothing(); if (backPts && frozen) { clearBack(); drawPose(lastLm, lastHands, lastFace); makeShot(); } renderMode(lastRes, lastHandRes, lastFaceRes); };
+modeSel.onchange = () => { fillSub(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); drawPose(lastLm, lastHands, lastFace); makeShot(); } renderMode(lastRes, lastHandRes, lastFaceRes); };
 subSel.onchange = () => { resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
+
+// ===== 第16版：身長・性別、グリッド、垂直の基準線、前後のずれ（cm） =====
+let gridOn = false, shotCm = null;   // shotCm：{ ok, side, bodyPx:頭のてっぺん〜かかとの長さ(px), earCm.. ：くるぶしの線からの前後(px、＋前) }
+function heightCm() { const v = parseFloat(document.getElementById('heightIn').value); return v >= 50 && v <= 250 ? v : null; }
+function sexLabel() { const v = document.getElementById('sexSel').value; return v === 'm' ? '男性' : v === 'f' ? '女性' : ''; }
+function drawGrid(c, w, h) {
+  const step = h / 20;   // 縦20マス
+  c.save(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1;
+  c.beginPath();
+  for (let x = w / 2 % step; x <= w; x += step) { c.moveTo(x, 0); c.lineTo(x, h); }
+  for (let y = 0; y <= h; y += step) { c.moveTo(0, y); c.lineTo(w, y); }
+  c.stroke(); c.restore();
+}
+// 垂直の基準線：正面は左右のくるぶしの真ん中、横は見えている側のくるぶし
+function plumbX(lm, w, mode, side) {
+  if (!lm) return null;
+  const ok = (i) => lm[i] && lm[i].visibility >= MIN_VIS;
+  if (mode === 'front') return ok(27) && ok(28) ? (lm[27].x + lm[28].x) / 2 * w : null;
+  if (mode === 'side' && side) { const i = side === 'L' ? 27 : 28; return lm[i] ? lm[i].x * w : null; }
+  return null;
+}
+function drawPlumb(c, lm, w, h) {
+  const m = modeSel.value; if (m !== 'front' && m !== 'side') return;
+  const x = plumbX(lm, w, m, lastSide); if (x === null) return;
+  c.save(); c.strokeStyle = 'rgba(64,160,255,.95)'; c.lineWidth = Math.max(2, w / 400); c.setLineDash([w / 80, w / 160]);
+  c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); c.restore();
+}
+// 撮影後：頭のてっぺん（人の形の切り抜き）〜かかとを身長として、耳・肩・股関節・膝の前後のずれを出す
+function computeShotCm(mask, lm, side, w, h) {
+  if (!lm || !side) return null;
+  const L_ = side === 'L', g = (i) => lm[i] ? { x: lm[i].x * w, y: lm[i].y * h } : null;
+  const ear = g(L_ ? 7 : 8), sh = g(L_ ? 11 : 12), hip = g(L_ ? 23 : 24), kn = g(L_ ? 25 : 26), an = g(L_ ? 27 : 28);
+  const heel = g(L_ ? 29 : 30), toe = g(L_ ? 31 : 32), nose = g(0);
+  const dir = fwdDir(heel, toe, ear, nose);
+  const out = { ok: false, side };
+  if (!an || !dir) return out;
+  const fx = (p) => p ? (p.x - an.x) * dir : null;
+  out.earCm = fx(ear); out.shCm = fx(sh); out.hipCm = fx(hip); out.knCm = fx(kn);
+  if (!mask || !ear || !sh || !hip || !heel) return out;
+  const Lt = Math.abs(hip.y - sh.y), x0 = ear.x - 0.3 * Lt, x1 = ear.x + 0.3 * Lt;   // 頭のあたりの幅だけで、一番上の体の位置を探す
+  const at = (x, y) => { const mx = Math.floor(x * mask.w / w), my = Math.floor(y * mask.h / h);
+    return (mx < 0 || my < 0 || mx >= mask.w || my >= mask.h) ? 0 : mask.data[my * mask.w + mx]; };
+  let top = null;
+  for (let y = 0; y < ear.y && top === null; y++) for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1); x += 2) if (at(x, y) >= 0.5) { top = y; break; }
+  const bottom = Math.max(heel.y, an.y);
+  if (top === null || top <= 0 || bottom - top <= Lt) return out;   // 頭のてっぺんが画面の上端に切れている、または長さがおかしいときは出さない
+  out.bodyPx = bottom - top; out.top = top; out.ok = true;
+  return out;
+}
 
 // ===== 第12版：猫背具合・腰の反り具合（静的姿勢（横）で撮影したとき） =====
 // 背中の輪郭（人の形の切り抜き）から4つの点を自動で置く。点は指で動かして直せる。
@@ -790,12 +892,13 @@ async function makeBackPoints() {
     if (r && r.segmentationMasks) r.segmentationMasks.forEach(x => { try { x.close(); } catch (e) {} });
   } catch (e) { mask = null; }
   const bp = autoBackPoints(mask, lastLm, side, w, h);   // 点はまだ画面に出さない（呼んだ側で、撮影が続いているか確かめてから出す）
-  if (!bp) return { bp: null, msg: '撮影しました。猫背・腰の反り：体の点が足りないため、背中の点を置けませんでした。' };
-  if (!mask) return { bp, msg: '撮影しました。背中の線を読み取れなかったため、点を目安の位置に置きました。点を指で背中に合わせてください。' };
-  return { bp, msg: bp.auto.every(Boolean) ? '撮影しました。背中の点がずれていたら、指で動かして直せます。' : '撮影しました。一部の点は目安の位置です。点を指で背中に合わせてください。' };
+  const cm = computeShotCm(mask, lastLm, side, w, h);
+  if (!bp) return { bp: null, cm, msg: '撮影しました。猫背・腰の反り：体の点が足りないため、背中の点を置けませんでした。' };
+  if (!mask) return { bp, cm, msg: '撮影しました。背中の線を読み取れなかったため、点を目安の位置に置きました。点を指で背中に合わせてください。' };
+  return { bp, cm, msg: bp.auto.every(Boolean) ? '撮影しました。背中の点がずれていたら、指で動かして直せます。' : '撮影しました。一部の点は目安の位置です。点を指で背中に合わせてください。' };
 }
 function setBack(bp) { backPts = bp; if (bp) { canvas.classList.add('editable'); canvas.style.touchAction = 'none'; } }
-function clearBack() { backPts = null; canvas.classList.remove('editable'); canvas.style.touchAction = ''; }
+function clearBack() { shotCm = null; backPts = null; canvas.classList.remove('editable'); canvas.style.touchAction = ''; }
 function drawBack(c, bp, w, h, mirror) {
   const r = Math.max(8, w / 70), [p1, p2, p3, p4] = bp.pts, ba = backAngles(bp);
   c.save();
@@ -971,6 +1074,8 @@ function drawFace(c, face, w, h) {
 function drawPose(lm, hands, face) {
   canvas.width = video.videoWidth; canvas.height = video.videoHeight;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (gridOn) drawGrid(ctx, canvas.width, canvas.height);
+  drawPlumb(ctx, lm, canvas.width, canvas.height);
   drawSkeleton(ctx, lm, canvas.width, canvas.height);
   drawHands(ctx, hands, canvas.width, canvas.height);
   drawFace(ctx, face, canvas.width, canvas.height);
@@ -1033,6 +1138,8 @@ function composeImage(when) {
   c.save();
   if (mirrored()) { c.translate(vw, 0); c.scale(-1, 1); }   // 画面と同じ向きにする
   try { c.drawImage(video, 0, 0, vw, vh); } catch (e) {}
+  if (gridOn) drawGrid(c, vw, vh);
+  drawPlumb(c, lastLm, vw, vh);
   drawSkeleton(c, lastLm, vw, vh); drawHands(c, lastHands, vw, vh); drawFace(c, lastFace, vw, vh);
   if (numOn) { const md = currentMode(); drawNumbers(c, lastLm, lastRes, vw, vh, mirrored(), md ? modeNumList(md, lastSide) : null); }
   if (backPts) drawBack(c, backPts, vw, vh, mirrored());
@@ -1044,7 +1151,10 @@ function composeImage(when) {
   c.textAlign = 'left'; c.fillStyle = '#1d2a1a'; c.font = F(fs * 1.1, true); c.fillText('姿勢角度テスト（試験用）', x0, y); y += lh;
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, x0, y); y += lh;
   const tl = tiltLabel();
-  c.fillText(fileMode ? `動画から測定　${video.currentTime.toFixed(2)}秒（${fileName}）` : (tl ? tl.text : 'iPadの傾き：—'), x0, y); y += lh * 1.2;
+  c.fillText(fileMode ? `動画から測定　${video.currentTime.toFixed(2)}秒（${fileName}）` : (tl ? tl.text : 'iPadの傾き：—'), x0, y); y += lh;
+  const who = [heightCm() ? `身長 ${heightCm()}cm` : '', sexLabel()].filter(Boolean).join('・');
+  if (who) { c.fillText(who, x0, y); y += lh; }
+  y += lh * 0.2;
   const header = (t, cols) => {
     c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(t, x0, y);
     c.textAlign = 'right'; cols.forEach((s, i) => c.fillText(s, [c1, c2, c3][i], y)); c.textAlign = 'left'; y += lh;
@@ -1075,6 +1185,10 @@ function composeImage(when) {
       else row(n, ['', vals[0], ''], ['', subs[0], '']);
     }
     if (fr.length && md.items.every(it => it[2] !== 'face')) { y += lh * 0.4; header('頭の向き', ['', '', '値']); fr.forEach(([n, v, sg], i) => row(n, ['', '', v], ['', '', mxText(fMax[i][1], fMin[i][1], sg)])); }
+    if (shotCm && md === MODE_DEF.side) {   // 前後のずれ（cm）の注意書き
+      y += lh * 0.3; c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left';
+      c.fillText('前後のずれ（cm）：身長と画面上の長さから換算した目安（カメラの距離・角度で誤差が出ます）。', x0, y); y += fs * 0.3;
+    }
     if (backPts) {   // 猫背・腰の反りの注意書き
       y += lh * 0.3; c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left';
       c.fillText('猫背具合・腰の反り具合：背中の表面の形からの値（レントゲンの角度とは別）。', x0, y);
@@ -1101,12 +1215,12 @@ async function freezeNow() {
   saveBtn.classList.remove('hidden'); saveBtn.disabled = true;
   statusEl.textContent = '撮影しました（画像を準備中…）';
   const s = stamp(); shotName = s.file; shotWhen = s.text; shotMsg = '';
-  backPts = null;
+  clearBack();   // 前の撮影の背中の点・前後のずれ（cm）を消す
   if (modeSel.value === 'side' && lastLm) {   // 静的姿勢（横）：背中の点を置く
     statusEl.textContent = '撮影しました（背中の線を読み取り中…）';
     const r = await makeBackPoints();
     if (!frozen || seq !== shotSeq) return;   // 読み取り中に「再開する」が押された（または撮り直した）ときは、点を出さない
-    setBack(r.bp); shotMsg = r.msg;
+    setBack(r.bp); shotCm = r.cm; shotMsg = r.msg;
     drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes);
   }
   makeShot();
@@ -1190,6 +1304,14 @@ document.getElementById('numBtn').onclick = () => {
   numOn = !numOn; const b = document.getElementById('numBtn');
   b.textContent = numOn ? '映像に数字：入' : '映像に数字：切'; b.classList.toggle('on', numOn);
 };
+document.getElementById('gridBtn').onclick = () => {
+  gridOn = !gridOn; const b = document.getElementById('gridBtn');
+  b.textContent = gridOn ? 'グリッド：入' : 'グリッド：切'; b.classList.toggle('on', gridOn);
+  if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); }
+};
+const onWho = () => { renderMode(lastRes, lastHandRes, lastFaceRes); if (frozen) makeShot(); };   // 撮影後に身長を入れ直したときも、表と保存画像を作り直す
+document.getElementById('heightIn').addEventListener('input', onWho);
+document.getElementById('sexSel').addEventListener('change', onWho);
 document.getElementById('maxResetBtn').onclick = () => { resetStats(); renderTables(lastRes, lastHandRes, lastFaceRes); };
 
 document.getElementById('startBtn').onclick = async () => {
@@ -1314,7 +1436,7 @@ document.getElementById('camBackBtn').onclick = () => document.getElementById('s
 const recBtn = document.getElementById('recBtn'), vidSaveBtn = document.getElementById('vidSaveBtn');
 let rec = null, recBlob = null, recName = '', recMsgHold = false;   // recMsgHold：録画後の案内を、次の操作まで消さない
 const REC_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel'];
 function setRecUI(on) {   // 録画のあいだは、表の形や再生位置が変わる操作をできなくする
   REC_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   recBtn.textContent = on ? '録画停止' : '録画開始'; recBtn.classList.toggle('on', on);
