@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第3版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第4版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
-                   「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。 -->
+                   「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
+     第4版での変更：肩の挙上・下制（耳と肩の距離÷肩幅）を追加。「顔も測る」の切り替えを追加（MediaPipe Face Landmarker の頭の向きの推定で、首の回旋と頭の上下の向きを出す。普段は切っておく）。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -56,6 +57,7 @@
       <option value="heavy">重い（Heavy）</option>
     </select>
     <button id="handBtn" class="toggle">手も測る：切</button>
+    <button id="faceBtn" class="toggle">顔も測る：切</button>
     <select id="timerSel" aria-label="タイマー">
       <option value="0">タイマーなし</option>
       <option value="3">3秒後に撮影</option>
@@ -82,6 +84,10 @@
         <thead><tr><th>全体</th><th>値</th></tr></thead>
         <tbody></tbody>
       </table>
+      <table id="faceTable" class="hidden">
+        <thead><tr><th>頭の向き（顔も測る：入）</th><th>値</th></tr></thead>
+        <tbody></tbody>
+      </table>
       <table id="handTable" class="hidden">
         <thead><tr><th>手・指（手も測る：入）</th><th>左</th><th>右</th><th>左右差</th></tr></thead>
         <tbody></tbody>
@@ -98,6 +104,8 @@
         ・左右差：左右の数字の差（大きさのみ）。<br>
         ・体幹の傾き・頭の前方：線と「垂直」との角度。頭の前方は横から撮ったときの目安です。<br>
         ・肩・骨盤の高さ、首の横の傾き（両耳の線）、頭の傾き（両目の線）：「水平」との角度（＋は右が下がる）。正面から撮ったときだけ意味があります。<br>
+        ・肩の挙上・下制（正面）：耳と肩の縦の距離を、肩幅に対する割合（％）で表示。すくめると小さく、下げると大きくなります。首の長さで人ごとに違うので、同じ人の楽な姿勢と比べて見てください。<br>
+        ・首の回旋・頭の上下の向き（「顔も測る：入」のとき）：顔の向きから推定した値。正面＝0°。首の回旋は＋が本人の右を向く側、頭の上下は＋が見上げる側（試験中のため、＋−の向きが逆の可能性があります）。<br>
         ・手・指（「手も測る：入」のとき）：まっすぐ＝0°、曲がるほど大きい値。指の横（手の甲に対して横）から撮ると正確になります。手首は手の点で測った値です。<br>
         ・前後（屈曲か伸展か）の向きは区別しません。点が見えにくいときは「—」になります。<br>
         ・「撮影」：タイマーの秒数の後に、映像・点と線・角度がその場で止まります。「画像を保存」で、止めた画面を1枚の画像にして保存できます。
@@ -180,16 +188,32 @@ function shankRotation(knee, ankle, midX) {
   return (outward ? 1 : -1) * ang;
 }
 
+// 肩の挙上・下制（正面）：耳と肩の縦の距離 ÷ 肩幅 ×100（％）
+function shoulderElevation(ear, sh, shW) {
+  if (!ear || !sh || !shW) return null;
+  return (sh.y - ear.y) / shW * 100;
+}
+// 頭の向き：顔の機能の 4×4 の変換行列（並びは列ごと、と仮定）から、顔の正面の向きを取り出す
+function headPose(m) {
+  if (!m || !m.data || m.data.length < 16) return null;
+  const d = m.data, fx = d[8], fy = d[9], fz = d[10];   // 3列目＝顔の正面方向
+  if (fx === 0 && fy === 0 && fz === 0) return null;
+  return { yaw: -Math.atan2(fx, fz) * 180 / Math.PI,                    // ＋：本人の右を向く
+           pitch: Math.atan2(fy, Math.hypot(fx, fz)) * 180 / Math.PI };  // ＋：見上げる
+}
+
 function computeAll(lm, w, h) {
   const g = (i) => pt(lm, i, w, h);
   const hipL = g(P.L_HIP), hipR = g(P.R_HIP);
   const midHip = mid(hipL, hipR), midSh = mid(g(P.L_SH), g(P.R_SH));
   const midX = midHip ? midHip.x : (midSh ? midSh.x : null);
+  const shL = g(P.L_SH), shR = g(P.R_SH), shW = (shL && shR) ? Math.hypot(shL.x - shR.x, shL.y - shR.y) : null;
   const side = (s) => {
     const L = s === 'L';
     const SH = g(L ? P.L_SH : P.R_SH), EL = g(L ? P.L_EL : P.R_EL), WR = g(L ? P.L_WR : P.R_WR),
           IDX = g(L ? P.L_IDX : P.R_IDX), HIP = L ? hipL : hipR, KN = g(L ? P.L_KN : P.R_KN),
-          AN = g(L ? P.L_AN : P.R_AN), HEEL = g(L ? P.L_HEEL : P.R_HEEL), FT = g(L ? P.L_FT : P.R_FT);
+          AN = g(L ? P.L_AN : P.R_AN), HEEL = g(L ? P.L_HEEL : P.R_HEEL), FT = g(L ? P.L_FT : P.R_FT),
+          EAR = g(L ? P.L_EAR : P.R_EAR);
     const ank = vecAngle(AN, KN, HEEL, FT);
     return {
       wrist: flex(angleAt(EL, WR, IDX)),
@@ -202,6 +226,7 @@ function computeAll(lm, w, h) {
       toe: toeOut(HEEL, FT, midX),
       shRot: forearmFromHorizontal(EL, WR),
       hipRot: shankRotation(KN, AN, midX),
+      shElev: shoulderElevation(EAR, SH, shW),
     };
   };
   return {
@@ -252,13 +277,19 @@ function assignHands(hands, poseLm, w, h) {
 const JOINTS = [
   ['wrist','手首','横'], ['elbow','肘','横'], ['shoulder','肩','横・正面'], ['hip','股関節','横・正面'], ['knee','膝','横'], ['ankle','足首','横'],
   ['kneeVV','膝の内外反','正面'], ['toe','つま先の向き','正面'], ['shRot','肩の外旋・内旋','横・専用の姿勢'], ['hipRot','股関節の外旋・内旋','正面・専用の姿勢'],
+  ['shElev','肩の挙上・下制（耳〜肩÷肩幅）','正面・％'],
 ];
 const SIGNED = new Set(['ankle', 'kneeVV', 'toe', 'shRot', 'hipRot']);
 const isNum = (v) => v !== null && v !== undefined && !Number.isNaN(v);
-const fmt = (v, signed) => !isNum(v) ? '—' : (signed && Math.round(v) > 0 ? '+' : '') + Math.round(v) + '°';
-const diff = (a, b) => (isNum(a) && isNum(b)) ? Math.round(Math.abs(a - b)) + '°' : '—';
+const PERCENT = new Set(['shElev']);
+const fmt = (v, signed, unit) => !isNum(v) ? '—' : (signed && Math.round(v) > 0 ? '+' : '') + Math.round(v) + (unit || '°');
+const diff = (a, b, unit) => (isNum(a) && isNum(b)) ? Math.round(Math.abs(a - b)) + (unit || '°') : '—';
 function jointRows(r) {
-  return JOINTS.map(([k, name, how]) => [name, how, fmt(r ? r.L[k] : null, SIGNED.has(k)), fmt(r ? r.R[k] : null, SIGNED.has(k)), diff(r ? r.L[k] : null, r ? r.R[k] : null)]);
+  return JOINTS.map(([k, name, how]) => { const u = PERCENT.has(k) ? '%' : '°';
+    return [name, how, fmt(r ? r.L[k] : null, SIGNED.has(k), u), fmt(r ? r.R[k] : null, SIGNED.has(k), u), diff(r ? r.L[k] : null, r ? r.R[k] : null, u)]; });
+}
+function faceRows(f) {
+  return [['首の回旋（＋右／−左）', fmt(f ? f.yaw : null, true)], ['頭の上下の向き（＋見上げ／−うつむき）', fmt(f ? f.pitch : null, true)]];
 }
 function extraRows(r) {
   return [
@@ -276,7 +307,8 @@ function handRows(hr) {
   return rows.map(([k, n]) => [n, fmt(hr && hr.L ? hr.L[k] : null), fmt(hr && hr.R ? hr.R[k] : null),
     diff(hr && hr.L ? hr.L[k] : null, hr && hr.R ? hr.R[k] : null)]);
 }
-function renderTables(r, hr) {
+function renderTables(r, hr, f) {
+  document.querySelector('#faceTable tbody').innerHTML = faceRows(f).map(([n, v]) => `<tr><td>${n}</td><td class="num">${v}</td></tr>`).join('');
   document.querySelector('#angleTable tbody').innerHTML = jointRows(r).map(([n, how, l, rr, d]) =>
     `<tr><td>${n}<small>${how}</small></td><td class="num">${l}</td><td class="num">${rr}</td><td class="num diff">${d}</td></tr>`).join('');
   document.querySelector('#extraTable tbody').innerHTML = extraRows(r).map(([n, v]) =>
@@ -284,7 +316,7 @@ function renderTables(r, hr) {
   document.querySelector('#handTable tbody').innerHTML = handRows(hr).map(([n, l, rr, d]) =>
     `<tr><td>${n}</td><td class="num">${l}</td><td class="num">${rr}</td><td class="num diff">${d}</td></tr>`).join('');
 }
-renderTables(null, null);
+renderTables(null, null, null);
 
 // ===== カメラと MediaPipe =====
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -299,10 +331,13 @@ const MODELS = {
 };
 const HAND_MODEL = ['https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/resolve/main/hand_landmarker.task',
                     'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'];
+const FACE_MODEL = ['https://huggingface.co/litert-community/MediaPipe-FaceLandmarker/resolve/main/face_landmarker.task',
+                    'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'];
 const video = document.getElementById('video'), canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
 const statusEl = document.getElementById('status'), countEl = document.getElementById('count');
 const shootBtn = document.getElementById('shootBtn'), saveBtn = document.getElementById('saveBtn'), resumeBtn = document.getElementById('resumeBtn');
-const handBtn = document.getElementById('handBtn');
+const handBtn = document.getElementById('handBtn'), faceBtn = document.getElementById('faceBtn');
+let faceLandmarker = null, faceOn = false, lastFace = null, lastFaceRes = null;
 let vision = null, landmarker = null, handLandmarker = null, handOn = false, stream = null, facing = 'environment', running = false, frozen = false, lastTime = -1;
 let lastLm = null, lastRes = null, lastHands = null, lastHandRes = null, counting = null, shotBlob = null, shotName = '';
 
@@ -333,6 +368,12 @@ async function loadHandModel() {
   statusEl.textContent = '手の読み取りを準備中…';
   await ensureVision();
   if (!handLandmarker) handLandmarker = await createWithFallback(window.__mp.HandLandmarker, HAND_MODEL, { numHands: 2 });
+}
+
+async function loadFaceModel() {
+  statusEl.textContent = '顔の読み取りを準備中…';
+  await ensureVision();
+  if (!faceLandmarker) faceLandmarker = await createWithFallback(window.__mp.FaceLandmarker, FACE_MODEL, { numFaces: 1, outputFacialTransformationMatrixes: true });
 }
 
 async function startCamera() {
@@ -371,11 +412,21 @@ function drawHands(c, hands, w, h) {
     for (const p of hd) { c.beginPath(); c.arc(p.x * w, p.y * h, c.lineWidth * 1.4, 0, Math.PI * 2); c.fill(); }
   }
 }
-function drawPose(lm, hands) {
+function drawFace(c, face, w, h) {
+  if (!face) return;
+  const C = window.__mp && window.__mp.FaceLandmarker ? window.__mp.FaceLandmarker.FACE_LANDMARKS_FACE_OVAL : [];
+  c.lineWidth = Math.max(1.5, w / 480); c.strokeStyle = '#b388ff';
+  for (const k of C) {
+    const a = face[k.start], b = face[k.end]; if (!a || !b) continue;
+    c.beginPath(); c.moveTo(a.x * w, a.y * h); c.lineTo(b.x * w, b.y * h); c.stroke();
+  }
+}
+function drawPose(lm, hands, face) {
   canvas.width = video.videoWidth; canvas.height = video.videoHeight;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawSkeleton(ctx, lm, canvas.width, canvas.height);
   drawHands(ctx, hands, canvas.width, canvas.height);
+  drawFace(ctx, face, canvas.width, canvas.height);
 }
 
 function loop() {
@@ -392,8 +443,13 @@ function loop() {
       lastHands = hres.landmarks && hres.landmarks.length ? hres.landmarks : null;
       lastHandRes = assignHands(lastHands, lastLm, w, h);
     } else { lastHands = null; lastHandRes = null; }
-    drawPose(lastLm, lastHands);
-    renderTables(lastRes, lastHandRes);
+    if (faceOn && faceLandmarker) {
+      const fres = faceLandmarker.detectForVideo(video, now);
+      lastFace = fres.faceLandmarks && fres.faceLandmarks[0] ? fres.faceLandmarks[0] : null;
+      lastFaceRes = fres.facialTransformationMatrixes && fres.facialTransformationMatrixes[0] ? headPose(fres.facialTransformationMatrixes[0]) : null;
+    } else { lastFace = null; lastFaceRes = null; }
+    drawPose(lastLm, lastHands, lastFace);
+    renderTables(lastRes, lastHandRes, lastFaceRes);
     if (!counting) statusEl.textContent = lm ? '読み取り中' : '体が映っていません';
   }
   requestAnimationFrame(loop);
@@ -409,8 +465,8 @@ function stamp() {
 function composeImage(when) {
   const vw = video.videoWidth || 1280, vh = video.videoHeight || 960;
   const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
-  const jr = jointRows(lastRes), er = extraRows(lastRes), hr = handOn ? handRows(lastHandRes) : [];
-  const lines = 3 + 1 + jr.length + 1.4 + er.length + (hr.length ? 1.4 + 1 + hr.length : 0) + 1;
+  const jr = jointRows(lastRes), er = extraRows(lastRes), hr = handOn ? handRows(lastHandRes) : [], fr = faceOn ? faceRows(lastFaceRes) : [];
+  const lines = 3 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + 1;
   const panelW = Math.round(vh * 0.95), outH = Math.max(vh, Math.ceil(lines * lh + fs));
   const out = document.createElement('canvas'); out.width = vw + panelW; out.height = outH;
   const c = out.getContext('2d');
@@ -418,7 +474,7 @@ function composeImage(when) {
   c.save();
   if (facing === 'user') { c.translate(vw, 0); c.scale(-1, 1); }   // 画面と同じ向きにする
   try { c.drawImage(video, 0, 0, vw, vh); } catch (e) {}
-  drawSkeleton(c, lastLm, vw, vh); drawHands(c, lastHands, vw, vh);
+  drawSkeleton(c, lastLm, vw, vh); drawHands(c, lastHands, vw, vh); drawFace(c, lastFace, vw, vh);
   c.restore();
   c.fillStyle = '#f4f2ec'; c.fillRect(vw, 0, panelW, outH);
   const F = (sz, bold) => `${bold ? 'bold ' : ''}${Math.round(sz)}px -apple-system, "Hiragino Sans", sans-serif`;
@@ -439,6 +495,7 @@ function composeImage(when) {
   for (const [n, , l, r, d] of jr) row(n, [l, r, d]);
   y += lh * 0.4; header('全体', ['', '', '値']);
   for (const [n, v] of er) row(n, ['', '', v]);
+  if (fr.length) { y += lh * 0.4; header('頭の向き', ['', '', '値']); for (const [n, v] of fr) row(n, ['', '', v]); }
   if (hr.length) { y += lh * 0.4; header('手・指', ['左', '右', '差']); for (const [n, l, r, d] of hr) row(n, [l, r, d]); }
   return out;
 }
@@ -504,6 +561,22 @@ handBtn.onclick = async () => {
   }
 };
 
+faceBtn.onclick = async () => {
+  if (faceOn) {
+    faceOn = false; faceBtn.textContent = '顔も測る：切'; faceBtn.classList.remove('on');
+    document.getElementById('faceTable').classList.add('hidden');
+    return;
+  }
+  try {
+    await loadFaceModel();
+    faceOn = true; faceBtn.textContent = '顔も測る：入'; faceBtn.classList.add('on');
+    document.getElementById('faceTable').classList.remove('hidden');
+    statusEl.textContent = running ? '読み取り中（顔も測っています）' : '「カメラを開始」を押してください。';
+  } catch (e) {
+    statusEl.textContent = '顔の読み取りを準備できませんでした：' + (e && e.message ? e.message : e);
+  }
+};
+
 document.getElementById('startBtn').onclick = async () => {
   try {
     await loadModel(document.getElementById('modelSel').value);
@@ -527,6 +600,7 @@ document.getElementById('modelSel').onchange = async (e) => {
 };
 window.__computeAll = computeAll;
 window.__assignHands = assignHands;
+window.__headPose = headPose;
 </script>
 </body>
 </html>
