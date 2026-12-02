@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第5版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第6版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
      第4版での変更：肩の挙上・下制（耳と肩の距離÷肩幅）を追加。「顔も測る」の切り替えを追加（MediaPipe Face Landmarker の頭の向きの推定で、首の回旋と頭の上下の向きを出す。普段は切っておく）。
-     第5版での変更：「ぶれ抑え」（なし／弱＝直近5コマ／強＝直近15コマの、外れ値を除いた平均）を追加。表示と撮影の数字に使う。点と線の表示は変えない。 -->
+     第5版での変更：「ぶれ抑え」（なし／弱＝直近5コマ／強＝直近15コマの、外れ値を除いた平均）を追加。表示と撮影の数字に使う。点と線の表示は変えない。
+     第6版での変更：ぶれ抑えを「強」（直近15コマ）に固定し、選択の項目を削除。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -56,11 +57,6 @@
       <option value="lite">軽い（Lite）</option>
       <option value="full">標準（Full）</option>
       <option value="heavy">重い（Heavy）</option>
-    </select>
-    <select id="smoothSel" aria-label="ぶれ抑え">
-      <option value="1">ぶれ抑え：なし</option>
-      <option value="5" selected>ぶれ抑え：弱</option>
-      <option value="15">ぶれ抑え：強</option>
     </select>
     <button id="handBtn" class="toggle">手も測る：切</button>
     <button id="faceBtn" class="toggle">顔も測る：切</button>
@@ -113,7 +109,7 @@
         ・肩の挙上・下制（正面）：耳と肩の縦の距離を、肩幅に対する割合（％）で表示。すくめると小さく、下げると大きくなります。首の長さで人ごとに違うので、同じ人の楽な姿勢と比べて見てください。<br>
         ・首の回旋・頭の上下の向き（「顔も測る：入」のとき）：顔の向きから推定した値。正面＝0°。首の回旋は＋が本人の右を向く側、頭の上下は＋が見上げる側（試験中のため、＋−の向きが逆の可能性があります）。<br>
         ・手・指（「手も測る：入」のとき）：まっすぐ＝0°、曲がるほど大きい値。指の横（手の甲に対して横）から撮ると正確になります。手首は手の点で測った値です。<br>
-        ・ぶれ抑え：数字は、直近の数コマ（弱＝5コマ、強＝15コマ）の平均です（大きく外れた値は除きます）。数字が揺れにくくなるかわりに、動いたときに少し遅れて追いつきます。撮影した数字も同じです。点と線は、その瞬間の位置です。<br>
+        ・ぶれ抑え：数字は、直近15コマの平均です（大きく外れた値は除きます）。数字が揺れにくくなるかわりに、動いたときに少し遅れて追いつきます。撮影した数字も同じです。点と線は、その瞬間の位置です。<br>
         ・前後（屈曲か伸展か）の向きは区別しません。点が見えにくいときは「—」になります。<br>
         ・「撮影」：タイマーの秒数の後に、映像・点と線・角度がその場で止まります。「画像を保存」で、止めた画面を1枚の画像にして保存できます。
       </div>
@@ -374,7 +370,8 @@ const shootBtn = document.getElementById('shootBtn'), saveBtn = document.getElem
 const handBtn = document.getElementById('handBtn'), faceBtn = document.getElementById('faceBtn');
 let faceLandmarker = null, faceOn = false, lastFace = null, lastFaceRes = null;
 const smBody = makeSmoother(), smHand = makeSmoother(), smFace = makeSmoother();
-const smoothN = () => parseInt(document.getElementById('smoothSel').value, 10) || 1;
+const SMOOTH_N = 15;   // ぶれ抑え：強で固定
+const smoothN = () => SMOOTH_N;
 function clearSmoothing() { smBody.clear(); smHand.clear(); smFace.clear(); }
 let vision = null, landmarker = null, handLandmarker = null, handOn = false, stream = null, facing = 'environment', running = false, frozen = false, lastTime = -1;
 let lastLm = null, lastRes = null, lastHands = null, lastHandRes = null, counting = null, shotBlob = null, shotName = '';
@@ -642,7 +639,6 @@ window.__computeAll = computeAll;
 window.__assignHands = assignHands;
 window.__headPose = headPose;
 window.__medianOf = medianOf; window.__makeSmoother = makeSmoother;
-document.getElementById('smoothSel').onchange = () => clearSmoothing();
 </script>
 </body>
 </html>
