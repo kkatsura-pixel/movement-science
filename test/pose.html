@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第17版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第17.1版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -29,7 +29,9 @@
                    撮影後に「頭（耳）・肩・股関節・膝の、くるぶしの垂線からの前後のずれ（cm）」を追加。
      第17版での変更：猫背・腰の反りを接線法（Stolinski 2017：C7/T1・T12/L1・L5/S1の3点での背中の接線の角度）に変更。
                    静的姿勢（横）の撮影後に、C7を使う「頭蓋脊椎角」「体幹の角度」「スウェイの角度」（Hazar 2015）を追加。
-                   撮影後に「骨盤の点を置く」（ASIS・PSISを指で合わせて骨盤の前傾を出す。どの測定でも使える）、止めた画面で体の点を指で直せるようにした。 -->
+                   撮影後に「骨盤の点を置く」（ASIS・PSISを指で合わせて骨盤の前傾を出す。どの測定でも使える）、止めた画面で体の点を指で直せるようにした。
+     第17.1版での変更：iPadで「骨盤の点を置く」が反応しない件の修正と調査用の表示。押した瞬間に案内を出す／置けない理由とエラーを赤い案内にも出す／
+                   静的姿勢（横）では正面向きの判定で止めない／前の向きは背中の点で決まった向きも使う／点を置いたらすぐ保存画像も作り直す。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -73,6 +75,7 @@
   button.recb.on { background:#b3261e; color:#fff; }
   #seek { flex:1 1 240px; min-width:160px; height:36px; }
   #vidTime { font-size:14px; color:var(--sub); font-variant-numeric: tabular-nums; min-width:9em; }
+  #guide.note { white-space:normal; max-width:90%; text-align:center; }
   #guide { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); padding:6px 12px; border-radius:8px; font-size:15px; background:rgba(170,51,51,.85); color:#fff; pointer-events:none; white-space:nowrap; }
 </style>
 </head>
@@ -973,20 +976,29 @@ function drawPelvis(c, pp, w, h, mirror) {
   if (pp.moved.every(Boolean) && isNum(v)) drawLabel(c, '骨盤 ' + fmt(v, true, '°'), (pp.asis.x + pp.psis.x) / 2, Math.max(pp.asis.y, pp.psis.y) + r * 2.4, Math.max(12, Math.round(r * 1.3)), mirror, 'rgba(120,90,0,.9)');
 }
 // 骨盤の点を置く（撮影して止めた画面で。見えている側の股関節の点のまわりに目安の位置で置き、指で合わせる）
+// 第17.1版：案内文を、灰色の文字と映像の上の赤い案内の両方に出す（止めている間は赤い案内が消えない）
+function notify(msg) {
+  statusEl.textContent = msg;
+  const ge = document.getElementById('guide');
+  ge.textContent = msg; ge.classList.add('note'); ge.classList.remove('hidden');
+}
 function placePelvis() {
-  if (!frozen || !lastLm) return;
+  if (!frozen) { notify('骨盤の点は、撮影して止めた画面で置けます'); return; }
+  if (!lastLm) { notify('体の点が読み取れていないため、骨盤の点を置けません'); return; }
   const w = canvas.width, h = canvas.height, side = lastSide || visibleSide(lastLm), L_ = side === 'L';
   const g = (i) => lastLm[i] ? { x: lastLm[i].x * w, y: lastLm[i].y * h } : null;
   const sh = g(L_ ? 11 : 12), hip = g(L_ ? 23 : 24);
-  const dir = fwdDir(g(L_ ? 29 : 30), g(L_ ? 31 : 32), g(L_ ? 7 : 8), g(0));
-  if (!sh || !hip) { statusEl.textContent = '体の点が足りないため、骨盤の点を置けません'; return; }
-  if (facingOf(lastLm) === 'front') { statusEl.textContent = '骨盤の前傾・後傾は、横から撮ったときだけ測れます（正面向きのため置きません）'; return; }
-  if (!dir) { statusEl.textContent = '体の向き（どちらが前か）が分からないため、骨盤の点を置けません（横から撮ってください）'; return; }
+  let dir = fwdDir(g(L_ ? 29 : 30), g(L_ ? 31 : 32), g(L_ ? 7 : 8), g(0));
+  if (backPts && backPts.dir) dir = backPts.dir;   // 静的姿勢（横）で背中の点があるときは、その向きを使う
+  if (!sh || !hip) { notify('体の点（肩・股関節）が足りないため、骨盤の点を置けません'); return; }
+  if (modeSel.value !== 'side' && facingOf(lastLm) === 'front') { notify('骨盤の前傾・後傾は、横から撮ったときだけ測れます（正面向きのため置きません）'); return; }
+  if (!dir) { notify('体の向き（どちらが前か）が分からないため、骨盤の点を置けません（足先か顔が映るように、横から撮ってください）'); return; }
   const Lt = Math.abs(hip.y - sh.y);
   pelvisPts = { asis: { x: hip.x + dir * 0.15 * Lt, y: hip.y - 0.12 * Lt }, psis: { x: hip.x - dir * 0.2 * Lt, y: hip.y - 0.2 * Lt }, dir, moved: [false, false] };
   updPelvisBtn(); setEditable();
   drawPose(lastLm, lastHands, lastFace); renderAllNow();
-  statusEl.textContent = '骨盤の点（A＝前の出っぱり ASIS、P＝後ろの出っぱり PSIS）を指で合わせてください。2つとも動かすと角度が出ます。';
+  notify('骨盤の点（A＝前の出っぱり ASIS、P＝後ろの出っぱり PSIS）を指で合わせてください。2つとも動かすと角度が出ます。');
+  shotMsg = statusEl.textContent; makeShot();
 }
 function updPelvisBtn() {
   const b = document.getElementById('pelvisBtn'); if (!b) return;
@@ -1196,7 +1208,7 @@ function loop() {
     drawPose(lastLm, lastHands, lastFace);
     renderTables(lastRes, lastHandRes, lastFaceRes);
     renderMode(lastRes, lastHandRes, lastFaceRes);
-    const gt = [guideText(lastLm), lastLm ? facingWarning(lastLm) : null].filter(Boolean).join('／'), ge = document.getElementById('guide');
+    const gt = [guideText(lastLm), lastLm ? facingWarning(lastLm) : null].filter(Boolean).join('／'), ge = document.getElementById('guide'); ge.classList.remove('note');
     ge.textContent = gt || ''; ge.classList.toggle('hidden', !gt);
     if (rec) statusEl.textContent = '録画中…（最後まで行くか「録画停止」で止まります）' + (lm ? '' : '　体が映っていません');
     else if (!counting && !recMsgHold) statusEl.textContent = (fileMode ? '動画：' : '') + (lm ? '読み取り中' : '体が映っていません');
@@ -1402,9 +1414,14 @@ document.getElementById('numBtn').onclick = () => {
   b.textContent = numOn ? '映像に数字：入' : '映像に数字：切'; b.classList.toggle('on', numOn);
 };
 document.getElementById('pelvisBtn').onclick = () => {
-  if (pelvisPts) { pelvisPts = null; updPelvisBtn(); drawPose(lastLm, lastHands, lastFace); renderAllNow(); makeShot(); }
-  else placePelvis();
+  try {
+    if (pelvisPts) { pelvisPts = null; updPelvisBtn(); drawPose(lastLm, lastHands, lastFace); renderAllNow(); notify('骨盤の点を消しました'); shotMsg = statusEl.textContent; makeShot(); }
+    else { notify('骨盤の点を置いています…'); placePelvis(); }
+  } catch (e) { notify('骨盤の点を置けませんでした（エラー：' + (e && e.message ? e.message : e) + '）'); }
 };
+// 第17.1版：ページのどこかでエラーが起きたら、内容を赤い案内に出す（iPadだけで起きる問題を調べるため）
+window.addEventListener('error', (e) => { try { notify('エラー：' + (e && e.message ? e.message : '不明') + (e && e.lineno ? `（${e.lineno}行目）` : '')); } catch (err) {} });
+window.addEventListener('unhandledrejection', (e) => { try { const r = e && e.reason; notify('エラー：' + (r && r.message ? r.message : r)); } catch (err) {} });
 document.getElementById('gridBtn').onclick = () => {
   gridOn = !gridOn; const b = document.getElementById('gridBtn');
   b.textContent = gridOn ? 'グリッド：入' : 'グリッド：切'; b.classList.toggle('on', gridOn);
