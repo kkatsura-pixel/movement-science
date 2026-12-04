@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第17.3版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第18版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -35,7 +35,10 @@
      第17.2版での変更：再生速度に 0.1倍・0.0625倍を追加（ブラウザが受け付けない遅さのときは、受け付ける範囲で一番遅い速さに自動で落とし、案内を出す）。
                    骨盤の前傾（ASIS・PSISを手で置く方式）をやめ、背中の輪郭のS（仙骨、L5の少し下）での接線の傾き「仙骨の傾き（体表）」を自動で出す（Ludwig ら 2024）。
      第17.3版での変更：静的姿勢（横）以外の測定でも、横向きで撮影（動画を止めたコマを含む）すると背中の点を置き、猫背・腰の反り・仙骨の傾きを出す。
-                   上半身が倒れていても輪郭を取れるよう、肩〜股関節の線に直角の方向に輪郭をたどる（静的姿勢（横）は今までの方法のまま）。 -->
+                   上半身が倒れていても輪郭を取れるよう、肩〜股関節の線に直角の方向に輪郭をたどる（静的姿勢（横）は今までの方法のまま）。
+     第18版での変更：静的姿勢（横）で撮影したとき、ケンダルの5つの姿勢タイプ（理想・後弯前弯・前弯・平背・スウェイバック）を判定し、
+                   判定の理由と「目立つ点」（頭が前に出ている・膝の伸びすぎ）を表示する。区切りは研究の平均±標準偏差などを使った当ページの基準。
+                   スウェイバックは、体幹の角度−3°以下かつスウェイの角度+3°以上（過剰判定を防ぐ余裕、当ページ独自）。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -193,7 +196,8 @@
         ・体幹の傾き・頭の前方：線と「垂直」との角度。頭の前方は横から撮ったときの目安です。<br>
         ・肩・骨盤の高さ、首の横の傾き（両耳の線）、頭の傾き（両目の線）：「水平」との角度（＋は右が下がる）。正面から撮ったときだけ意味があります。<br>
         ・肩の前後位置（横）：くるぶしを通る垂直の線から、肩がどれだけ前（＋）または後ろ（−）にあるか。くるぶしから耳までの高さに対する割合（％）です。前後の向きは、つま先の向き（見えないときは鼻の向き）で決めます。<br>
-        ・身長・性別：身長は、静的姿勢（横）で撮影したときの「前後のずれ（cm）」に使います（頭のてっぺんからかかとまでの長さを身長として、画面の長さをcmに直します。カメラの距離や角度で誤差が出ます）。性別は、今後の姿勢タイプの判定で使う予定です（この版ではまだ使いません）。入力した値は、このページを閉じると消えます。<br>
+        ・姿勢タイプ（静的姿勢（横）で撮影したとき）：ケンダルの分類（Kendall『Muscles: Testing and Function with Posture and Pain』）の5つ（理想・後弯前弯・前弯・平背・スウェイバック）に分けます。原典には数値の区切りがないため、次の当ページの基準を使います。猫背 37〜55°、腰の反り 男性25〜41°・女性35〜54°（どちらも若い大人124人の平均±標準偏差）、仙骨の傾き 男性7〜18°・女性8〜17°（Ludwig ら 2024 の平均±標準偏差）。上から順に当てはめます：①スウェイバック＝C7が大転子より後ろ（体幹の角度が−3°以下）かつ大転子がC7〜外くるぶしの線より前（スウェイの角度が+3°以上）、かつ仙骨の前傾が強くない（3°の余裕は、点のぶれによる過剰判定を防ぐための当ページ独自の値） ②後弯前弯＝猫背が強く、腰の反りも強い ③前弯＝腰の反りが強く、仙骨の前傾も強く、猫背は普通 ④平背＝腰の反りが少なく、仙骨の前傾は普通か少ない ⑤理想＝猫背・腰の反り・仙骨がすべて普通で、スウェイバックでもない。どれにも当てはまらないときは「どのタイプにも当てはまらない」と出ます。「目立つ点」は、タイプに関係なく、頭が前に出ている（頭蓋脊椎角50°未満）・膝の伸びすぎ（−5°以下）を出します。腰の反りと仙骨の基準は男女で違うため、性別を選ぶと判定します。値は体の表面の形からの目安で、診断ではありません。猫背・腰の反りの平均値は専用カメラと目印を使った研究、仙骨は傾斜計の研究のもので、このページの写真の測り方とは違うため、値がずれる可能性があります。<br>
+        ・身長・性別：身長は、静的姿勢（横）で撮影したときの「前後のずれ（cm）」に使います（頭のてっぺんからかかとまでの長さを身長として、画面の長さをcmに直します。カメラの距離や角度で誤差が出ます）。性別は、姿勢タイプの判定（腰の反りと仙骨の基準）で使います。入力した値は、このページを閉じると消えます。<br>
         ・グリッド：映像に方眼を重ねます（保存画像・録画にも入ります）。<br>
         ・垂直の基準線（静的姿勢のとき）：正面は左右のくるぶしの真ん中、横は見えている側のくるぶし（外くるぶし）を通る縦の線です。<br>
         ・膝の高さの左右差：左右の膝の点を結ぶ線の傾きです（＋は右が低い向き。肩・骨盤と同じ向き）。<br>
@@ -623,7 +627,8 @@ const MODE_DEF = {
             ['headTilt', '頭の傾き（両目）', 'one'], ['trunk', '体幹の傾き', 'one'], ['kneeVV', '膝の内外反', 'lr'], ['toe', 'つま先の向き', 'lr'],
             ['shElev', '肩の挙上・下制（耳〜肩÷肩幅）', 'lr']] },
   side: { name: '静的姿勢（横）', facing: 'side', guide: '横を向き、腕を体の横に下ろして、全身が入るように立ってください（体に沿った服で。撮影すると頭・体幹・猫背・腰の反りも出ます）',
-    items: [['cva', '頭蓋脊椎角（C7〜耳、小さいほど頭が前）', 'c7'], ['bodyVA', '肩の垂直のずれ（肩峰〜外くるぶし、＋前）', 'vis'],
+    items: [['ptype', '姿勢タイプ（ケンダル分類・当ページの基準）', 'ptype'], ['preason', '判定の理由', 'preason'], ['pnote', '目立つ点', 'pnote'],
+            ['cva', '頭蓋脊椎角（C7〜耳、小さいほど頭が前）', 'c7'], ['bodyVA', '肩の垂直のずれ（肩峰〜外くるぶし、＋前）', 'vis'],
             ['trunkA', '体幹の角度（C7〜大転子、＋前）', 'c7'], ['sway', 'スウェイの角度（C7・大転子・外くるぶし、＋骨盤が前）', 'c7'],
             ['hip', '股関節', 'vis'], ['kneeS', '膝の角度（＋曲がり／−伸びすぎ）', 'vis'], ['ankle', '足首', 'vis'],
             ['earCm', '耳の前後のずれ（＋前）', 'cm'], ['shCm', '肩の前後のずれ（＋前）', 'cm'], ['hipCm', '股関節の前後のずれ（＋前）', 'cm'], ['knCm', '膝の前後のずれ（＋前）', 'cm'],
@@ -699,6 +704,13 @@ function modeRows(md, side, res, hr, f) {
   if (backPts && backPts.ax && !items.some(it => it[2] === 'back')) items.push(['kyph', '猫背（胸の丸み、接線法）', 'back'], ['lord', '腰の反り（接線法、＋反り／−丸まり）', 'back'], ['sac', '仙骨の傾き（体表、垂直から、＋前傾／−後傾）', 'back']);   // 第17.3版：横向きで撮影したときは、どの測定でも出す
   return items.map((it) => {
     const [k, name, type] = it, sg = SIGNED.has(k) || k === 'kneeVV', u = PERCENT.has(k) ? '%' : '°';
+    if (type === 'ptype' || type === 'preason' || type === 'pnote') {   // 第18版：姿勢タイプの判定
+      const pc = frozen ? classifyPosture() : null;
+      if (!pc) return [name, [type === 'ptype' ? '撮影後に表示' : ''], [''], ''];
+      if (type === 'ptype') return [name, [pc.type], [''], ''];
+      if (type === 'preason') return [name + '：' + (pc.reasons.join('、') || '—'), [''], [''], ''];
+      return [name + '：' + (pc.notes.join('、') || 'なし'), [''], [''], ''];
+    }
     if (type === 'c7') {     // C7を使う項目：撮影後に、背中のC7の点から出す
       const cm7 = backPts ? c7Measures(backPts, lastLm, canvas.width, canvas.height) : null;
       const label = backPts ? `${name}（${backPts.side === 'L' ? '左' : '右'}側）` : name;
@@ -930,6 +942,40 @@ function autoBackPointsAxis(mask, lm, side, w, h) {
   const r = [put(sC7), put(sT12), put(sL5), put(sS)];
   bp.pts = r.map(o => o.p); bp.auto = r.map(o => o.ok);
   return bp;
+}
+// ===== 第18版：ケンダルの5つの姿勢タイプの判定（静的姿勢（横）で撮影したとき） =====
+// 区切り（当ページの基準）：猫背 37〜55°（若い大人124人の平均46±9°）、腰の反り 男性25〜41°・女性35〜54°（同、男性33±8°・女性44±10°）、
+// 仙骨の傾き 男性7〜18°・女性8〜17°（Ludwig ら 2024 の平均±標準偏差）、頭蓋脊椎角 50°未満で頭が前、膝 −5°以下で伸びすぎ（反張膝の定義）
+const PT_RANGE = { kyph: { m: [37, 55], f: [37, 55] }, lord: { m: [25, 41], f: [35, 54] }, sac: { m: [7, 18], f: [8, 17] } };
+function classifyPosture() {
+  if (modeSel.value !== 'side' || !backPts || backPts.ax) return null;
+  const sex = document.getElementById('sexSel').value;
+  const ba = backAngles(backPts), m7 = c7Measures(backPts, lastLm, canvas.width, canvas.height);
+  const R = (v) => isNum(v) ? Math.round(v) : null;   // 表に出す値（整数）で判定する
+  const v = { kyph: R(ba && ba.kyph), lord: R(ba && ba.lord), sac: R(ba && ba.sac), trunkA: R(m7 && m7.trunkA), sway: R(m7 && m7.sway), cva: R(m7 && m7.cva) };
+  const knee = R(itemValue(['kneeS', '', 'vis'], lastSide, lastRes)[0]);
+  const notes = [];   // 目立つ点（タイプに関係なく出す）
+  if (v.cva !== null && v.cva < 50) notes.push(`頭が前に出ている（頭蓋脊椎角 ${v.cva}°、50°未満）`);
+  if (knee !== null && knee <= -5) notes.push(`膝の伸びすぎ（${knee}°）`);
+  const miss = ['kyph', 'lord', 'sac', 'trunkA', 'sway'].filter(k => v[k] === null);
+  if (!sex) return { type: '性別を選ぶと判定します', reasons: ['腰の反りと仙骨の基準が男女で違うため'], notes };
+  if (miss.length) return { type: '判定できません', reasons: ['測れていない項目があります（' + miss.map(k => ({ kyph: '猫背', lord: '腰の反り', sac: '仙骨の傾き', trunkA: '体幹の角度', sway: 'スウェイの角度' })[k]).join('・') + '）'], notes };
+  const lv = (k) => { const [lo, hi] = PT_RANGE[k][sex]; return v[k] > hi ? 'hi' : v[k] < lo ? 'lo' : 'n'; };
+  const K = lv('kyph'), L = lv('lord'), Sc = lv('sac');
+  const txt = (k, label) => { const [lo, hi] = PT_RANGE[k][sex], st = lv(k); return `${label} ${v[k]}°（普通 ${lo}〜${hi}°）${st === 'hi' ? '↑' : st === 'lo' ? '↓' : ''}`; };
+  const base = [txt('kyph', '猫背'), txt('lord', '腰の反り'), txt('sac', '仙骨')];
+  const SWAY_MARGIN = 3;   // 過剰判定を防ぐ余裕（当ページ独自の値。点のぶれで判定が変わらないように）
+  const swayCond = v.trunkA <= -SWAY_MARGIN && v.sway >= SWAY_MARGIN;   // C7が大転子より3°以上後ろ、かつ大転子がC7〜外くるぶしの線より3°以上前
+  const swayTxt = `体幹の角度 ${v.trunkA}°・スウェイの角度 ${v.sway > 0 ? '+' : ''}${v.sway}°`;
+  let type;
+  if (swayCond && Sc !== 'hi') type = 'スウェイバック';
+  else if (K === 'hi' && L === 'hi') type = '後弯前弯';
+  else if (L === 'hi' && Sc === 'hi' && K === 'n') type = '前弯';
+  else if (L === 'lo' && Sc !== 'hi') type = '平背';
+  else if (K === 'n' && L === 'n' && Sc === 'n' && !swayCond) type = '理想';
+  else type = 'どのタイプにも当てはまらない';
+  const reasons = base.concat([swayTxt + (swayCond ? '（上半身が後ろ・骨盤が前）' : '')]);
+  return { type, reasons, notes };
 }
 // C7を使う3項目（Hazar 2015）：頭蓋脊椎角・体幹の角度・スウェイの角度
 function c7Measures(bp, lm, w, h) {
@@ -1254,6 +1300,11 @@ function noteLines() {
   }
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：S（L5の少し下）での背中の接線の傾き（体表。Ludwig ら 2024 の考え方。骨盤の前傾とは中くらいの関係で、レントゲンの値とは別）。');
   if (lmEdited) t.push('体の点を手で直しています（このコマの値。ぶれ抑えなし）。');
+  if (modeSel.value === 'side' && backPts && !backPts.ax) {
+    t.push('姿勢タイプ：Kendall の分類（理想・後弯前弯・前弯・平背・スウェイバック）。区切りは当ページの基準：猫背・腰の反り＝若い大人の平均±標準偏差、');
+    t.push('　仙骨の傾き＝Ludwig ら 2024 の平均±標準偏差、スウェイバック＝体幹の角度−3°以下かつスウェイの角度+3°以上（当ページ独自）、');
+    t.push('　頭蓋脊椎角50°未満＝頭が前、膝−5°以下＝伸びすぎ。体の表面からの目安で、診断ではありません。');
+  }
   return t;
 }
 // 止めた映像・点と線・角度の表を、1枚の画像にする（左に映像、右に表。表が長いときは縦に伸ばす）
@@ -1667,6 +1718,7 @@ vidSaveBtn.onclick = async () => {
 
 window.__computeAll = computeAll;
 setupBackDrag();
+window.__classifyPosture = classifyPosture; window.__PT_RANGE = PT_RANGE;
 window.__autoBackPoints = autoBackPoints; window.__backAngles = backAngles; window.__autoBackPointsAxis = autoBackPointsAxis;
 window.__c7Measures = c7Measures; window.__tangentPhi = tangentPhi;
 window.__facingOf = facingOf; window.__visibleSide = visibleSide; window.__shoulderForward = shoulderForward; window.__modeRows = modeRows;
