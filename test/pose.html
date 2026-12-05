@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第22版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第23版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -56,7 +56,9 @@
                    測定の種類に「フォースプレート測定」を追加（CMJ・アバコフジャンプ・SJ・立ち座り・スクワット・デッドリフト・スポーツ動作）。
                    選んだ動きに合わせた値を出す（フォームチェックのスクワット・デッドリフトでも同じ値を出す）。スクワット・デッドリフトは
                    おもり（kg）を入れると、バーベルを肩（スクワット）・手（デッドリフト）と一緒に動くものとして計算に入れる。
-                   値の名前と定義は Hawkin Dynamics の指標の定義、跳んだ高さの計算は Eythorsdottir ら 2024 に合わせる。 -->
+                   値の名前と定義は Hawkin Dynamics の指標の定義、跳んだ高さの計算は Eythorsdottir ら 2024 に合わせる。
+     第23版での変更：録画中は、保存画像と同じ絵を毎回新しく作らず、1枚を使い回して描き直す（iPadの画面用メモリの使いすぎを防ぐ）。
+                   録画中に絵を作れなくなったときは、録画をそこで止めて理由を出し、ボタンを押せる状態に戻す（それまでの録画は保存できる）。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -1470,7 +1472,14 @@ function loop() {
     else if (!counting && !recMsgHold) statusEl.textContent = (fileMode ? '動画：' : '') + (lm ? '読み取り中' : '体が映っていません');
   }
   if (fileMode) { updVidBar(); if (grf) renderGrf(); }
-  if (rec) drawRec();
+  if (rec) {
+    try { drawRec(); }
+    catch (e) {   // 第23版：録画中に絵を作れなくなったら、録画を止めてボタンを戻す（それまでの録画は保存できる）
+      stopRec();
+      const msg = '録画中に画面の絵を作れなくなったため、録画を止めました（3D角度・手・顔を「切」にすると軽くなります）';
+      notify(msg); recStopNote = msg;
+    }
+  }
   requestAnimationFrame(loop);
 }
 
@@ -1502,7 +1511,7 @@ function noteLines() {
   return t;
 }
 // 止めた映像・点と線・角度の表を、1枚の画像にする（左に映像、右に表。表が長いときは縦に伸ばす）
-function composeImage(when) {
+function composeImage(when, reuse) {   // reuse：録画中に使い回す絵（第23版）
   const vw = video.videoWidth || 1280, vh = video.videoHeight || 960;
   const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
   const jr = jointRows(lastRes), er = extraRows(lastRes, true), hr = handOn ? handRows(lastHandRes) : [], fr = faceOn ? faceRows(lastFaceRes) : [];
@@ -1510,8 +1519,11 @@ function composeImage(when) {
   const gOn = !!(grf && fileMode);           // 第21版：床反力のグラフ
   const lines = (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
   const panelW = Math.round(vh * 1.25), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length + tr3.length) * fs * 1.24 + fs));
-  const out = document.createElement('canvas'); out.width = vw + panelW; out.height = outH;
+  const out = reuse || document.createElement('canvas');
+  if (out.width !== vw + panelW || out.height !== outH) { out.width = vw + panelW; out.height = outH; }   // 大きさが同じなら作り直さない
   const c = out.getContext('2d');
+  if (!c) throw new Error('画面の絵を作れませんでした（メモリ不足の可能性）');
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, out.width, out.height);
   c.fillStyle = '#000'; c.fillRect(0, 0, vw, outH);
   c.save();
   if (mirrored()) { c.translate(vw, 0); c.scale(-1, 1); }   // 画面と同じ向きにする
@@ -2197,10 +2209,11 @@ function drawRec() {   // 1秒に約30回、保存画像と同じ形の絵を録
   const now = performance.now();
   if (now - rec.last < 1000 / 30 - 2) return;
   rec.last = now;
-  const img = composeImage(rec.when);
+  const img = composeImage(rec.when, rec.work);   // 第23版：1枚を使い回す
   rec.ctx.fillStyle = '#f4f2ec'; rec.ctx.fillRect(0, 0, rec.cv.width, rec.cv.height);
   rec.ctx.drawImage(img, 0, 0, img.width * rec.scale, img.height * rec.scale);
 }
+let recStopNote = '';   // 第23版：録画を途中で止めた理由
 async function startRec() {
   if (!fileMode || frozen || rec) return;
   if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) { statusEl.textContent = 'この端末のブラウザでは録画できません'; return; }
@@ -2226,9 +2239,10 @@ async function startRec() {
     recName = s.file.replace('pose_', 'analysis_').replace('.png', mt.includes('mp4') ? '.mp4' : '.webm');
     if (!recBlob.size) { recBlob = null; statusEl.textContent = '録画できませんでした（中身が空でした）'; recMsgHold = true; return; }
     vidSaveBtn.classList.remove('hidden'); vidSaveBtn.disabled = false;
-    statusEl.textContent = `録画しました（動画の ${fmtSec(t0)}〜${fmtSec(tEnd)}）。「ビデオを保存」で保存できます。`; recMsgHold = true;
+    statusEl.textContent = (recStopNote ? recStopNote + '。' : '') + `録画しました（動画の ${fmtSec(t0)}〜${fmtSec(tEnd)}）。「ビデオを保存」で保存できます。`; recMsgHold = true;
   };
-  rec = { cv, ctx: ctx2, scale, when: s.text, mr, last: performance.now(), setEnd: (t) => { tEnd = t; } };
+  rec = { cv, ctx: ctx2, scale, when: s.text, mr, last: performance.now(), setEnd: (t) => { tEnd = t; }, work: document.createElement('canvas') };
+  recStopNote = '';
   recMsgHold = false;
   setRecUI(true);
   mr.start(1000);
