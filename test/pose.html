@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第23版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第24版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -58,7 +58,10 @@
                    おもり（kg）を入れると、バーベルを肩（スクワット）・手（デッドリフト）と一緒に動くものとして計算に入れる。
                    値の名前と定義は Hawkin Dynamics の指標の定義、跳んだ高さの計算は Eythorsdottir ら 2024 に合わせる。
      第23版での変更：録画中は、保存画像と同じ絵を毎回新しく作らず、1枚を使い回して描き直す（iPadの画面用メモリの使いすぎを防ぐ）。
-                   録画中に絵を作れなくなったときは、録画をそこで止めて理由を出し、ボタンを押せる状態に戻す（それまでの録画は保存できる）。 -->
+                   録画中に絵を作れなくなったときは、録画をそこで止めて理由を出し、ボタンを押せる状態に戻す（それまでの録画は保存できる）。
+     第24版での変更：録画の画面を、表と注意書きが入っている高さまでに切り詰め（下の空白を録らない）、縦横とも最大1920に縮める
+                   （3D角度・手・顔を入にすると録画の画面が縦に大きくなりすぎ、iPadで録画の中身が空になったため）。
+                   カメラの開始を10秒待っても始まらないときは、理由を出す。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -1363,7 +1366,11 @@ async function startCamera() {
   if (fileMode) exitFile();
   recMsgHold = false;
   if (stream) stream.getTracks().forEach(t => t.stop());
-  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+  let late = false;   // 第24版：10秒待っても始まらないときは理由を出す（あとから始まったカメラは止める）
+  const gp = navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+  gp.then(st => { if (late) st.getTracks().forEach(t => t.stop()); }).catch(() => {});
+  stream = await Promise.race([gp,
+    new Promise((_, rej) => setTimeout(() => { late = true; rej(new Error('10秒待ってもカメラが始まりませんでした。ページを読み込み直してください')); }, 10000))]);
   video.srcObject = stream;
   await video.play();
   const mirror = facing === 'user';
@@ -1597,6 +1604,7 @@ function composeImage(when, reuse) {   // reuse：録画中に使い回す絵（
       c.fillText('前後のずれ（cm）：身長と画面上の長さから換算した目安（カメラの距離・角度で誤差が出ます）。', x0, y); y += fs * 0.3;
     }
     noteLines().forEach((t, i) => { if (!i) y += lh * 0.3; c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(t, x0, y); y += fs * 0.9; });
+    out.usedH = Math.min(out.height, Math.max(vh, Math.ceil(y + fs)));   // 第24版：実際に描いた高さ
     return out;
   }
   header('関節', ['左', '右', '差']);
@@ -1607,6 +1615,7 @@ function composeImage(when, reuse) {   // reuse：録画中に使い回す絵（
   if (hr.length) { y += lh * 0.4; header('手・指', ['左', '右', '差']); hr.forEach(([n, l, r, d], i) => row(n, [l, r, d], [mxText(hMax[i][1], null, false), mxText(hMax[i][2], null, false), ''])); }
   t3Section(); grfSection();
   noteLines().forEach((t, i) => { if (!i) y += lh * 0.3; c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(t, x0, y); y += fs * 0.9; });
+  out.usedH = Math.min(out.height, Math.max(vh, Math.ceil(y + fs)));   // 第24版：実際に描いた高さ
   return out;
 }
 
@@ -2211,7 +2220,8 @@ function drawRec() {   // 1秒に約30回、保存画像と同じ形の絵を録
   rec.last = now;
   const img = composeImage(rec.when, rec.work);   // 第23版：1枚を使い回す
   rec.ctx.fillStyle = '#f4f2ec'; rec.ctx.fillRect(0, 0, rec.cv.width, rec.cv.height);
-  rec.ctx.drawImage(img, 0, 0, img.width * rec.scale, img.height * rec.scale);
+  const sh = Math.min(img.height, rec.srcH);   // 第24版：録る高さまで
+  rec.ctx.drawImage(img, 0, 0, img.width, sh, 0, 0, img.width * rec.scale, sh * rec.scale);
 }
 let recStopNote = '';   // 第23版：録画を途中で止めた理由
 async function startRec() {
@@ -2222,11 +2232,13 @@ async function startRec() {
   }
   recBlob = null; vidSaveBtn.classList.add('hidden');
   const s = stamp(), type = recType();
-  const first = composeImage(s.text), scale = Math.min(1, 1920 / first.width);   // 大きすぎると録画が重くなるので、幅は最大1920
+  // 第24版：録る高さは、実際に描いた高さ＋少しの余白まで（下の空白は録らない）。縦横とも最大1920（大きすぎるとiPadで録画の中身が空になるため）
+  const first = composeImage(s.text), srcH = Math.min(first.height, (first.usedH || first.height) + Math.round(first.height * 0.02));
+  const scale = Math.min(1, 1920 / first.width, 1920 / srcH);
   const cv = document.createElement('canvas');
-  cv.width = Math.round(first.width * scale / 2) * 2; cv.height = Math.round(first.height * scale / 2) * 2;
+  cv.width = Math.round(first.width * scale / 2) * 2; cv.height = Math.round(srcH * scale / 2) * 2;
   const ctx2 = cv.getContext('2d');
-  ctx2.fillStyle = '#f4f2ec'; ctx2.fillRect(0, 0, cv.width, cv.height); ctx2.drawImage(first, 0, 0, first.width * scale, first.height * scale);
+  ctx2.fillStyle = '#f4f2ec'; ctx2.fillRect(0, 0, cv.width, cv.height); ctx2.drawImage(first, 0, 0, first.width, srcH, 0, 0, first.width * scale, srcH * scale);
   let mr; const stream = cv.captureStream(30);
   try { mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8000000 } : { videoBitsPerSecond: 8000000 }); }
   catch (e) { stream.getTracks().forEach(t => t.stop()); statusEl.textContent = '録画を始められませんでした：' + (e && e.message ? e.message : e); return; }
@@ -2241,7 +2253,7 @@ async function startRec() {
     vidSaveBtn.classList.remove('hidden'); vidSaveBtn.disabled = false;
     statusEl.textContent = (recStopNote ? recStopNote + '。' : '') + `録画しました（動画の ${fmtSec(t0)}〜${fmtSec(tEnd)}）。「ビデオを保存」で保存できます。`; recMsgHold = true;
   };
-  rec = { cv, ctx: ctx2, scale, when: s.text, mr, last: performance.now(), setEnd: (t) => { tEnd = t; }, work: document.createElement('canvas') };
+  rec = { cv, ctx: ctx2, scale, when: s.text, mr, last: performance.now(), setEnd: (t) => { tEnd = t; }, work: document.createElement('canvas'), srcH };
   recStopNote = '';
   recMsgHold = false;
   setRecUI(true);
