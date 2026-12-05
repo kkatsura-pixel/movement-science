@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第18版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第19版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -38,7 +38,11 @@
                    上半身が倒れていても輪郭を取れるよう、肩〜股関節の線に直角の方向に輪郭をたどる（静的姿勢（横）は今までの方法のまま）。
      第18版での変更：静的姿勢（横）で撮影したとき、ケンダルの5つの姿勢タイプ（理想・後弯前弯・前弯・平背・スウェイバック）を判定し、
                    判定の理由と「目立つ点」（頭が前に出ている・膝の伸びすぎ）を表示する。区切りは研究の平均±標準偏差などを使った当ページの基準。
-                   スウェイバックは、体幹の角度−3°以下かつスウェイの角度+3°以上（過剰判定を防ぐ余裕、当ページ独自）。 -->
+                   スウェイバックは、体幹の角度−3°以下かつスウェイの角度+3°以上（過剰判定を防ぐ余裕、当ページ独自）。
+     第19版での変更：「重心：入／切」を追加（最初は切）。入にすると、体の点と部位の重さの割合（de Leva 1996）から体全体の重心を出し、
+                   映像に重心の印と、そこから下ろした縦の線を出す。表に「重心の前後の位置（かかと0％〜つま先100％）」（横向きの測定）、
+                   「重心の左右の位置（両くるぶしの真ん中0、くるぶしの上で±100％）」（正面の測定）、
+                   静的姿勢（横）の撮影後は「重心の前後のずれ（cm）」を出す。部位の重さは性別で変え、性別が未選択のときは男女の平均を使う。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -115,6 +119,7 @@
     <button id="resumeBtn" class="hidden">再開する</button>
     <button id="numBtn" class="toggle">映像に数字：切</button>
     <button id="gridBtn" class="toggle">グリッド：切</button>
+    <button id="comBtn" class="toggle">重心：切</button>
     <button id="maxResetBtn">参考最大値をリセット</button>
   </div>
   <div class="modeRow">
@@ -207,6 +212,7 @@
         ・猫背・腰の反り（静的姿勢（横）で撮影したとき）：接線法（Stolinski 2017）で測ります。背中の輪郭に3つの点（C7＝首の付け根 C7/T1、T12＝胸と腰の境目 T12/L1、L5＝腰と骨盤の境目 L5/S1）を置き、各点での背中の接線（ピンクの短い線）どうしの角度を出します。猫背＝C7とT12の接線の角度、腰の反り＝T12とL5の接線の角度です（＋が反り、−が丸まり）。点の高さは、肩と股関節の点から決めた目安です（C7は肩の点より胴の長さの0.1上、L5は股関節の点より0.12上、T12はその間の0.61の位置。胸椎12個と腰椎5個の長さの比を目安にしています）。実際の骨の位置に合わせて、点を指で上下に動かしてください（点は輪郭の上に乗ります）。体の表面の形からの値で、レントゲンで測る背骨の角度とは別のものです。ゆったりした服や、腕が背中側にあると、輪郭がずれます。<br>
         ・頭蓋脊椎角・体幹の角度・スウェイの角度（静的姿勢（横）で撮影したとき）：Hazar 2015 の方法で、C7の点を使います。頭蓋脊椎角＝C7を通る水平線と、C7〜耳の線の角度（小さいほど頭が前）。体幹の角度＝大転子（股関節の点）を通る垂直線と、大転子〜C7の線の角度（＋はC7が前、−は上半身が後ろ）。スウェイの角度＝C7・大転子・外くるぶしの3点の角度を、まっすぐ＝0°で表したもの（＋は大転子＝骨盤が前に出ている。Hazar 2015 の角度は 180°からこの値を引いたもの）。<br>
         ・仙骨の傾き（静的姿勢（横）で撮影したとき）：背中の輪郭のS（仙骨。左右のPSISの間＝S2の高さの目安で、L5の点より胴の長さの0.09下）での接線の、垂直からの傾きです（＋は前傾、−は後傾）。皮膚の上から測る仙骨の傾きは骨盤の前傾と中くらいの関係があると報告されています（Ludwig ら 2024：男性 r=0.40、女性 r=0.55、平均 約12°）。レントゲンの仙骨の角度とは別のものです。同じ人の変化を比べる目安にしてください。お尻が大きい人やゆったりした服では、輪郭がお尻の盛り上がりになり、値がずれることがあります。Sの点は指で上下に動かせます。<br>
+        ・重心（「重心：入」のとき）：体の点と、体の部位ごとの重さの割合・重心の位置（de Leva 1996。Zatsiorsky らの値を関節の中心に合わせて直したもの）から、体全体の重心を推定します。部位は頭・胴・上腕・前腕・手・太もも・すね・足の左右で、頭は両耳の真ん中、手の先は人さし指と小指の付け根の真ん中で近似しています（当ページの近似）。部位の重さは性別で変え、性別が未選択のときは男女の平均を使います。映像には重心の印（白黒の円）と、そこから足の高さまで下ろした縦の線を出します。重心の前後の位置（横向きの測定）＝見えている側の足の、かかと0％・つま先100％のどこに重心の真下があるか（0未満はかかとより後ろ、100より大きいとつま先より前）。重心の左右の位置（正面の測定）＝両くるぶしの真ん中を0、くるぶしの真上を±100％とした位置（＋は右くるぶしの側。足をそろえて立つと出ません）。重心の前後のずれ（cm、静的姿勢（横）で撮影したとき）＝外くるぶしを通る縦の線から何cm前後にあるか。部位の割合は平均的な人（若い大人）の値なので、体型によってずれます。カメラに映った平面上の推定で、奥側の手足は位置の推定を使います。床反力計などで測る重心とは別のものです。<br>
         ・体の点を直す（撮影後、どの測定でも）：止めた画面で、体の点（肩・肘・手首・股関節・膝・くるぶし・かかと・つま先・耳など）を指で動かすと、その位置で計算し直します。直したあとは、そのコマだけの値です（ぶれ抑えなし）。保存画像に「体の点を手で直しています」と入ります。<br>
 
         ・測定の種類：「自由測定」以外を選ぶと、その測定に必要な項目だけを表示し、映像の上に撮り方を案内します。横向きの測定は、カメラ側に見えている体の側を自動で選びます。正面か横かは、肩幅と胴の長さの比から推定します（外れることがあります）。<br>
@@ -230,6 +236,7 @@
 // ===== 角度の計算（カメラなしでも確かめられるよう、ここだけ独立させる） =====
 const P = { NOSE:0, L_EYE:2, R_EYE:5, L_EAR:7, R_EAR:8, L_SH:11, R_SH:12, L_EL:13, R_EL:14, L_WR:15, R_WR:16,
   L_IDX:19, R_IDX:20, L_HIP:23, R_HIP:24, L_KN:25, R_KN:26, L_AN:27, R_AN:28, L_HEEL:29, R_HEEL:30, L_FT:31, R_FT:32 };
+let comOn = false;   // 第19版：重心の表示（最初は切。表の計算より前に宣言しておく）
 const MIN_VIS = 0.5;
 const SURE_VIS = 0.8;   // これ以上なら「確か」、0.5〜0.8は「不確か」（橙）
 
@@ -375,6 +382,7 @@ function kneeSagittal(hip, kn, an, dir) {
 }
 function computeAll(lm, w, h, minVis) {   // minVis を SURE_VIS にすると「確か」な点だけで計算する
   const g = (i) => pt(lm, i, w, h, minVis);
+  const COM = comPoint(lm, w, h);   // 第19版：重心（奥側の点も位置の推定を使う）
   const hipL = g(P.L_HIP), hipR = g(P.R_HIP);
   const midHip = mid(hipL, hipR), midSh = mid(g(P.L_SH), g(P.R_SH));
   const midX = midHip ? midHip.x : (midSh ? midSh.x : null);
@@ -402,6 +410,7 @@ function computeAll(lm, w, h, minVis) {   // minVis を SURE_VIS にすると「
       trunkS: fromVertical(HIP, SH),   // 横から見た体幹の傾き（見えている側の肩と股関節）
       bodyVA: bodyVertical(SH, AN, dir),
       kneeS: kneeSagittal(HIP, KN, AN, dir),
+      comAP: comOnFoot(COM, HEEL, FT),   // 第19版：重心の前後の位置（かかと0％〜つま先100％）
     };
   };
   return {
@@ -414,7 +423,56 @@ function computeAll(lm, w, h, minVis) {   // minVis を SURE_VIS にすると「
     kneeTilt: tiltFromHorizontal(g(P.L_KN), g(P.R_KN)),
     neckTilt: tiltFromHorizontal(g(P.L_EAR), g(P.R_EAR)),
     headTilt: tiltFromHorizontal(g(P.L_EYE), g(P.R_EYE)),
+    comML: comBetweenFeet(COM, g(P.L_AN), g(P.R_AN), g(P.L_SH), g(P.R_SH), hipL, hipR),   // 第19版：重心の左右の位置
   };
+}
+// ===== 第19版：重心（de Leva 1996：Zatsiorsky-Seluyanov の部位の値を関節中心に合わせて直したもの） =====
+// [体重に対する部位の重さ, 部位の重心の位置（始点からの割合）]。[女性, 男性]
+const COM_SEG = {
+  head:  [[0.0668, null],   [0.0694, null]],     // 頭：両耳の真ん中で近似（当ページの近似）
+  trunk: [[0.4257, 0.4964], [0.4346, 0.5138]],   // 胴：両肩の真ん中 → 両股関節の真ん中
+  uarm:  [[0.0255, 0.5754], [0.0271, 0.5772]],   // 上腕：肩 → 肘
+  farm:  [[0.0138, 0.4559], [0.0162, 0.4574]],   // 前腕：肘 → 手首
+  hand:  [[0.0056, 0.7474], [0.0061, 0.7900]],   // 手：手首 → 人さし指と小指の付け根の真ん中（中指の付け根の近似）
+  thigh: [[0.1478, 0.3612], [0.1416, 0.4095]],   // 太もも：股関節 → 膝
+  shank: [[0.0481, 0.4352], [0.0433, 0.4395]],   // すね：膝 → くるぶし
+  foot:  [[0.0129, 0.4014], [0.0137, 0.4415]],   // 足：かかと → つま先
+};
+function comSeg(k) {   // 性別が未選択のときは男女の平均
+  const v = document.getElementById('sexSel').value, [f, m] = COM_SEG[k];
+  if (v === 'f') return f; if (v === 'm') return m;
+  return [(f[0] + m[0]) / 2, f[1] === null ? null : (f[1] + m[1]) / 2];
+}
+// 体全体の重心（映像の座標）。体が映っていないときは null
+function comPoint(lm, w, h) {
+  if (!lm || lm.length < 33) return null;
+  const g = (i) => lm[i] ? { x: lm[i].x * w, y: lm[i].y * h } : null;
+  const along = (a, b, k) => (a && b) ? { x: a.x + (b.x - a.x) * comSeg(k)[1], y: a.y + (b.y - a.y) * comSeg(k)[1] } : null;
+  const parts = [[comSeg('head')[0], mid(g(7), g(8))], [comSeg('trunk')[0], along(mid(g(11), g(12)), mid(g(23), g(24)), 'trunk')]];
+  for (const [sh, el, wr, pk, ix, hp, kn, an, he, ft] of [[11, 13, 15, 17, 19, 23, 25, 27, 29, 31], [12, 14, 16, 18, 20, 24, 26, 28, 30, 32]]) {
+    parts.push([comSeg('uarm')[0], along(g(sh), g(el), 'uarm')], [comSeg('farm')[0], along(g(el), g(wr), 'farm')],
+               [comSeg('hand')[0], along(g(wr), mid(g(pk), g(ix)), 'hand')], [comSeg('thigh')[0], along(g(hp), g(kn), 'thigh')],
+               [comSeg('shank')[0], along(g(kn), g(an), 'shank')], [comSeg('foot')[0], along(g(he), g(ft), 'foot')]);
+  }
+  if (parts.some(([, p]) => !p)) return null;
+  let m = 0, x = 0, y = 0;
+  for (const [k, p] of parts) { m += k; x += k * p.x; y += k * p.y; }
+  return { x: x / m, y: y / m };
+}
+// 重心の前後の位置：見えている側の足の、かかと＝0％、つま先＝100％（横から。足が横向きに映っていないときは出さない）
+function comOnFoot(com, heel, toe) {
+  if (!com || !heel || !toe) return null;
+  const dx = toe.x - heel.x, len = Math.hypot(dx, toe.y - heel.y);
+  if (!len || Math.abs(dx) < 0.7 * len) return null;
+  return (com.x - heel.x) / dx * 100;
+}
+// 重心の左右の位置：両くるぶしの真ん中＝0、くるぶしの上＝±100％（＋は右くるぶしの側。正面から。足の幅が狭すぎるときは出さない）
+function comBetweenFeet(com, anL, anR, shL, shR, hipL, hipR) {
+  if (!com || !anL || !anR) return null;
+  const half = (anR.x - anL.x) / 2, sw = (shL && shR) ? Math.abs(shL.x - shR.x) : null, hw = (hipL && hipR) ? Math.abs(hipL.x - hipR.x) : null;
+  const ref = Math.max(sw || 0, hw || 0);
+  if (!ref || Math.abs(half) < ref * 0.15) return null;   // 足をそろえて立つと分母が小さくなり、値が大きく揺れるため
+  return (com.x - (anL.x + anR.x) / 2) / half * 100;
 }
 
 // ----- 手・指（Hand Landmarker の21点） -----
@@ -460,9 +518,9 @@ const JOINTS = [
   ['bodyVA','肩の垂直のずれ（肩峰〜外くるぶし）','横・＋前'],
   ['kneeS','膝の角度（＋曲がり／−伸びすぎ）','横'],
 ];
-const SIGNED = new Set(['ankle', 'kneeVV', 'toe', 'shRot', 'hipRot', 'shFwd', 'shoulderTilt', 'pelvisTilt', 'kneeTilt', 'neckTilt', 'headTilt', 'yaw', 'pitch', 'bodyVA', 'kneeS']);
+const SIGNED = new Set(['comML', 'ankle', 'kneeVV', 'toe', 'shRot', 'hipRot', 'shFwd', 'shoulderTilt', 'pelvisTilt', 'kneeTilt', 'neckTilt', 'headTilt', 'yaw', 'pitch', 'bodyVA', 'kneeS']);
 const isNum = (v) => v !== null && v !== undefined && !Number.isNaN(v);
-const PERCENT = new Set(['shElev', 'shFwd']);
+const PERCENT = new Set(['shElev', 'shFwd', 'comAP', 'comML']);
 const fmt = (v, signed, unit) => !isNum(v) ? '—' : (signed && Math.round(v) > 0 ? '+' : '') + Math.round(v) + (unit || '°');
 const diff = (a, b, unit) => (isNum(a) && isNum(b)) ? Math.round(Math.abs(a - b)) + (unit || '°') : '—';
 function jointRows(r) {
@@ -486,7 +544,10 @@ function extraRows(r, cur) {
     ['膝の高さの左右差', fmt(r ? r.kneeTilt : null, true), true],
     ['首の横の傾き（両耳）', fmt(r ? r.neckTilt : null, true), true],
     ['頭の傾き（両目）', fmt(r ? r.headTilt : null, true), true],
-  ];
+  ].concat(comOn ? [   // 第19版：重心（入のときだけ）
+    [`重心の前後の位置（横から、かかと0％〜つま先100％${lastSide ? '、' + (lastSide === 'L' ? '左' : '右') + '足' : ''}）`, fmt(r && lastSide && r[lastSide] ? r[lastSide].comAP : null, false, '%'), false],
+    ['重心の左右の位置（正面から、両くるぶしの真ん中0、＋右）', fmt(r ? r.comML : null, true, '%'), true],
+  ] : []);
 }
 function handRows(hr) {
   const rows = [['wrist', '手首（手の点）']].concat(FINGERS.map(([k, n]) => [k, n]));
@@ -701,9 +762,14 @@ function modeRows(md, side, res, hr, f) {
   const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min');
   const hMax = projStats(statHand, 'max'), fMax = projStats(statFace, 'max'), fMin = projStats(statFace, 'min');
   const items = md.items.slice();
+  if (comOn && !Object.values(ROM_DEF).includes(md)) {   // 第19版：重心（入のとき。ROM以外の、向きが決まっている測定）
+    if (md.facing === 'side') items.push(['comAP', '重心の前後の位置（かかと0％〜つま先100％）', 'vis']);
+    if (md.facing === 'front') items.push(['comML', '重心の左右の位置（両くるぶしの真ん中0、くるぶしの上で±100％、＋右）', 'one']);
+    if (md === MODE_DEF.side) items.push(['comCm', '重心の前後のずれ（＋前）', 'cm']);
+  }
   if (backPts && backPts.ax && !items.some(it => it[2] === 'back')) items.push(['kyph', '猫背（胸の丸み、接線法）', 'back'], ['lord', '腰の反り（接線法、＋反り／−丸まり）', 'back'], ['sac', '仙骨の傾き（体表、垂直から、＋前傾／−後傾）', 'back']);   // 第17.3版：横向きで撮影したときは、どの測定でも出す
   return items.map((it) => {
-    const [k, name, type] = it, sg = SIGNED.has(k) || k === 'kneeVV', u = PERCENT.has(k) ? '%' : '°';
+    const [k, name, type] = it, sg = (SIGNED.has(k) || k === 'kneeVV') && k !== 'comAP', u = PERCENT.has(k) ? '%' : '°';
     if (type === 'ptype' || type === 'preason' || type === 'pnote') {   // 第18版：姿勢タイプの判定
       const pc = frozen ? classifyPosture() : null;
       if (!pc) return [name, [type === 'ptype' ? '撮影後に表示' : ''], [''], ''];
@@ -819,7 +885,7 @@ function computeShotCm(mask, lm, side, w, h) {
   const out = { ok: false, side };
   if (!an || !dir) return out;
   const fx = (p) => p ? (p.x - an.x) * dir : null;
-  out.earCm = fx(ear); out.shCm = fx(sh); out.hipCm = fx(hip); out.knCm = fx(kn);
+  out.earCm = fx(ear); out.shCm = fx(sh); out.hipCm = fx(hip); out.knCm = fx(kn); out.comCm = fx(comPoint(lm, w, h));   // 第19版：重心
   if (!mask || !ear || !sh || !hip || !heel) return out;
   const Lt = Math.abs(hip.y - sh.y), x0 = ear.x - 0.3 * Lt, x1 = ear.x + 0.3 * Lt;   // 頭のあたりの幅だけで、一番上の体の位置を探す
   const at = (x, y) => { const mx = Math.floor(x * mask.w / w), my = Math.floor(y * mask.h / h);
@@ -1235,6 +1301,23 @@ function drawFace(c, face, w, h) {
     c.beginPath(); c.moveTo(a.x * w, a.y * h); c.lineTo(b.x * w, b.y * h); c.stroke();
   }
 }
+// 第19版：重心の印（白黒の円）と、そこから下ろした縦の線（足の高さまで）
+function drawCom(c, lm, w, h, mirror) {
+  const p = comPoint(lm, w, h); if (!p) return;
+  const r = Math.max(9, w / 70);
+  const feet = [27, 28, 29, 30, 31, 32].map(i => lm[i] ? lm[i].y * h : 0), floor = Math.min(h, Math.max(...feet));
+  c.save();
+  c.strokeStyle = 'rgba(230,40,40,.95)'; c.lineWidth = Math.max(2, w / 400); c.setLineDash([w / 120, w / 200]);
+  if (floor > p.y + r) { c.beginPath(); c.moveTo(p.x, p.y + r); c.lineTo(p.x, floor); c.stroke(); }
+  c.setLineDash([]);
+  for (let q = 0; q < 4; q++) {   // 4つに分けて白と黒を交互に塗る（重心の印）
+    c.fillStyle = q % 2 ? '#000000' : '#ffffff';
+    c.beginPath(); c.moveTo(p.x, p.y); c.arc(p.x, p.y, r, q * Math.PI / 2 - Math.PI / 2, (q + 1) * Math.PI / 2 - Math.PI / 2); c.closePath(); c.fill();
+  }
+  c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.strokeStyle = 'rgba(230,40,40,.95)'; c.lineWidth = Math.max(2, w / 450); c.stroke();
+  c.restore();
+  drawLabel(c, '重心', p.x + r * 2.6, p.y, Math.max(12, Math.round(r * 1.1)), mirror, 'rgba(180,30,30,.85)');
+}
 function drawPose(lm, hands, face) {
   canvas.width = video.videoWidth; canvas.height = video.videoHeight;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -1245,6 +1328,7 @@ function drawPose(lm, hands, face) {
   drawFace(ctx, face, canvas.width, canvas.height);
   if (numOn) { const md = currentMode(); drawNumbers(ctx, lm, lastRes, canvas.width, canvas.height, mirrored(), md ? modeNumList(md, lastSide) : null); }
   if (backPts) drawBack(ctx, backPts, canvas.width, canvas.height, mirrored());
+  if (comOn && lm) drawCom(ctx, lm, canvas.width, canvas.height, mirrored());
 }
 
 function loop() {
@@ -1300,6 +1384,7 @@ function noteLines() {
   }
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：S（L5の少し下）での背中の接線の傾き（体表。Ludwig ら 2024 の考え方。骨盤の前傾とは中くらいの関係で、レントゲンの値とは別）。');
   if (lmEdited) t.push('体の点を手で直しています（このコマの値。ぶれ抑えなし）。');
+  if (comOn) t.push('重心：体の点と部位の重さの割合（de Leva 1996、' + (sexLabel() || '性別未選択のため男女の平均') + '）からの推定。平均的な体型の割合のため、体型によってずれます。');
   if (modeSel.value === 'side' && backPts && !backPts.ax) {
     t.push('姿勢タイプ：Kendall の分類（理想・後弯前弯・前弯・平背・スウェイバック）。区切りは当ページの基準：猫背・腰の反り＝若い大人の平均±標準偏差、');
     t.push('　仙骨の傾き＝Ludwig ら 2024 の平均±標準偏差、スウェイバック＝体幹の角度−3°以下かつスウェイの角度+3°以上（当ページ独自）、');
@@ -1325,6 +1410,7 @@ function composeImage(when) {
   drawSkeleton(c, lastLm, vw, vh); drawHands(c, lastHands, vw, vh); drawFace(c, lastFace, vw, vh);
   if (numOn) { const md = currentMode(); drawNumbers(c, lastLm, lastRes, vw, vh, mirrored(), md ? modeNumList(md, lastSide) : null); }
   if (backPts) drawBack(c, backPts, vw, vh, mirrored());
+  if (comOn && lastLm) drawCom(c, lastLm, vw, vh, mirrored());
   c.restore();
   c.fillStyle = '#f4f2ec'; c.fillRect(vw, 0, panelW, outH);
   const F = (sz, bold) => `${bold ? 'bold ' : ''}${Math.round(sz)}px -apple-system, "Hiragino Sans", sans-serif`;
@@ -1498,7 +1584,20 @@ document.getElementById('gridBtn').onclick = () => {
   b.textContent = gridOn ? 'グリッド：入' : 'グリッド：切'; b.classList.toggle('on', gridOn);
   if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); }
 };
-const onWho = () => { renderMode(lastRes, lastHandRes, lastFaceRes); if (frozen) makeShot(); };   // 撮影後に身長を入れ直したときも、表と保存画像を作り直す
+document.getElementById('comBtn').onclick = () => {   // 第19版：重心の入／切
+  comOn = !comOn; const b = document.getElementById('comBtn');
+  b.textContent = comOn ? '重心：入' : '重心：切'; b.classList.toggle('on', comOn);
+  if (lastLm) drawPose(lastLm, lastHands, lastFace);
+  renderAllNow(); if (frozen) makeShot();
+};
+function refreshCom() {   // 撮影後に性別を変えたとき、重心の値だけ、そのコマで計算し直す
+  if (!frozen || !lastLm || !lastRes) return;
+  const w = canvas.width, h = canvas.height, r = computeAll(lastLm, w, h);
+  lastRes.comML = r.comML; if (lastRes.L) lastRes.L.comAP = r.L.comAP; if (lastRes.R) lastRes.R.comAP = r.R.comAP;
+  if (shotCm) shotCm.comCm = computeShotCm(shotMask, lastLm, shotCm.side, w, h).comCm;
+  drawPose(lastLm, lastHands, lastFace);
+}
+const onWho = () => { refreshCom(); renderAllNow(); if (frozen) makeShot(); };   // 撮影後に身長を入れ直したときも、表と保存画像を作り直す
 document.getElementById('heightIn').addEventListener('input', onWho);
 document.getElementById('sexSel').addEventListener('change', onWho);
 document.getElementById('maxResetBtn').onclick = () => { resetStats(); renderTables(lastRes, lastHandRes, lastFaceRes); };
