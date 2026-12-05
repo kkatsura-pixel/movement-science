@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第21版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第22版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -49,7 +49,14 @@
      第21版での変更：体重の入力欄と、読み込んだ動画の「床反力を解析」を追加。動画のコマ数（1秒あたり）を自動で確かめ、全コマを1コマずつ読み取り、
                    重心（第19版）の上下の動きから縦方向の床反力（体重×（重力＋重心の上下の加速度））を推定してグラフにする。
                    長さの換算は、最初のコマのまっすぐ立った姿勢の頭のてっぺん〜かかとを身長とする（第16版のcmと同じ方法）。
-                   揺れを抑える処理は Verheul ら 2024 に合わせ、重心の高さと速さにそれぞれ4Hzの2次バターワース（前後2回、遅れなし）をかける。 -->
+                   揺れを抑える処理は Verheul ら 2024 に合わせ、重心の高さと速さにそれぞれ4Hzの2次バターワース（前後2回、遅れなし）をかける。
+     第22版での変更：床反力の見出しを「フォースプレート測定」にし、ジャンプの値を追加。足の点が床から離れていた時間（空中の時間）から
+                   ジャンプの高さ（重力×空中の時間²÷8）、重心の上がった高さ、踏み切りの最大の力、着地の最大の力、踏み切りの時間を出す。
+                   グラフに空中の時間を水色で示す。
+                   測定の種類に「フォースプレート測定」を追加（CMJ・アバコフジャンプ・SJ・立ち座り・スクワット・デッドリフト・スポーツ動作）。
+                   選んだ動きに合わせた値を出す（フォームチェックのスクワット・デッドリフトでも同じ値を出す）。スクワット・デッドリフトは
+                   おもり（kg）を入れると、バーベルを肩（スクワット）・手（デッドリフト）と一緒に動くものとして計算に入れる。
+                   値の名前と定義は Hawkin Dynamics の指標の定義、跳んだ高さの計算は Eythorsdottir ら 2024 に合わせる。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -67,6 +74,7 @@
   #grfBox .grfHead { font-size:14px; font-weight:700; color:var(--ink); margin-bottom:4px; }
   #grfCanvas { width:100%; height:auto; display:block; }
   #grfText { font-size:14px; line-height:1.6; margin-top:4px; font-variant-numeric: tabular-nums; }
+  #loadIn { width:5.5em; font-size:16px; padding:8px; border:1px solid #c9cfc4; border-radius:8px; }
   #weightIn { width:6.5em; font-size:16px; padding:8px; border:1px solid #c9cfc4; border-radius:8px; }
   #heightIn { width:6.5em; font-size:16px; padding:8px; border:1px solid #c9cfc4; border-radius:8px; }
   button.toggle.on { background:#1e5aa8; color:#fff; border-color:#1e5aa8; }
@@ -142,10 +150,12 @@
       <option value="side">静的姿勢（横）</option>
       <option value="rom">ROM</option>
       <option value="form">フォームチェック</option>
+      <option value="fp">フォースプレート測定</option>
     </select>
     <select id="subSel" aria-label="測定" class="hidden"></select>
     <label class="inlab">身長 <input type="number" id="heightIn" inputmode="decimal" min="100" max="230" step="0.1" placeholder="未入力"> cm</label>
     <label class="inlab">体重 <input type="number" id="weightIn" inputmode="decimal" min="20" max="250" step="0.1" placeholder="未入力"> kg</label>
+    <label class="inlab hidden" id="loadLab">おもり <input type="number" id="loadIn" inputmode="decimal" min="0" max="500" step="0.5" placeholder="0"> kg</label>
     <select id="sexSel" aria-label="性別">
       <option value="">性別：未選択</option>
       <option value="m">男性</option>
@@ -184,7 +194,7 @@
     </div>
     <div>
       <div id="grfBox" class="hidden">
-        <div class="grfHead">床反力（縦方向・動画から推定）</div>
+        <div class="grfHead">フォースプレート測定（床反力・動画から推定）</div>
         <canvas id="grfCanvas" width="640" height="240"></canvas>
         <div id="grfText"></div>
       </div>
@@ -239,6 +249,11 @@
         ・重心（「重心：入」のとき）：体の点と、体の部位ごとの重さの割合・重心の位置（de Leva 1996。Zatsiorsky らの値を関節の中心に合わせて直したもの）から、体全体の重心を推定します。部位は頭・胴・上腕・前腕・手・太もも・すね・足の左右で、頭は両耳の真ん中、手の先は人さし指と小指の付け根の真ん中で近似しています（当ページの近似）。部位の重さは性別で変え、性別が未選択のときは男女の平均を使います。映像には重心の印（白黒の円）と、そこから足の高さまで下ろした縦の線を出します。重心の前後の位置（横向きの測定）＝見えている側の足の、かかと0％・つま先100％のどこに重心の真下があるか（0未満はかかとより後ろ、100より大きいとつま先より前）。重心の左右の位置（正面の測定）＝両くるぶしの真ん中を0、くるぶしの真上を±100％とした位置（＋は右くるぶしの側。足をそろえて立つと出ません）。重心の前後のずれ（cm、静的姿勢（横）で撮影したとき）＝外くるぶしを通る縦の線から何cm前後にあるか。部位の割合は平均的な人（若い大人）の値なので、体型によってずれます。カメラに映った平面上の推定で、奥側の手足は位置の推定を使います。床反力計などで測る重心とは別のものです。<br>
         ・3Dの角度（「3D角度：入」のとき）：MediaPipe が出す3Dの点（腰の真ん中を原点にした、奥行きの推定を含む点）から、肩・肘・股関節・膝・足首の左右の角度を出します。カメラに映った平面上の角度（上の表）と違い、体がカメラに斜めでも角度が小さく映りにくい一方、奥行きは1台のカメラからの推定のため誤差が大きく、臨床の測定値ではありません（1台のカメラの関節角度の絶対値は臨床の測定値として扱うべきでないとの報告があります）。同じ人・同じ撮り方での変化を見る目安です。部位どうしの3Dの角度で、屈曲・外転・回旋には分けていません（肩は体幹と上腕の角度で、前に上げても横に上げても同じように大きくなります）。足首は、すねと足（かかと→つま先）が直角＝0°、＋は背屈です。止めた画面で体の点を指で直しても、3Dの角度は変わりません。<br>
         ・床反力（読み込んだ動画で「床反力を解析」を押したとき）：重心（上の「重心」と同じ計算）の上下の動きから、縦方向の床反力＝体重×（重力＋重心の上向きの加速度）を推定し、グラフにします。身長と体重の入力が必要です。動画のコマ数（1秒あたり）をページが確かめ、全コマを1コマずつ読み取ります（10秒の動画で数十秒〜1分ほどかかります）。長さの換算には、最初のコマの頭のてっぺん〜かかとを身長として使うため、動画の最初は全身が入った状態でまっすぐ立ってください。カメラは固定し、体がカメラから遠ざかったり近づいたりしないようにしてください。揺れを抑える処理は Verheul ら 2024 に合わせ、重心の高さと速さに4Hzのローパスフィルター（2次のバターワース、前後2回で遅れなし）をかけています。そのため、着地の瞬間のような急な力の最大値は小さめに出ます。左右の脚の内訳は出ません。床反力計の測定値ではなく、研究で確かめられているのは複数カメラの方式で、1台のカメラでの精度は確かめられていません。同じ人の比較の目安です。グラフの点線は体重、赤い縦線は今の位置です。<br>
+        ・フォースプレート測定の動きごとの値（測定の種類で「フォースプレート測定」の動きを選び、読み込んだ動画で「床反力を解析」を押したとき。フォームチェックのスクワット・デッドリフトでも出ます。それ以外の測定の種類では、どの動きでも出る値（グラフ・最大・この位置）だけを出します）。値の名前と定義は Hawkin Dynamics の指標の定義に合わせています。区切りの数値は当ページの基準です。<br>
+        　【CMJ・アバコフジャンプ・SJ】空中＝足の点が、最初に立っていたときの床の高さより体の長さの2％以上上がっている間。一番長い空中をジャンプとします。跳んだ高さ（離地から重心の一番高い所まで）＝離地の瞬間の重心の高さから、空中で一番高くなるまでの差（フォースプレートの「離地の速さから出す高さ」と同じ定義。CMJに勧められている計算。Eythorsdottir ら 2024。動画では重心の位置が直接見えるため、速さを経ずに高さで測り、離地の速さはそこから逆算します）。跳んだ高さ（空中にいた時間から）＝重力×空中の時間²÷8（着地で膝が曲がると大きめに出ます）。重心の上がった高さ＝立っていたときの重心からの高さ。離地までの時間＝動き始め（重心の速さが毎秒5cm未満で0.2秒以上止まっていた後、動き出した時点）から離地まで。RSI modified＝跳んだ高さ（離地から）÷離地までの時間。動き始めは、揺れを抑える処理を軽く（10Hz）した重心の速さで見ます。沈み込みの深さ＝立っていたときから重心が一番下がった量。ブレーキ局面＝重心が下向きに一番速くなってから一番下まで、推進局面＝一番下から離地まで（SJは動き始めから離地まで）。推進局面の最大の力・最大パワー（力×重心の速さ）。着地の最大の力＝着地から0.5秒の間の最大（4Hzの処理のため小さめ）。SJで跳ぶ前に1cmより大きく沈み込んだときは、反動が入った可能性として知らせます。離地・着地の瞬間は、コマの間を足の上がり方から直線で求めます。1秒30コマでは、空中の時間からの高さは数cmずれることがあります。推進局面・着地の力とパワーの最大は、4Hzの処理のため小さめに出ます。<br>
+        　【立ち座り】重心が、立っていたときより体の長さの12％以上低い間を「座っている側」とし、そこから重心が上がり始めてから、立っていたときの3％以内に戻るまでを1回の立ち上がりとします。回数、立ち上がりの時間（平均・最短）、5回以上あれば5回の時間（1回目の立ち上がり始め〜5回目の立ち終わり）、立ち上がりの最大の力・最大パワー。<br>
+        　【スクワット・デッドリフト】重心が立っていたときより体の長さの5％以上下がったら1回とし、立っていたときの1cm以内から下がり始め、1cm以内に戻るまでを1回分とします。1回ごとに、深さ、下ろす時間、上げる時間、上げる平均の速さ（深さ÷上げる時間）と最大の速さ、上げる局面の最大の力、最大パワー（8回目まで）。「おもり」にバーベルの重さを入れると、スクワットは両肩の真ん中、デッドリフトは両手首の真ん中と一緒に動くものとして、体とおもりを合わせた重心で計算します（デッドリフトでバーベルを床に置いている間は、この仮定が成り立たないため、その前後の値はずれます）。<br>
+        　【スポーツ動作（汎用）】どの動きでも出る値（グラフ・最大・この位置）を出します。<br>
         ・体の点を直す（撮影後、どの測定でも）：止めた画面で、体の点（肩・肘・手首・股関節・膝・くるぶし・かかと・つま先・耳など）を指で動かすと、その位置で計算し直します。直したあとは、そのコマだけの値です（ぶれ抑えなし）。保存画像に「体の点を手で直しています」と入ります。<br>
 
         ・測定の種類：「自由測定」以外を選ぶと、その測定に必要な項目だけを表示し、映像の上に撮り方を案内します。横向きの測定は、カメラ側に見えている体の側を自動で選びます。正面か横かは、肩幅と胴の長さの比から推定します（外れることがあります）。<br>
@@ -783,9 +798,35 @@ const FORM_DEF = {
     items: [['hip', '股関節の屈曲', 'vis'], ['knee', '膝の屈曲', 'vis'], ['trunkS', '体幹の前傾', 'vis']] },
   bpSide: { name: 'ベンチプレス（横）', guide: '横から、腕と肩が入るように撮ってください', items: [['elbow', '肘の屈曲', 'vis'], ['shoulder', '肩の角度', 'vis']] },
 };
+// ===== 第22版：フォースプレート測定の動き（動画を読み込み「床反力を解析」で、動きに合わせた値を出す） =====
+const FP_ITEMS = [['knee', '膝の屈曲', 'vis'], ['hip', '股関節の屈曲', 'vis'], ['trunkS', '体幹の前傾', 'vis'], ['ankle', '足首の背屈', 'vis']];
+const FP_DEF = {
+  fpCmj: { name: 'CMJ（カウンタームーブメントジャンプ）', kind: 'cmj', facing: 'side', items: FP_ITEMS,
+    guide: '横から全身を撮ります。まっすぐ立って止まってから、手を腰に当て、反動をつけて真上に跳び、着地して止まってください' },
+  fpAba: { name: 'アバコフジャンプ（腕振りあり）', kind: 'aba', facing: 'side', items: FP_ITEMS,
+    guide: '横から全身を撮ります。まっすぐ立って止まってから、腕を振って反動をつけて真上に跳び、着地して止まってください' },
+  fpSj: { name: 'SJ（スクワットジャンプ）', kind: 'sj', facing: 'side', items: FP_ITEMS,
+    guide: '横から全身を撮ります。まっすぐ立ってから、しゃがんだ姿勢で2秒ほど止まり、反動をつけずに真上に跳んでください' },
+  fpSts: { name: '立ち座り（シット・トゥ・スタンド）', kind: 'sts', facing: 'side', items: FP_ITEMS,
+    guide: '横から全身を撮ります。最初に椅子の前でまっすぐ立って止まってから座り、立ち座りをくり返してください' },
+  fpSq: { name: 'スクワット', kind: 'sq', facing: 'side', items: FP_ITEMS,
+    guide: '横から全身を撮ります。まっすぐ立って止まってから、スクワットをくり返してください（バーベルは「おもり」に入れる）' },
+  fpDl: { name: 'デッドリフト', kind: 'dl', facing: 'side', items: [['hip', '股関節の屈曲', 'vis'], ['knee', '膝の屈曲', 'vis'], ['trunkS', '体幹の前傾', 'vis']],
+    guide: '横から全身を撮ります。まっすぐ立って止まってから、デッドリフトをくり返してください（バーベルの重さは「おもり」に入れる）' },
+  fpSport: { name: 'スポーツ動作（汎用）', kind: 'sport', items: [['knee', '膝の屈曲', 'vis'], ['hip', '股関節の屈曲', 'vis'], ['trunkS', '体幹の前傾', 'vis']],
+    guide: '全身が入るように撮ります。動画の最初は、まっすぐ立って止まってください' },
+};
 const modeSel = document.getElementById('modeSel'), subSel = document.getElementById('subSel');
+// 床反力の値を出す動き：フォースプレート測定で選んだ動き、またはフォームチェックのスクワット・デッドリフト。それ以外は null（どの動きでも出る値だけ）
+function fpKind() {
+  if (modeSel.value === 'fp') return (FP_DEF[subSel.value] || {}).kind || null;
+  if (modeSel.value === 'form') return { sqSide: 'sq', sqFront: 'sq', dlSide: 'dl' }[subSel.value] || null;
+  return null;
+}
+function loadKg() { if (!['sq', 'dl'].includes(fpKind())) return 0; const v = parseFloat(document.getElementById('loadIn').value); return v > 0 && v <= 500 ? v : 0; }
 function currentMode() {
   const m = modeSel.value;
+  if (m === 'fp') return FP_DEF[subSel.value] || null;
   if (m === 'rom') return ROM_DEF[subSel.value] || null;
   if (m === 'form') return FORM_DEF[subSel.value] || null;
   return m === 'free' ? null : MODE_DEF[m];
@@ -904,12 +945,13 @@ function facingWarning(lm) {
   return null;
 }
 function fillSub() {
-  const m = modeSel.value, defs = m === 'rom' ? ROM_DEF : (m === 'form' ? FORM_DEF : null);
+  const m = modeSel.value, defs = m === 'rom' ? ROM_DEF : (m === 'form' ? FORM_DEF : m === 'fp' ? FP_DEF : null);
   subSel.classList.toggle('hidden', !defs);
   if (defs) subSel.innerHTML = Object.entries(defs).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
 }
-modeSel.onchange = () => { fillSub(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } renderMode(lastRes, lastHandRes, lastFaceRes); };
-subSel.onchange = () => { resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
+function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
+modeSel.onchange = () => { fillSub(); fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } renderMode(lastRes, lastHandRes, lastFaceRes); };
+subSel.onchange = () => { fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
 
 // ===== 第16版：身長・性別、グリッド、垂直の基準線、前後のずれ（cm） =====
 let gridOn = false, shotCm = null;   // shotCm：{ ok, side, bodyPx:頭のてっぺん〜かかとの長さ(px), earCm.. ：くるぶしの線からの前後(px、＋前) }
@@ -1466,7 +1508,7 @@ function composeImage(when) {
   const jr = jointRows(lastRes), er = extraRows(lastRes, true), hr = handOn ? handRows(lastHandRes) : [], fr = faceOn ? faceRows(lastFaceRes) : [];
   const tr3 = t3On ? t3Rows(last3D) : [];   // 第20版：3Dの角度
   const gOn = !!(grf && fileMode);           // 第21版：床反力のグラフ
-  const lines = (gOn ? 11 : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
+  const lines = (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
   const panelW = Math.round(vh * 1.25), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length + tr3.length) * fs * 1.24 + fs));
   const out = document.createElement('canvas'); out.width = vw + panelW; out.height = outH;
   const c = out.getContext('2d');
@@ -1489,7 +1531,7 @@ function composeImage(when) {
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, x0, y); y += lh;
   const tl = tiltLabel();
   c.fillText(fileMode ? `動画から測定　${video.currentTime.toFixed(2)}秒（${fileName}）` : (tl ? tl.text : 'iPadの傾き：—'), x0, y); y += lh;
-  const who = [heightCm() ? `身長 ${heightCm()}cm` : '', weightKg() ? `体重 ${weightKg()}kg` : '', sexLabel()].filter(Boolean).join('・');
+  const who = [heightCm() ? `身長 ${heightCm()}cm` : '', weightKg() ? `体重 ${weightKg()}kg` : '', loadKg() ? `おもり ${loadKg()}kg` : '', sexLabel()].filter(Boolean).join('・');
   if (who) { c.fillText(who, x0, y); y += lh; }
   y += lh * 0.2;
   const header = (t, cols) => {
@@ -1516,10 +1558,15 @@ function composeImage(when) {
   const t3Max = t3Rows(projStats(stat3D, 'max')), t3Min = t3Rows(projStats(stat3D, 'min'));
   const grfSection = () => {   // 第21版：床反力のグラフと値
     if (!gOn) return;
-    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText('床反力（縦方向・動画から推定）', x0, y); y += lh * 0.5;
+    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText('フォースプレート測定（床反力・動画から推定）', x0, y); y += lh * 0.5;
     const gw = panelW - fs * 2, gh = lh * 6;
     drawGrfGraph(c, x0, y, gw, gh, fs * 0.62); y += gh + lh * 0.8;
-    grfLines().forEach(t => { c.font = F(fs * 0.8); c.fillStyle = '#1d2a1a'; c.fillText(t, x0, y); y += lh * 0.9; });
+    grfLines().forEach(t => {   // 右端で切れないよう、幅に合わせて折り返す
+      c.font = F(fs * 0.8); c.fillStyle = '#1d2a1a';
+      let line = '';
+      for (const ch of t) { if (c.measureText(line + ch).width > gw && line) { c.fillText(line, x0, y); y += lh * 0.9; line = '　' + ch; } else line += ch; }
+      if (line) { c.fillText(line, x0, y); y += lh * 0.9; }
+    });
   };
   const t3Section = () => { if (!tr3.length) return; y += lh * 0.4; header('3Dの角度（参考）', ['左', '右', '差']);
     tr3.forEach(([n, l, r, d, sg], i) => row(n, [l, r, d], [mxText(t3Max[i][1], t3Min[i][1], sg), mxText(t3Max[i][2], t3Min[i][2], sg), ''])); };
@@ -1877,7 +1924,7 @@ async function frameMask() {   // 今のコマの人の形の切り抜き（第1
   } catch (e) { return null; }
 }
 const GRF_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn', 'recBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'sexSel', 'vidSaveBtn'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn'];
 function setGrfUI(on) {
   GRF_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   const b = document.getElementById('grfBtn'); b.textContent = on ? '解析をやめる' : '床反力を解析'; b.classList.toggle('on', on);
@@ -1898,7 +1945,7 @@ async function runGrf() {
     if (!fps) { fps = 30; fpsNote = 'コマ数を確かめられなかったため、1秒30コマとして計算しました。'; }
     const dur = video.duration, n = Math.floor(dur * fps);
     if (!isFinite(dur) || n < fps) throw new Error('動画が短すぎます（1秒以上必要です）');
-    const w = video.videoWidth, h = video.videoHeight, ys = new Array(n).fill(null);
+    const w = video.videoWidth, h = video.videoHeight, ys = new Array(n).fill(null), feet = new Array(n).fill(null), wrY = new Array(n).fill(null), shY = new Array(n).fill(null);   // feet：両足の一番下の点の高さ（第22版）
     let bodyPx = null;
     for (let k = 0; k < n; k++) {
       if (grfStop) throw new Error('解析をやめました');
@@ -1907,6 +1954,8 @@ async function runGrf() {
       const lm = res.landmarks && res.landmarks[0];
       lastLm = lm || null; lastRes = lm ? computeAll(lm, w, h) : null;
       const c = lm ? comPoint(lm, w, h) : null; ys[k] = c ? c.y : null;
+      if (lm) { const fy = [27, 28, 29, 30, 31, 32].filter(i => lm[i]).map(i => lm[i].y * h); feet[k] = fy.length ? Math.max(...fy) : null;
+                wrY[k] = (lm[15] && lm[16]) ? (lm[15].y + lm[16].y) / 2 * h : null; shY[k] = (lm[11] && lm[12]) ? (lm[11].y + lm[12].y) / 2 * h : null; }
       if (k === 0) {   // 最初のコマ：まっすぐ立った姿勢で、頭のてっぺん〜かかとを身長として長さを換算する
         if (!lm) throw new Error('最初のコマで体を読み取れません（最初は全身が入った状態で、まっすぐ立ってください）');
         const sc = computeShotCm(await frameMask(), lm, visibleSide(lm), w, h);
@@ -1917,15 +1966,23 @@ async function runGrf() {
     }
     const miss = ys.filter(v => v === null).length;
     if (miss > n * 0.2) throw new Error(`体を読み取れないコマが多すぎます（${miss}／${n}コマ）`);
-    const first = ys.findIndex(v => v !== null);   // 読み取れなかったコマは、前後のコマから直線でつなぐ
-    for (let i = 0; i < n; i++) if (ys[i] === null) {
-      let a = i - 1; while (a >= 0 && ys[a] === null) a--;
-      let b = i + 1; while (b < n && ys[b] === null) b++;
-      ys[i] = a < 0 ? ys[first] : b >= n ? ys[a] : ys[a] + (ys[b] - ys[a]) * (i - a) / (b - a);
-    }
+    const fill = (arr) => {   // 読み取れなかったコマは、前後のコマから直線でつなぐ
+      const first = arr.findIndex(v => v !== null); if (first < 0) return arr.map(() => 0);
+      const o = arr.slice();
+      for (let i = 0; i < n; i++) if (o[i] === null) {
+        let a = i - 1; while (a >= 0 && arr[a] === null) a--;
+        let b = i + 1; while (b < n && arr[b] === null) b++;
+        o[i] = a < 0 ? arr[first] : b >= n ? o[a] : arr[a] + (arr[b] - arr[a]) * (i - a) / (b - a);
+      }
+      return o;
+    };
+    const ysF = fill(ys); for (let i = 0; i < n; i++) ys[i] = ysF[i];
+    const kin = (arr) => { const u = lowpass(fill(arr).map(v => -v), fps, GRF_FC), v = lowpass(deriv(u, fps), fps, GRF_FC); return { up: u, v, a: deriv(v, fps) }; };   // 第22版：おもりの位置（手・肩）
     const up = lowpass(ys.map(v => -v), fps, GRF_FC);                 // 上向きを＋にした重心の高さ（px）
     const aPx = deriv(lowpass(deriv(up, fps), fps, GRF_FC), fps);   // 上向きの加速度（px/秒²）
-    grf = { fps, n, aPx, bodyPx, miss, fpsNote };
+    const vPx = lowpass(deriv(up, fps), fps, GRF_FC);                 // 上向きの速さ（px/秒）
+    const rawUp = ys.map(v => -v), vOn = deriv(lowpass(rawUp, fps, Math.min(10, fps * 0.4)), fps);   // 第22版：揺れを抑えない重心の高さ／動き始めを見る速さ（10Hz）
+    grf = { fps, n, aPx, bodyPx, miss, fpsNote, up, vPx, feet, wr: kin(wrY), sh: kin(shY), rawUp, vOn };
     statusEl.textContent = '床反力の解析が終わりました。「1コマ ▶」や位置の移動で、その時点の値を見られます。';
   } catch (e) {
     grf = null; notify('床反力：' + (e && e.message ? e.message : e));
@@ -1935,33 +1992,171 @@ async function runGrf() {
     renderGrf(); renderAllNow(); if (frozen) makeShot();
   }
 }
-function grfForces() {   // 体重・身長を入れ直しても、そのまま計算し直せるよう、加速度は px のまま持っておく
+// 第22版：体（＋おもり）全体の重心の動き。おもりは、スクワットは両肩の真ん中、デッドリフトは両手首の真ん中と一緒に動くものとする
+function grfSys() {
   const M = weightKg(), H = heightCm(); if (!grf || !M || !H) return null;
-  const s = H / 100 / grf.bodyPx;
-  return grf.aPx.map(a => M * (G + a * s));
+  const L = loadKg(), k = fpKind(), bar = L > 0 ? (k === 'dl' ? grf.wr : grf.sh) : null, mt = M + L;
+  const mix = (b, o) => bar ? b.map((x, i) => (M * x + L * o[i]) / mt) : b;
+  return { M, L, mt, s: H / 100 / grf.bodyPx, up: mix(grf.up, bar && bar.up), v: mix(grf.vPx, bar && bar.v), a: mix(grf.aPx, bar && bar.a) };
+}
+function grfForces() {   // 体重・身長・おもりを入れ直しても、そのまま計算し直せるよう、加速度は px のまま持っておく
+  const y = grfSys(); if (!y) return null;
+  return y.a.map(a => y.mt * (G + a * y.s));
 }
 function grfIndex() { return grf ? Math.max(0, Math.min(grf.n - 1, Math.round(video.currentTime * grf.fps - 0.5))) : 0; }
+// ===== 第22版：ジャンプの値（フォースプレート測定） =====
+// 空中：両足の一番下の点が、立っているとき（最初の10コマ）の床の高さより、体の長さの2％以上上がっている（当ページの基準）。
+// 2コマ以上続く一番長い空中を、ジャンプとする。動き始め：離地より前で、重心が立っているときの高さから1cm以上動いた最初のコマ（当ページの基準）
+function grfJump() {
+  if (!grf || !grf.feet) return null;
+  const H = heightCm(); if (!H) return null;
+  const s = H / 100 / grf.bodyPx, n = grf.n, f = grf.feet;
+  const base = f.slice(0, Math.min(10, n)).filter(v => v !== null).sort((a, b) => a - b);
+  if (!base.length) return null;
+  const ground = base[Math.floor(base.length / 2)], thr = grf.bodyPx * 0.02;
+  let best = null, st = -1;
+  for (let i = 0; i <= n; i++) {
+    const air = i < n && f[i] !== null && f[i] < ground - thr;
+    if (air && st < 0) st = i;
+    if (!air && st >= 0) { if (i - st >= 2 && (!best || i - st > best.len)) best = { to: st, land: i, len: i - st }; st = -1; }
+  }
+  const sy = grfSys(), U = sy ? sy.up : grf.up, V = sy ? sy.v : grf.vPx;
+  const standUp = U.slice(0, Math.min(10, n)).reduce((a, b) => a + b, 0) / Math.min(10, n);
+  const out = { found: !!best, standUp, s };
+  if (!best || best.land >= n) { out.found = false; return out; }   // 着地が動画に入っていないときも出さない
+  // 離地・着地の瞬間は、コマの間にある。空中の最初（最後）の2コマの足の上がり方から、床の高さを横切った時刻を直線で求める
+  const ht = (i) => ground - f[i], fr = 1 / grf.fps, tc = (i) => (i + 0.5) * fr;
+  let t0 = tc(best.to), t1 = tc(best.land - 1);
+  if (best.len >= 3) {
+    const vu = (ht(best.to + 1) - ht(best.to)) / fr, vd = (ht(best.land - 2) - ht(best.land - 1)) / fr;
+    if (vu > 0) t0 -= Math.min(2 * fr, ht(best.to) / vu); else t0 -= fr / 2;   // 戻しすぎを防ぐため、最大2コマ分まで
+    if (vd > 0) t1 += Math.min(2 * fr, ht(best.land - 1) / vd); else t1 += fr / 2;
+  } else { t0 -= fr / 2; t1 += fr / 2; }
+  const T = t1 - t0;
+  out.to = best.to; out.land = best.land; out.T = T; out.hFlight = G * T * T / 8;
+  out.hCom = (Math.max(...U.slice(best.to, best.land + 1)) - standUp) * s;
+  out.t0 = t0; out.t1 = t1;
+  // 跳んだ高さ（離地から）：離地の瞬間の重心の高さから、空中で重心が一番高くなるまで（揺れを抑えない値。一番高い所は前後3コマの平均）。離地の速さはここから逆算
+  const R = grf.rawUp, ti = t0 * grf.fps - 0.5, a0 = Math.max(0, Math.floor(ti)), fr0 = Math.min(1, Math.max(0, ti - a0));
+  const upTo = R[a0] + (R[Math.min(n - 1, a0 + 1)] - R[a0]) * fr0;
+  let ia = best.to; for (let i = best.to; i < best.land; i++) if (R[i] > R[ia]) ia = i;
+  const apex = (R[Math.max(0, ia - 1)] + R[ia] + R[Math.min(n - 1, ia + 1)]) / 3;
+  out.hTo = Math.max(0, (apex - upTo) * s); out.vTo = Math.sqrt(2 * G * out.hTo);
+  // 動き始め：離地より前で、重心の速さが毎秒5cm未満のまま0.2秒以上止まっていた最後の時点の次のコマ（CMJは立った姿勢、SJはしゃがんだ姿勢での静止）
+  const q = Math.max(2, Math.round(grf.fps * 0.2)); let on = 0, run = 0;
+  const VO = grf.vOn || V;   // 動き始めは、揺れを抑える処理を軽く（10Hz）した速さで見る
+  for (let i = best.to - 1; i >= 0; i--) { if (Math.abs(VO[i]) * s < 0.05) { if (++run >= q) { on = i + q; break; } } else run = 0; }
+  out.onset = on; out.push = t0 - (on + 0.5) / grf.fps;
+  return out;
+}
+// ===== 第22版：動きごとの値（定義は Hawkin Dynamics の指標に合わせる。区切りの数値は当ページの基準） =====
+function fpPeak(arr, a, b) { let m = Math.max(0, a); for (let i = m; i < Math.min(arr.length, b); i++) if (arr[i] > arr[m]) m = i; return m; }
+function fpLines(F) {
+  const k = fpKind(); if (!k || k === 'sport') return [];
+  const sy = grfSys(); if (!sy) return [];
+  const fps = grf.fps, s = sy.s, bw = sy.mt * G, x = (v) => (v / bw).toFixed(2), who = sy.L > 0 ? '体重＋おもり' : '体重';
+  const P = F.map((f, i) => f * sy.v[i] * s);   // パワー＝力×重心の速さ（W）
+  const nm = (FP_DEF[subSel.value] || {}).name || { sq: 'スクワット', dl: 'デッドリフト' }[k];
+  const head = [`【${nm}】`];
+  if (k === 'cmj' || k === 'aba' || k === 'sj') {
+    const j = grfJump();
+    if (!j || !j.found) return head.concat(['空中にいた時間が見つかりません（足が床から離れて着地するまでが動画に入っているか確かめてください）']);
+    const hTo = j.hTo, ttt = j.push;
+    const stand = sy.up.slice(0, 10).reduce((a, b) => a + b, 0) / Math.min(10, sy.up.length);
+    const bot = (() => { let m = j.onset; for (let i = j.onset; i <= j.to; i++) if (sy.up[i] < sy.up[m]) m = i; return m; })();
+    const pStart = k === 'sj' ? j.onset : bot;
+    const ip = fpPeak(F, pStart, j.to + 1), ipw = fpPeak(P, pStart, j.to + 1), il = fpPeak(F, j.land, j.land + Math.round(fps * 0.5));
+    const L = head.concat([
+      `跳んだ高さ（離地から重心の一番高い所まで）：${(hTo * 100).toFixed(1)}cm（離地の速さ ${j.vTo.toFixed(2)}m/秒）`,
+      `跳んだ高さ（空中にいた時間から）：${(j.hFlight * 100).toFixed(1)}cm（空中 ${j.T.toFixed(2)}秒）`,
+      `重心の上がった高さ（立っていたときから）：${(j.hCom * 100).toFixed(1)}cm`,
+      `離地までの時間（動き始め〜離地）：${ttt.toFixed(2)}秒`,
+      `RSI modified（跳んだ高さ（離地から）÷離地までの時間）：${ttt > 0 ? (hTo / ttt).toFixed(2) : '—'}`]);
+    if (k !== 'sj') {
+      const vb = (() => { let m = j.onset; for (let i = j.onset; i <= bot; i++) if (sy.v[i] < sy.v[m]) m = i; return m; })();
+      L.push(`沈み込みの深さ：${((stand - sy.up[bot]) * s * 100).toFixed(1)}cm`,
+             `ブレーキ局面の時間：${((bot - vb) / fps).toFixed(2)}秒／推進局面の時間：${(j.t0 - (bot + 0.5) / fps).toFixed(2)}秒`);
+    } else {
+      const dip = (sy.up[j.onset] - Math.min(...sy.up.slice(j.onset, j.to + 1))) * s;
+      L.push(`推進局面の時間：${ttt.toFixed(2)}秒`);
+      if (dip > 0.01) L.push(`注意：跳ぶ前に${(dip * 100).toFixed(1)}cm沈み込んでいます（反動が入った可能性）`);
+    }
+    L.push(`推進局面の最大の力：${Math.round(F[ip])}N（${who}の${x(F[ip])}倍）`,
+           `推進局面の最大パワー：${Math.round(P[ipw])}W（体重1kgあたり${(P[ipw] / sy.M).toFixed(1)}W）`,
+           `着地の最大の力：${Math.round(F[il])}N（${who}の${x(F[il])}倍。4Hzの処理のため小さめ）`);
+    return L;
+  }
+  const stand = sy.up.slice(0, 10).reduce((a, b) => a + b, 0) / Math.min(10, sy.up.length), n = F.length, bp = grf.bodyPx;
+  if (k === 'sts') {   // 立ち座り：重心が立っていたときより体の長さの12％以上低い＝座っている側。そこから立っていたときの3％以内に戻るまでを1回の立ち上がり
+    const low = stand - bp * 0.12, hi = stand - bp * 0.03, reps = [];
+    let i = 0;
+    while (i < n) {
+      if (sy.up[i] < low) {
+        let c = i; while (c < n && sy.up[c] < low) c++;
+        if (c >= n) break;
+        let st = c - 1; while (st > 0 && sy.v[st] * s > 0.05) st--;
+        let en = c; while (en < n && sy.up[en] < hi) en++;
+        if (en >= n) break;
+        reps.push({ st, en }); i = en;
+      } else i++;
+    }
+    if (!reps.length) return head.concat(['立ち上がりが見つかりません（座ってから立つまでが動画に入っているか確かめてください）']);
+    const tt = reps.map(r => (r.en - r.st) / fps), ipk = reps.map(r => fpPeak(F, r.st, r.en + 1)), ipw = reps.map(r => fpPeak(P, r.st, r.en + 1));
+    const fmax = Math.max(...ipk.map(i => F[i])), pmax = Math.max(...ipw.map(i => P[i]));
+    const L = head.concat([`立ち上がりの回数：${reps.length}回`,
+      `立ち上がりの時間：平均${(tt.reduce((a, b) => a + b, 0) / tt.length).toFixed(2)}秒・最短${Math.min(...tt).toFixed(2)}秒`]);
+    if (reps.length >= 5) L.push(`5回の時間（1回目の立ち上がり始め〜5回目の立ち終わり）：${((reps[4].en - reps[0].st) / fps).toFixed(2)}秒`);
+    L.push(`立ち上がりの最大の力：${Math.round(fmax)}N（${who}の${x(fmax)}倍）`, `立ち上がりの最大パワー：${Math.round(pmax)}W（体重1kgあたり${(pmax / sy.M).toFixed(1)}W）`);
+    return L;
+  }
+  // スクワット・デッドリフト：重心が立っていたときより体の長さの5％以上下がったら1回。立っていたときの1cm以内から下がり始め、1cm以内に戻るまで
+  const thr = stand - bp * 0.05, reps = [];
+  let i = 0;
+  while (i < n) {
+    if (sy.up[i] < thr) {
+      let c = i; while (c < n && sy.up[c] < thr) c++;
+      let bot = i; for (let q = i; q < c; q++) if (sy.up[q] < sy.up[bot]) bot = q;
+      let st = i; while (st > 0 && (stand - sy.up[st]) * s > 0.01) st--;
+      let en = c; while (en < n && (stand - sy.up[en]) * s > 0.01) en++;
+      if (en >= n) break;
+      reps.push({ st, bot, en }); i = en;
+    } else i++;
+  }
+  if (!reps.length) return head.concat([`${nm}の1回分が見つかりません（立っていたときから下がって戻るまでが動画に入っているか確かめてください）`]);
+  const L = head.concat([`回数：${reps.length}回`]);
+  reps.slice(0, 8).forEach((r, q) => {
+    const up = (r.en - r.bot) / fps, dn = (r.bot - r.st) / fps, depth = (stand - sy.up[r.bot]) * s;
+    const ipk = fpPeak(F, r.bot, r.en + 1), vmax = Math.max(...sy.v.slice(r.bot, r.en + 1)) * s, ipw = fpPeak(P, r.bot, r.en + 1);
+    L.push(`${q + 1}回目：深さ${(depth * 100).toFixed(1)}cm・下ろす${dn.toFixed(2)}秒・上げる${up.toFixed(2)}秒・上げる平均の速さ${up > 0 ? (depth / up).toFixed(2) : '—'}m/秒（最大${vmax.toFixed(2)}）`,
+           `　　上げる局面の最大の力${Math.round(F[ipk])}N（${who}の${x(F[ipk])}倍）・最大パワー${Math.round(P[ipw])}W`);
+  });
+  if (reps.length > 8) L.push(`（9回目以降は省略）`);
+  if (k === 'dl' && sy.L > 0) L.push('注意：バーベルが床に置かれている間も手と一緒に動くものとして計算しているため、', '　　床に置いた瞬間の前後の値はずれます');
+  return L;
+}
 function grfLines() {
   const F = grfForces(); if (!F) return ['身長と体重を入れると表示します'];
-  const bw = weightKg() * G; let im = 0; F.forEach((f, i) => { if (f > F[im]) im = i; });
+  const jl = fpLines(F);   // 第22版：選んだ動きの値
+  const sy0 = grfSys(), bw = sy0.mt * G, wl = sy0.L > 0 ? '体重＋おもり' : '体重'; let im = 0; F.forEach((f, i) => { if (f > F[im]) im = i; });
   const i = grfIndex(), x = (v) => (v / bw).toFixed(2);
-  const t = [`最大：${Math.round(F[im])}N（体重の${x(F[im])}倍、${((im + 0.5) / grf.fps).toFixed(2)}秒）`,
-             `この位置（${video.currentTime.toFixed(2)}秒）：${Math.round(F[i])}N（体重の${x(F[i])}倍）`,
-             `条件：体重${weightKg()}kg・身長${heightCm()}cm・1秒${grf.fps}コマ・${grf.n}コマ中 読み取れないコマ${grf.miss}`];
+  const t = [`最大：${Math.round(F[im])}N（${wl}の${x(F[im])}倍、${((im + 0.5) / grf.fps).toFixed(2)}秒）`,
+             `この位置（${video.currentTime.toFixed(2)}秒）：${Math.round(F[i])}N（${wl}の${x(F[i])}倍）`,
+             `条件：体重${weightKg()}kg${sy0.L > 0 ? '・おもり' + sy0.L + 'kg' : ''}・身長${heightCm()}cm・1秒${grf.fps}コマ・${grf.n}コマ中 読み取れないコマ${grf.miss}`];
   if (grf.fpsNote) t.push(grf.fpsNote);
-  return t;
+  return jl.concat(t);
 }
 // グラフ：横＝時間、縦＝力（N）。点線＝体重、縦の赤線＝今の位置
 function drawGrfGraph(c, x0, y0, W, H, fs) {
   const F = grfForces(); if (!F) return;
-  const bw = weightKg() * G, top = Math.max(bw * 1.2, ...F), bot = Math.min(0, ...F);
+  const sy0 = grfSys(), bw = sy0.mt * G, top = Math.max(bw * 1.2, ...F), bot = Math.min(0, ...F);
   const L = fs * 4.2, B = fs * 1.6, gx = x0 + L, gw = W - L - fs * 0.5, gy = y0 + fs * 0.5, gh = H - B - fs * 0.5;
   const tx = (i) => gx + gw * i / Math.max(1, F.length - 1), ty = (f) => gy + gh * (top - f) / (top - bot || 1);
   c.save();
   c.fillStyle = '#ffffff'; c.fillRect(x0, y0, W, H);
+  const jp = ['cmj', 'aba', 'sj'].includes(fpKind()) ? grfJump() : null; if (jp && jp.found) { c.fillStyle = 'rgba(79,209,255,.25)'; c.fillRect(tx(jp.to), gy, tx(jp.land) - tx(jp.to), gh); }   // 第22版：空中の時間
   c.strokeStyle = '#d8d3c4'; c.lineWidth = 1; c.strokeRect(gx, gy, gw, gh);
   c.font = `${Math.round(fs)}px -apple-system, "Hiragino Sans", sans-serif`; c.fillStyle = '#5b6658'; c.textBaseline = 'middle'; c.textAlign = 'right';
-  [[0, '0'], [bw, '体重'], [top, Math.round(top) + 'N']].forEach(([v, s]) => { if (v >= bot && v <= top) c.fillText(s, gx - fs * 0.3, ty(v)); });
+  [[0, '0'], [bw, sy0.L > 0 ? '体重+おもり' : '体重'], [top, Math.round(top) + 'N']].forEach(([v, s]) => { if (v >= bot && v <= top) c.fillText(s, gx - fs * 0.3, ty(v)); });
   c.setLineDash([fs * 0.5, fs * 0.4]); c.strokeStyle = '#1e5aa8'; c.beginPath(); c.moveTo(gx, ty(bw)); c.lineTo(gx + gw, ty(bw)); c.stroke(); c.setLineDash([]);
   if (bot < 0) { c.strokeStyle = '#999'; c.beginPath(); c.moveTo(gx, ty(0)); c.lineTo(gx + gw, ty(0)); c.stroke(); }
   c.strokeStyle = '#2f5a2a'; c.lineWidth = Math.max(1.5, fs * 0.15); c.beginPath();
@@ -1975,7 +2170,7 @@ let grfDrawnAt = null;
 function renderGrf() {
   const box = document.getElementById('grfBox'), show = !!(grf && fileMode);
   box.classList.toggle('hidden', !show); if (!show) { grfDrawnAt = null; return; }
-  const key = video.currentTime + '|' + weightKg() + '|' + heightCm();
+  const key = video.currentTime + '|' + weightKg() + '|' + heightCm() + '|' + loadKg() + '|' + modeSel.value + '|' + subSel.value + '|' + document.getElementById('sexSel').value;
   if (key === grfDrawnAt) return; grfDrawnAt = key;
   const cv = document.getElementById('grfCanvas'), c = cv.getContext('2d');
   c.clearRect(0, 0, cv.width, cv.height); drawGrfGraph(c, 0, 0, cv.width, cv.height, 15);
@@ -1984,11 +2179,12 @@ function renderGrf() {
 }
 document.getElementById('grfBtn').onclick = () => { runGrf(); };
 document.getElementById('weightIn').addEventListener('input', () => { renderGrf(); if (frozen) makeShot(); });
+document.getElementById('loadIn').addEventListener('input', () => { renderGrf(); if (frozen) makeShot(); });
 // ===== 第15版：解析の様子を録画する =====
 const recBtn = document.getElementById('recBtn'), vidSaveBtn = document.getElementById('vidSaveBtn');
 let rec = null, recBlob = null, recName = '', recMsgHold = false;   // recMsgHold：録画後の案内を、次の操作まで消さない
 const REC_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn'];
 function setRecUI(on) {   // 録画のあいだは、表の形や再生位置が変わる操作をできなくする
   REC_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   recBtn.textContent = on ? '録画停止' : '録画開始'; recBtn.classList.toggle('on', on);
