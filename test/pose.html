@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第24版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第25版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -61,7 +61,9 @@
                    録画中に絵を作れなくなったときは、録画をそこで止めて理由を出し、ボタンを押せる状態に戻す（それまでの録画は保存できる）。
      第24版での変更：録画の画面を、表と注意書きが入っている高さまでに切り詰め（下の空白を録らない）、縦横とも最大1920に縮める
                    （3D角度・手・顔を入にすると録画の画面が縦に大きくなりすぎ、iPadで録画の中身が空になったため）。
-                   カメラの開始を10秒待っても始まらないときは、理由を出す。 -->
+                   カメラの開始を10秒待っても始まらないときは、理由を出す。
+     第25版での変更：録画中は、どの行にも「参考最大・参考最小」の2行分の場所を最初から空けておく
+                   （録画の途中で参考値が出てくると表が下へ伸び、下が切れていたため）。写真（画像の保存）は変わらない。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -1518,7 +1520,7 @@ function noteLines() {
   return t;
 }
 // 止めた映像・点と線・角度の表を、1枚の画像にする（左に映像、右に表。表が長いときは縦に伸ばす）
-function composeImage(when, reuse) {   // reuse：録画中に使い回す絵（第23版）
+function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回す絵（第23版）／reserve：参考値の2行分を常に空ける（第25版・録画用）
   const vw = video.videoWidth || 1280, vh = video.videoHeight || 960;
   const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
   const jr = jointRows(lastRes), er = extraRows(lastRes, true), hr = handOn ? handRows(lastHandRes) : [], fr = faceOn ? faceRows(lastFaceRes) : [];
@@ -1567,8 +1569,8 @@ function composeImage(when, reuse) {   // reuse：録画中に使い回す絵（
       c.font = F(fs * 0.62); c.fillStyle = '#1e5aa8';
       let extra = 0;
       subs.forEach((t, i) => { if (!t) return; t.split('／').forEach((line, j) => { c.fillText(line, [c1, c2, c3][i], y + fs * 0.62 * (j + 1)); extra = Math.max(extra, j + 1); }); });
-      y += fs * 0.62 * extra;
-    }
+      y += fs * 0.62 * (reserve ? 2 : extra);
+    } else if (reserve && subs) y += fs * 0.62 * 2;   // 第25版：録画中は、参考値がまだなくても2行分を空けて、表の高さを変えない
     c.textAlign = 'left'; y += lh;
   };
   const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min');
@@ -2218,7 +2220,7 @@ function drawRec() {   // 1秒に約30回、保存画像と同じ形の絵を録
   const now = performance.now();
   if (now - rec.last < 1000 / 30 - 2) return;
   rec.last = now;
-  const img = composeImage(rec.when, rec.work);   // 第23版：1枚を使い回す
+  const img = composeImage(rec.when, rec.work, true);   // 第23版：1枚を使い回す／第25版：表の高さを変えない
   rec.ctx.fillStyle = '#f4f2ec'; rec.ctx.fillRect(0, 0, rec.cv.width, rec.cv.height);
   const sh = Math.min(img.height, rec.srcH);   // 第24版：録る高さまで
   rec.ctx.drawImage(img, 0, 0, img.width, sh, 0, 0, img.width * rec.scale, sh * rec.scale);
@@ -2233,7 +2235,7 @@ async function startRec() {
   recBlob = null; vidSaveBtn.classList.add('hidden');
   const s = stamp(), type = recType();
   // 第24版：録る高さは、実際に描いた高さ＋少しの余白まで（下の空白は録らない）。縦横とも最大1920（大きすぎるとiPadで録画の中身が空になるため）
-  const first = composeImage(s.text), srcH = Math.min(first.height, (first.usedH || first.height) + Math.round(first.height * 0.02));
+  const first = composeImage(s.text, null, true), srcH = Math.min(first.height, (first.usedH || first.height) + Math.round(first.height * 0.02));
   const scale = Math.min(1, 1920 / first.width, 1920 / srcH);
   const cv = document.createElement('canvas');
   cv.width = Math.round(first.width * scale / 2) * 2; cv.height = Math.round(srcH * scale / 2) * 2;
