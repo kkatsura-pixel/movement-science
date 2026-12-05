@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第19版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第20版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -42,7 +42,10 @@
      第19版での変更：「重心：入／切」を追加（最初は切）。入にすると、体の点と部位の重さの割合（de Leva 1996）から体全体の重心を出し、
                    映像に重心の印と、そこから下ろした縦の線を出す。表に「重心の前後の位置（かかと0％〜つま先100％）」（横向きの測定）、
                    「重心の左右の位置（両くるぶしの真ん中0、くるぶしの上で±100％）」（正面の測定）、
-                   静的姿勢（横）の撮影後は「重心の前後のずれ（cm）」を出す。部位の重さは性別で変え、性別が未選択のときは男女の平均を使う。 -->
+                   静的姿勢（横）の撮影後は「重心の前後のずれ（cm）」を出す。部位の重さは性別で変え、性別が未選択のときは男女の平均を使う。
+     第20版での変更：「3D角度：入／切」を追加（最初は切）。入にすると、MediaPipe の3Dの点（world landmarks、奥行きの推定を含む）から、
+                   肩・肘・股関節・膝・足首の左右の角度を「3Dの角度（参考）」の表に出す（保存画像・録画にも入る）。
+                   1台のカメラの奥行きは誤差が大きいため、臨床の測定値ではない旨の注意書きを付ける。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -120,6 +123,7 @@
     <button id="numBtn" class="toggle">映像に数字：切</button>
     <button id="gridBtn" class="toggle">グリッド：切</button>
     <button id="comBtn" class="toggle">重心：切</button>
+    <button id="t3Btn" class="toggle">3D角度：切</button>
     <button id="maxResetBtn">参考最大値をリセット</button>
   </div>
   <div class="modeRow">
@@ -184,6 +188,10 @@
         <thead><tr><th>頭の向き（顔も測る：入）</th><th>値</th></tr></thead>
         <tbody></tbody>
       </table>
+      <table id="t3Table" class="hidden">
+        <thead><tr><th>3Dの角度（参考。奥行きの推定を含む）</th><th>左</th><th>右</th><th>左右差</th></tr></thead>
+        <tbody></tbody>
+      </table>
       <table id="handTable" class="hidden">
         <thead><tr><th>手・指（手も測る：入）</th><th>左</th><th>右</th><th>左右差</th></tr></thead>
         <tbody></tbody>
@@ -213,6 +221,7 @@
         ・頭蓋脊椎角・体幹の角度・スウェイの角度（静的姿勢（横）で撮影したとき）：Hazar 2015 の方法で、C7の点を使います。頭蓋脊椎角＝C7を通る水平線と、C7〜耳の線の角度（小さいほど頭が前）。体幹の角度＝大転子（股関節の点）を通る垂直線と、大転子〜C7の線の角度（＋はC7が前、−は上半身が後ろ）。スウェイの角度＝C7・大転子・外くるぶしの3点の角度を、まっすぐ＝0°で表したもの（＋は大転子＝骨盤が前に出ている。Hazar 2015 の角度は 180°からこの値を引いたもの）。<br>
         ・仙骨の傾き（静的姿勢（横）で撮影したとき）：背中の輪郭のS（仙骨。左右のPSISの間＝S2の高さの目安で、L5の点より胴の長さの0.09下）での接線の、垂直からの傾きです（＋は前傾、−は後傾）。皮膚の上から測る仙骨の傾きは骨盤の前傾と中くらいの関係があると報告されています（Ludwig ら 2024：男性 r=0.40、女性 r=0.55、平均 約12°）。レントゲンの仙骨の角度とは別のものです。同じ人の変化を比べる目安にしてください。お尻が大きい人やゆったりした服では、輪郭がお尻の盛り上がりになり、値がずれることがあります。Sの点は指で上下に動かせます。<br>
         ・重心（「重心：入」のとき）：体の点と、体の部位ごとの重さの割合・重心の位置（de Leva 1996。Zatsiorsky らの値を関節の中心に合わせて直したもの）から、体全体の重心を推定します。部位は頭・胴・上腕・前腕・手・太もも・すね・足の左右で、頭は両耳の真ん中、手の先は人さし指と小指の付け根の真ん中で近似しています（当ページの近似）。部位の重さは性別で変え、性別が未選択のときは男女の平均を使います。映像には重心の印（白黒の円）と、そこから足の高さまで下ろした縦の線を出します。重心の前後の位置（横向きの測定）＝見えている側の足の、かかと0％・つま先100％のどこに重心の真下があるか（0未満はかかとより後ろ、100より大きいとつま先より前）。重心の左右の位置（正面の測定）＝両くるぶしの真ん中を0、くるぶしの真上を±100％とした位置（＋は右くるぶしの側。足をそろえて立つと出ません）。重心の前後のずれ（cm、静的姿勢（横）で撮影したとき）＝外くるぶしを通る縦の線から何cm前後にあるか。部位の割合は平均的な人（若い大人）の値なので、体型によってずれます。カメラに映った平面上の推定で、奥側の手足は位置の推定を使います。床反力計などで測る重心とは別のものです。<br>
+        ・3Dの角度（「3D角度：入」のとき）：MediaPipe が出す3Dの点（腰の真ん中を原点にした、奥行きの推定を含む点）から、肩・肘・股関節・膝・足首の左右の角度を出します。カメラに映った平面上の角度（上の表）と違い、体がカメラに斜めでも角度が小さく映りにくい一方、奥行きは1台のカメラからの推定のため誤差が大きく、臨床の測定値ではありません（1台のカメラの関節角度の絶対値は臨床の測定値として扱うべきでないとの報告があります）。同じ人・同じ撮り方での変化を見る目安です。部位どうしの3Dの角度で、屈曲・外転・回旋には分けていません（肩は体幹と上腕の角度で、前に上げても横に上げても同じように大きくなります）。足首は、すねと足（かかと→つま先）が直角＝0°、＋は背屈です。止めた画面で体の点を指で直しても、3Dの角度は変わりません。<br>
         ・体の点を直す（撮影後、どの測定でも）：止めた画面で、体の点（肩・肘・手首・股関節・膝・くるぶし・かかと・つま先・耳など）を指で動かすと、その位置で計算し直します。直したあとは、そのコマだけの値です（ぶれ抑えなし）。保存画像に「体の点を手で直しています」と入ります。<br>
 
         ・測定の種類：「自由測定」以外を選ぶと、その測定に必要な項目だけを表示し、映像の上に撮り方を案内します。横向きの測定は、カメラ側に見えている体の側を自動で選びます。正面か横かは、肩幅と胴の長さの比から推定します（外れることがあります）。<br>
@@ -236,6 +245,7 @@
 // ===== 角度の計算（カメラなしでも確かめられるよう、ここだけ独立させる） =====
 const P = { NOSE:0, L_EYE:2, R_EYE:5, L_EAR:7, R_EAR:8, L_SH:11, R_SH:12, L_EL:13, R_EL:14, L_WR:15, R_WR:16,
   L_IDX:19, R_IDX:20, L_HIP:23, R_HIP:24, L_KN:25, R_KN:26, L_AN:27, R_AN:28, L_HEEL:29, R_HEEL:30, L_FT:31, R_FT:32 };
+let t3On = false, lastWorld = null, last3D = null;   // 第20版：3Dの角度（最初は切）
 let comOn = false;   // 第19版：重心の表示（最初は切。表の計算より前に宣言しておく）
 const MIN_VIS = 0.5;
 const SURE_VIS = 0.8;   // これ以上なら「確か」、0.5〜0.8は「不確か」（橙）
@@ -549,6 +559,34 @@ function extraRows(r, cur) {
     ['重心の左右の位置（正面から、両くるぶしの真ん中0、＋右）', fmt(r ? r.comML : null, true, '%'), true],
   ] : []);
 }
+// ===== 第20版：3Dの角度（world landmarks：腰の真ん中を原点とした、メートル単位の3Dの点。奥行きは推定） =====
+// 見えやすさは2Dの点（同じ番号）の値で判断する。体の部位どうしの3Dの角度で、屈曲・外転などの面には分けない
+function ang3(a, b, c) {
+  if (!a || !b || !c) return null;
+  const v1 = [a.x - b.x, a.y - b.y, a.z - b.z], v2 = [c.x - b.x, c.y - b.y, c.z - b.z];
+  const n1 = Math.hypot(...v1), n2 = Math.hypot(...v2); if (!n1 || !n2) return null;
+  const cs = Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]) / (n1 * n2)));
+  return Math.acos(cs) * 180 / Math.PI;
+}
+function compute3D(world, lm, minVis) {
+  if (!world || !lm) return null;
+  const mv = minVis === undefined ? MIN_VIS : minVis;
+  const g = (i) => (world[i] && lm[i] && !(lm[i].visibility < mv)) ? world[i] : null;
+  const side = (L) => {
+    const SH = g(L ? 11 : 12), EL = g(L ? 13 : 14), WR = g(L ? 15 : 16), HIP = g(L ? 23 : 24), KN = g(L ? 25 : 26), AN = g(L ? 27 : 28),
+          HEEL = g(L ? 29 : 30), FT = g(L ? 31 : 32);
+    const sf = (AN && KN && HEEL && FT) ? ang3({ x: AN.x + KN.x - AN.x, y: AN.y + KN.y - AN.y, z: AN.z + KN.z - AN.z }, AN,
+                                              { x: AN.x + FT.x - HEEL.x, y: AN.y + FT.y - HEEL.y, z: AN.z + FT.z - HEEL.z }) : null;
+    return { shoulder: ang3(HIP, SH, EL), elbow: flex(ang3(SH, EL, WR)), hip: flex(ang3(SH, HIP, KN)), knee: flex(ang3(HIP, KN, AN)),
+             ankle: sf === null ? null : 90 - sf };
+  };
+  return { L: side(true), R: side(false) };
+}
+const T3_ROWS = [['shoulder', '肩（体幹と上腕の角度）', false], ['elbow', '肘（まっすぐ＝0°）', false], ['hip', '股関節（まっすぐ＝0°）', false],
+                 ['knee', '膝（まっすぐ＝0°）', false], ['ankle', '足首（直角＝0°、＋背屈）', true]];
+function t3Rows(t) {
+  return T3_ROWS.map(([k, n, sg]) => [n, fmt(t && t.L ? t.L[k] : null, sg), fmt(t && t.R ? t.R[k] : null, sg), diff(t && t.L ? t.L[k] : null, t && t.R ? t.R[k] : null), sg]);
+}
 function handRows(hr) {
   const rows = [['wrist', '手首（手の点）']].concat(FINGERS.map(([k, n]) => [k, n]));
   return rows.map(([k, n]) => [n, fmt(hr && hr.L ? hr.L[k] : null), fmt(hr && hr.R ? hr.R[k] : null),
@@ -576,8 +614,8 @@ function projStats(st, which) {
   }
   return out;
 }
-let statBody = null, statHand = null, statFace = null;
-function resetStats() { statBody = null; statHand = null; statFace = null; }
+let statBody = null, statHand = null, statFace = null, stat3D = null;
+function resetStats() { statBody = null; statHand = null; statFace = null; stat3D = null; }
 // 参考最大値の小さな表示。＋−のある項目は「参考最大／参考最小」
 function mxText(maxV, minV, signed) {
   if (maxV === '—') return '';
@@ -596,6 +634,12 @@ function renderTables(r, hr, f) {
   const eMax = extraRows(bMax), eMin = extraRows(bMin);
   document.querySelector('#extraTable tbody').innerHTML = extraRows(r, true).map(([n, v, sg], i) =>
     `<tr><td>${n}</td><td class="num">${v}${mx(mxText(eMax[i][1], eMin[i][1], sg))}</td></tr>`).join('');
+  const tb3 = document.getElementById('t3Table'); tb3.classList.toggle('hidden', !t3On);   // 第20版：3Dの角度
+  if (t3On) {
+    const tMax = t3Rows(projStats(stat3D, 'max')), tMin = t3Rows(projStats(stat3D, 'min'));
+    tb3.querySelector('tbody').innerHTML = t3Rows(last3D).map(([n, l, rr, d, sg], i) =>
+      `<tr><td>${n}</td><td class="num">${l}${mx(mxText(tMax[i][1], tMin[i][1], sg))}</td><td class="num">${rr}${mx(mxText(tMax[i][2], tMin[i][2], sg))}</td><td class="num diff">${d}</td></tr>`).join('');
+  }
   const hMax = handRows(projStats(statHand, 'max'));
   document.querySelector('#handTable tbody').innerHTML = handRows(hr).map(([n, l, rr, d], i) =>
     `<tr><td>${n}</td><td class="num">${l}${mx(mxText(hMax[i][1], null, false))}</td><td class="num">${rr}${mx(mxText(hMax[i][2], null, false))}</td><td class="num diff">${d}</td></tr>`).join('');
@@ -1208,13 +1252,13 @@ const statusEl = document.getElementById('status'), countEl = document.getElemen
 const shootBtn = document.getElementById('shootBtn'), saveBtn = document.getElementById('saveBtn'), resumeBtn = document.getElementById('resumeBtn');
 const handBtn = document.getElementById('handBtn'), faceBtn = document.getElementById('faceBtn');
 let faceLandmarker = null, faceOn = false, lastFace = null, lastFaceRes = null;
-const smBody = makeSmoother(), smHand = makeSmoother(), smFace = makeSmoother(), smBodySure = makeSmoother();
+const smBody = makeSmoother(), smHand = makeSmoother(), smFace = makeSmoother(), smBodySure = makeSmoother(), sm3D = makeSmoother(), sm3DSure = makeSmoother();
 const SMOOTH_N = 15;   // ぶれ抑え：強で固定
 let fileMode = false, fileUrl = null, fileName = '';   // 第13版：動画を読み込んだとき
 const vidPlaying = () => !video.paused;
 const smoothN = () => (fileMode && !vidPlaying()) ? 1 : SMOOTH_N;   // 動画を止めているときは、そのコマだけの値
 const mirrored = () => !fileMode && facing === 'user';
-function clearSmoothing() { smBody.clear(); smHand.clear(); smFace.clear(); smBodySure.clear(); }
+function clearSmoothing() { smBody.clear(); smHand.clear(); smFace.clear(); smBodySure.clear(); sm3D.clear(); sm3DSure.clear(); }
 let vision = null, landmarker = null, handLandmarker = null, handOn = false, stream = null, facing = 'environment', running = false, frozen = false, lastTime = -1;
 let lastLm = null, lastRes = null, lastHands = null, lastHandRes = null, counting = null, shotBlob = null, shotName = '';
 
@@ -1340,6 +1384,9 @@ function loop() {
     const lm = res.landmarks && res.landmarks[0];
     lastLm = lm || null;
     const N = smoothN();
+    lastWorld = (res.worldLandmarks && res.worldLandmarks[0]) || null;   // 第20版：3Dの点
+    if (t3On) { last3D = sm3D.push(lm ? compute3D(lastWorld, lm) : null, N); stat3D = updStats(stat3D, sm3DSure.push(lm ? compute3D(lastWorld, lm, SURE_VIS) : null, N)); }
+    else { last3D = null; sm3D.clear(); sm3DSure.clear(); }
     lastRes = smBody.push(lm ? computeAll(lm, w, h) : null, N);
     const sureRes = smBodySure.push(lm ? computeAll(lm, w, h, SURE_VIS) : null, N);   // 参考最大値用（確かな点だけ）
     if (handOn && handLandmarker) {
@@ -1384,6 +1431,7 @@ function noteLines() {
   }
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：S（L5の少し下）での背中の接線の傾き（体表。Ludwig ら 2024 の考え方。骨盤の前傾とは中くらいの関係で、レントゲンの値とは別）。');
   if (lmEdited) t.push('体の点を手で直しています（このコマの値。ぶれ抑えなし）。');
+  if (t3On) t.push('3Dの角度：MediaPipe の3Dの点（奥行きは1台のカメラからの推定）から出した参考値。奥行きの誤差が大きく、臨床の測定値ではありません。' + (lmEdited ? '体の点を手で直しても、3Dの角度は変わりません。' : ''));
   if (comOn) t.push('重心：体の点と部位の重さの割合（de Leva 1996、' + (sexLabel() || '性別未選択のため男女の平均') + '）からの推定。平均的な体型の割合のため、体型によってずれます。');
   if (modeSel.value === 'side' && backPts && !backPts.ax) {
     t.push('姿勢タイプ：Kendall の分類（理想・後弯前弯・前弯・平背・スウェイバック）。区切りは当ページの基準：猫背・腰の反り＝若い大人の平均±標準偏差、');
@@ -1397,8 +1445,9 @@ function composeImage(when) {
   const vw = video.videoWidth || 1280, vh = video.videoHeight || 960;
   const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
   const jr = jointRows(lastRes), er = extraRows(lastRes, true), hr = handOn ? handRows(lastHandRes) : [], fr = faceOn ? faceRows(lastFaceRes) : [];
-  const lines = 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + 1;
-  const panelW = Math.round(vh * 1.25), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length) * fs * 1.24 + fs));
+  const tr3 = t3On ? t3Rows(last3D) : [];   // 第20版：3Dの角度
+  const lines = 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
+  const panelW = Math.round(vh * 1.25), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length + tr3.length) * fs * 1.24 + fs));
   const out = document.createElement('canvas'); out.width = vw + panelW; out.height = outH;
   const c = out.getContext('2d');
   c.fillStyle = '#000'; c.fillRect(0, 0, vw, outH);
@@ -1444,6 +1493,9 @@ function composeImage(when) {
   const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min');
   const jMax = jointRows(bMax), jMin = jointRows(bMin), eMax = extraRows(bMax), eMin = extraRows(bMin);
   const fMax = faceRows(projStats(statFace, 'max')), fMin = faceRows(projStats(statFace, 'min')), hMax = handRows(projStats(statHand, 'max'));
+  const t3Max = t3Rows(projStats(stat3D, 'max')), t3Min = t3Rows(projStats(stat3D, 'min'));
+  const t3Section = () => { if (!tr3.length) return; y += lh * 0.4; header('3Dの角度（参考）', ['左', '右', '差']);
+    tr3.forEach(([n, l, r, d, sg], i) => row(n, [l, r, d], [mxText(t3Max[i][1], t3Min[i][1], sg), mxText(t3Max[i][2], t3Min[i][2], sg), ''])); };
   const md = currentMode();
   if (md) {   // 測定の種類を選んでいるときは、その測定の項目だけを載せる
     c.font = F(fs, true); c.fillStyle = '#1e5aa8'; c.fillText('測定：' + md.name, x0, y); y += lh * 1.1;
@@ -1453,6 +1505,7 @@ function composeImage(when) {
       else row(n, ['', vals[0], ''], ['', subs[0], '']);
     }
     if (fr.length && md.items.every(it => it[2] !== 'face')) { y += lh * 0.4; header('頭の向き', ['', '', '値']); fr.forEach(([n, v, sg], i) => row(n, ['', '', v], ['', '', mxText(fMax[i][1], fMin[i][1], sg)])); }
+    t3Section();
     if (shotCm && md === MODE_DEF.side) {   // 前後のずれ（cm）の注意書き
       y += lh * 0.3; c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left';
       c.fillText('前後のずれ（cm）：身長と画面上の長さから換算した目安（カメラの距離・角度で誤差が出ます）。', x0, y); y += fs * 0.3;
@@ -1466,6 +1519,7 @@ function composeImage(when) {
   er.forEach(([n, v, sg], i) => row(n, ['', '', v], ['', '', mxText(eMax[i][1], eMin[i][1], sg)]));
   if (fr.length) { y += lh * 0.4; header('頭の向き', ['', '', '値']); fr.forEach(([n, v, sg], i) => row(n, ['', '', v], ['', '', mxText(fMax[i][1], fMin[i][1], sg)])); }
   if (hr.length) { y += lh * 0.4; header('手・指', ['左', '右', '差']); hr.forEach(([n, l, r, d], i) => row(n, [l, r, d], [mxText(hMax[i][1], null, false), mxText(hMax[i][2], null, false), ''])); }
+  t3Section();
   noteLines().forEach((t, i) => { if (!i) y += lh * 0.3; c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(t, x0, y); y += fs * 0.9; });
   return out;
 }
@@ -1588,6 +1642,13 @@ document.getElementById('comBtn').onclick = () => {   // 第19版：重心の入
   comOn = !comOn; const b = document.getElementById('comBtn');
   b.textContent = comOn ? '重心：入' : '重心：切'; b.classList.toggle('on', comOn);
   if (lastLm) drawPose(lastLm, lastHands, lastFace);
+  renderAllNow(); if (frozen) makeShot();
+};
+document.getElementById('t3Btn').onclick = () => {   // 第20版：3Dの角度の入／切
+  t3On = !t3On; const b = document.getElementById('t3Btn');
+  b.textContent = t3On ? '3D角度：入' : '3D角度：切'; b.classList.toggle('on', t3On);
+  stat3D = null; sm3D.clear(); sm3DSure.clear();
+  last3D = (t3On && lastWorld && lastLm) ? compute3D(lastWorld, lastLm) : null;   // 止めているときも、そのコマの値を出す
   renderAllNow(); if (frozen) makeShot();
 };
 function refreshCom() {   // 撮影後に性別を変えたとき、重心の値だけ、そのコマで計算し直す
