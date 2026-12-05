@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第25版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第26版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -63,7 +63,10 @@
                    （3D角度・手・顔を入にすると録画の画面が縦に大きくなりすぎ、iPadで録画の中身が空になったため）。
                    カメラの開始を10秒待っても始まらないときは、理由を出す。
      第25版での変更：録画中は、どの行にも「参考最大・参考最小」の2行分の場所を最初から空けておく
-                   （録画の途中で参考値が出てくると表が下へ伸び、下が切れていたため）。写真（画像の保存）は変わらない。 -->
+                   （録画の途中で参考値が出てくると表が下へ伸び、下が切れていたため）。写真（画像の保存）は変わらない。
+     第26版での変更：読み込んだ動画に「球速測定」を追加。動画のコマ数（1秒あたり）を確かめ、1コマ送りをその動画の1コマにする。
+                   リリースのコマとホームベースを通ったコマを押すと、距離÷時間で球速（平均の速さ）を出す。
+                   スロー動画が「スローに書き出された動画」のときのため、撮影の種類（通常・スロー120・スロー240）を選べる。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -77,6 +80,11 @@
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   button.shoot { background:var(--warn); color:#fff; border-color:var(--warn); }
   .inlab { display:inline-flex; align-items:center; gap:6px; font-size:15px; }
+  #spdBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
+  #spdBox .spdRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
+  #spdBox button, #spdBox select { font-size:15px; padding:8px 10px; }
+  #spdDist { width:5.5em; font-size:16px; padding:8px; border:1px solid #c9cfc4; border-radius:8px; }
+  #spdText { font-size:14px; line-height:1.6; font-variant-numeric: tabular-nums; }
   #grfBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
   #grfBox .grfHead { font-size:14px; font-weight:700; color:var(--ink); margin-bottom:4px; }
   #grfCanvas { width:100%; height:auto; display:block; }
@@ -185,6 +193,7 @@
     <span id="vidTime">0.00秒</span>
     <span id="rateNote" class="hidden"></span>
     <button id="grfBtn">床反力を解析</button>
+    <button id="spdBtn">球速測定</button>
     <button id="recBtn" class="recb">録画開始</button>
     <button id="vidSaveBtn" class="hidden">ビデオを保存</button>
     <button id="camBackBtn">カメラに戻る</button>
@@ -200,6 +209,23 @@
       <div id="modeGuide" class="hidden"></div>
     </div>
     <div>
+      <div id="spdBox" class="hidden">
+        <div class="grfHead">球速測定</div>
+        <div class="spdRow">
+          <select id="spdKind" aria-label="撮影の種類">
+            <option value="1">通常の動画</option>
+            <option value="120">スロー（120コマ）</option>
+            <option value="240">スロー（240コマ）</option>
+          </select>
+          <label class="inlab">距離 <input type="number" id="spdDist" inputmode="decimal" min="1" max="40" step="0.01" value="18.44"> m</label>
+        </div>
+        <div class="spdRow">
+          <button id="spdRel">① リリースのコマ</button>
+          <button id="spdPlate">② ホームベースを通ったコマ</button>
+          <button id="spdClear">やり直し</button>
+        </div>
+        <div id="spdText"></div>
+      </div>
       <div id="grfBox" class="hidden">
         <div class="grfHead">フォースプレート測定（床反力・動画から推定）</div>
         <canvas id="grfCanvas" width="640" height="240"></canvas>
@@ -256,6 +282,7 @@
         ・重心（「重心：入」のとき）：体の点と、体の部位ごとの重さの割合・重心の位置（de Leva 1996。Zatsiorsky らの値を関節の中心に合わせて直したもの）から、体全体の重心を推定します。部位は頭・胴・上腕・前腕・手・太もも・すね・足の左右で、頭は両耳の真ん中、手の先は人さし指と小指の付け根の真ん中で近似しています（当ページの近似）。部位の重さは性別で変え、性別が未選択のときは男女の平均を使います。映像には重心の印（白黒の円）と、そこから足の高さまで下ろした縦の線を出します。重心の前後の位置（横向きの測定）＝見えている側の足の、かかと0％・つま先100％のどこに重心の真下があるか（0未満はかかとより後ろ、100より大きいとつま先より前）。重心の左右の位置（正面の測定）＝両くるぶしの真ん中を0、くるぶしの真上を±100％とした位置（＋は右くるぶしの側。足をそろえて立つと出ません）。重心の前後のずれ（cm、静的姿勢（横）で撮影したとき）＝外くるぶしを通る縦の線から何cm前後にあるか。部位の割合は平均的な人（若い大人）の値なので、体型によってずれます。カメラに映った平面上の推定で、奥側の手足は位置の推定を使います。床反力計などで測る重心とは別のものです。<br>
         ・3Dの角度（「3D角度：入」のとき）：MediaPipe が出す3Dの点（腰の真ん中を原点にした、奥行きの推定を含む点）から、肩・肘・股関節・膝・足首の左右の角度を出します。カメラに映った平面上の角度（上の表）と違い、体がカメラに斜めでも角度が小さく映りにくい一方、奥行きは1台のカメラからの推定のため誤差が大きく、臨床の測定値ではありません（1台のカメラの関節角度の絶対値は臨床の測定値として扱うべきでないとの報告があります）。同じ人・同じ撮り方での変化を見る目安です。部位どうしの3Dの角度で、屈曲・外転・回旋には分けていません（肩は体幹と上腕の角度で、前に上げても横に上げても同じように大きくなります）。足首は、すねと足（かかと→つま先）が直角＝0°、＋は背屈です。止めた画面で体の点を指で直しても、3Dの角度は変わりません。<br>
         ・床反力（読み込んだ動画で「床反力を解析」を押したとき）：重心（上の「重心」と同じ計算）の上下の動きから、縦方向の床反力＝体重×（重力＋重心の上向きの加速度）を推定し、グラフにします。身長と体重の入力が必要です。動画のコマ数（1秒あたり）をページが確かめ、全コマを1コマずつ読み取ります（10秒の動画で数十秒〜1分ほどかかります）。長さの換算には、最初のコマの頭のてっぺん〜かかとを身長として使うため、動画の最初は全身が入った状態でまっすぐ立ってください。カメラは固定し、体がカメラから遠ざかったり近づいたりしないようにしてください。揺れを抑える処理は Verheul ら 2024 に合わせ、重心の高さと速さに4Hzのローパスフィルター（2次のバターワース、前後2回で遅れなし）をかけています。そのため、着地の瞬間のような急な力の最大値は小さめに出ます。左右の脚の内訳は出ません。床反力計の測定値ではなく、研究で確かめられているのは複数カメラの方式で、1台のカメラでの精度は確かめられていません。同じ人の比較の目安です。グラフの点線は体重、赤い縦線は今の位置です。<br>
+        ・球速測定（読み込んだ動画で「球速測定」を押したとき）：ページが動画のコマ数（1秒あたり）を確かめ、「1コマ」の送りをその動画の1コマにします。ボールが手から離れたコマで「① リリースのコマ」、ボールがホームベースを通ったコマで「② ホームベースを通ったコマ」を押すと、球速＝距離÷時間を出します。これは平均の速さで、レーダーやラプソード・トラックマンの球速（リリース直後の速さ）とは測り方が違い、空気の抵抗で減る分だけ小さく出ます。距離は「リリースした位置からホームベースまで」を入れます（最初は投手板からホームベースまでの18.44m）。投げる方向に対して真横から、カメラを固定し、できればスロー（1秒120〜240コマ）で撮ってください。スロー動画が、スローに引き伸ばして書き出された動画（1秒30コマ前後）のときは、選んだ撮影の種類との比をスローの倍率として時間を直します（当ページの判断）。1コマずれたときの球速の幅も出します。<br>
         ・フォースプレート測定の動きごとの値（測定の種類で「フォースプレート測定」の動きを選び、読み込んだ動画で「床反力を解析」を押したとき。フォームチェックのスクワット・デッドリフトでも出ます。それ以外の測定の種類では、どの動きでも出る値（グラフ・最大・この位置）だけを出します）。値の名前と定義は Hawkin Dynamics の指標の定義に合わせています。区切りの数値は当ページの基準です。<br>
         　【CMJ・アバコフジャンプ・SJ】空中＝足の点が、最初に立っていたときの床の高さより体の長さの2％以上上がっている間。一番長い空中をジャンプとします。跳んだ高さ（離地から重心の一番高い所まで）＝離地の瞬間の重心の高さから、空中で一番高くなるまでの差（フォースプレートの「離地の速さから出す高さ」と同じ定義。CMJに勧められている計算。Eythorsdottir ら 2024。動画では重心の位置が直接見えるため、速さを経ずに高さで測り、離地の速さはそこから逆算します）。跳んだ高さ（空中にいた時間から）＝重力×空中の時間²÷8（着地で膝が曲がると大きめに出ます）。重心の上がった高さ＝立っていたときの重心からの高さ。離地までの時間＝動き始め（重心の速さが毎秒5cm未満で0.2秒以上止まっていた後、動き出した時点）から離地まで。RSI modified＝跳んだ高さ（離地から）÷離地までの時間。動き始めは、揺れを抑える処理を軽く（10Hz）した重心の速さで見ます。沈み込みの深さ＝立っていたときから重心が一番下がった量。ブレーキ局面＝重心が下向きに一番速くなってから一番下まで、推進局面＝一番下から離地まで（SJは動き始めから離地まで）。推進局面の最大の力・最大パワー（力×重心の速さ）。着地の最大の力＝着地から0.5秒の間の最大（4Hzの処理のため小さめ）。SJで跳ぶ前に1cmより大きく沈み込んだときは、反動が入った可能性として知らせます。離地・着地の瞬間は、コマの間を足の上がり方から直線で求めます。1秒30コマでは、空中の時間からの高さは数cmずれることがあります。推進局面・着地の力とパワーの最大は、4Hzの処理のため小さめに出ます。<br>
         　【立ち座り】重心が、立っていたときより体の長さの12％以上低い間を「座っている側」とし、そこから重心が上がり始めてから、立っていたときの3％以内に戻るまでを1回の立ち上がりとします。回数、立ち上がりの時間（平均・最短）、5回以上あれば5回の時間（1回目の立ち上がり始め〜5回目の立ち終わり）、立ち上がりの最大の力・最大パワー。<br>
@@ -1509,6 +1536,7 @@ function noteLines() {
   }
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：S（L5の少し下）での背中の接線の傾き（体表。Ludwig ら 2024 の考え方。骨盤の前傾とは中くらいの関係で、レントゲンの値とは別）。');
   if (lmEdited) t.push('体の点を手で直しています（このコマの値。ぶれ抑えなし）。');
+  if (spd.open && fileMode && spdResult()) { t.push('球速：距離÷時間の平均の速さ。レーダー等の球速（リリース直後の速さ）とは測り方が違い、小さめに出ます。'); t.push('　距離と、コマを選ぶ位置で変わります。'); }
   if (grf && fileMode) { t.push('床反力：動画から推定した縦方向の床反力の合計（左右の内訳は出ません）。床反力計の測定値ではありません。'); t.push('　1台のカメラでの精度は確かめられていません。同じ人の比較の目安です（4Hzのフィルターのため、急な力の最大値は小さめ）。'); }
   if (t3On) t.push('3Dの角度：MediaPipe の3Dの点（奥行きは1台のカメラからの推定）から出した参考値。奥行きの誤差が大きく、臨床の測定値ではありません。' + (lmEdited ? '体の点を手で直しても、3Dの角度は変わりません。' : ''));
   if (comOn) t.push('重心：体の点と部位の重さの割合（de Leva 1996、' + (sexLabel() || '性別未選択のため男女の平均') + '）からの推定。平均的な体型の割合のため、体型によってずれます。');
@@ -1526,7 +1554,8 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   const jr = jointRows(lastRes), er = extraRows(lastRes, true), hr = handOn ? handRows(lastHandRes) : [], fr = faceOn ? faceRows(lastFaceRes) : [];
   const tr3 = t3On ? t3Rows(last3D) : [];   // 第20版：3Dの角度
   const gOn = !!(grf && fileMode);           // 第21版：床反力のグラフ
-  const lines = (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
+  const sOn = !!(spd.open && fileMode);      // 第26版：球速測定
+  const lines = (sOn ? 2 + spdLines().length : 0) + (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
   const panelW = Math.round(vh * 1.25), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length + tr3.length) * fs * 1.24 + fs));
   const out = reuse || document.createElement('canvas');
   if (out.width !== vw + panelW || out.height !== outH) { out.width = vw + panelW; out.height = outH; }   // 大きさが同じなら作り直さない
@@ -1577,6 +1606,11 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   const jMax = jointRows(bMax), jMin = jointRows(bMin), eMax = extraRows(bMax), eMin = extraRows(bMin);
   const fMax = faceRows(projStats(statFace, 'max')), fMin = faceRows(projStats(statFace, 'min')), hMax = handRows(projStats(statHand, 'max'));
   const t3Max = t3Rows(projStats(stat3D, 'max')), t3Min = t3Rows(projStats(stat3D, 'min'));
+  const spdSection = () => {   // 第26版：球速測定
+    if (!sOn) return;
+    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText('球速測定', x0, y); y += lh * 0.8;
+    spdLines().forEach((t, i) => { c.font = F(i === 0 ? fs : fs * 0.8, i === 0); c.fillStyle = '#1d2a1a'; c.fillText(t, x0, y); y += lh * 0.9; });
+  };
   const grfSection = () => {   // 第21版：床反力のグラフと値
     if (!gOn) return;
     y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText('フォースプレート測定（床反力・動画から推定）', x0, y); y += lh * 0.5;
@@ -1600,7 +1634,7 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
       else row(n, ['', vals[0], ''], ['', subs[0], '']);
     }
     if (fr.length && md.items.every(it => it[2] !== 'face')) { y += lh * 0.4; header('頭の向き', ['', '', '値']); fr.forEach(([n, v, sg], i) => row(n, ['', '', v], ['', '', mxText(fMax[i][1], fMin[i][1], sg)])); }
-    t3Section(); grfSection();
+    t3Section(); spdSection(); grfSection();
     if (shotCm && md === MODE_DEF.side) {   // 前後のずれ（cm）の注意書き
       y += lh * 0.3; c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left';
       c.fillText('前後のずれ（cm）：身長と画面上の長さから換算した目安（カメラの距離・角度で誤差が出ます）。', x0, y); y += fs * 0.3;
@@ -1615,7 +1649,7 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   er.forEach(([n, v, sg], i) => row(n, ['', '', v], ['', '', mxText(eMax[i][1], eMin[i][1], sg)]));
   if (fr.length) { y += lh * 0.4; header('頭の向き', ['', '', '値']); fr.forEach(([n, v, sg], i) => row(n, ['', '', v], ['', '', mxText(fMax[i][1], fMin[i][1], sg)])); }
   if (hr.length) { y += lh * 0.4; header('手・指', ['左', '右', '差']); hr.forEach(([n, l, r, d], i) => row(n, [l, r, d], [mxText(hMax[i][1], null, false), mxText(hMax[i][2], null, false), ''])); }
-  t3Section(); grfSection();
+  t3Section(); spdSection(); grfSection();
   noteLines().forEach((t, i) => { if (!i) y += lh * 0.3; c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(t, x0, y); y += fs * 0.9; });
   out.usedH = Math.min(out.height, Math.max(vh, Math.ceil(y + fs)));   // 第24版：実際に描いた高さ
   return out;
@@ -1787,7 +1821,7 @@ document.getElementById('modelSel').onchange = async (e) => {
 };
 
 // ===== 第13版：動画を読み込む =====
-const FRAME = 1 / 30;   // 1コマ送りの幅（約1/30秒）
+let FRAME = 1 / 30;   // 1コマ送りの幅（最初は約1/30秒。第26版：コマ数を確かめたら、その動画の1コマにする）
 const rateSel = document.getElementById('rateSel');
 const RATE_STEPS = [0.0625, 0.08, 0.1, 0.125, 0.15, 0.2, 0.25, 0.5, 0.75, 1];   // 受け付けないときに試す速さ（遅い順）
 let rateUsed = 1;
@@ -1823,6 +1857,7 @@ function exitFile() {   // 動画をやめる（カメラに戻る前に呼ぶ�
   if (rec) stopRec();
   recBlob = null; vidSaveBtn.classList.add('hidden');
   grfStop = true; grf = null; renderGrf();   // 第21版
+  spdReset();   // 第26版
 }
 function waitEvent(el, ok, ms) {
   return new Promise((res, rej) => {
@@ -1846,7 +1881,7 @@ fileIn.onchange = async () => {
     video.srcObject = null;
     if (fileUrl) URL.revokeObjectURL(fileUrl);
     fileUrl = URL.createObjectURL(f); fileName = f.name || '動画'; fileMode = true;
-    recBlob = null; vidSaveBtn.classList.add('hidden'); recMsgHold = false; grf = null; renderGrf();   // 第21版：前の動画の床反力は消す
+    recBlob = null; vidSaveBtn.classList.add('hidden'); recMsgHold = false; grf = null; renderGrf(); spdReset();   // 第21版：前の動画の床反力は消す／第26版：球速も
     video.classList.remove('mirror'); canvas.classList.remove('mirror');
     document.getElementById('tilt').classList.add('hidden');
     video.preload = 'auto';
@@ -1947,7 +1982,7 @@ async function frameMask() {   // 今のコマの人の形の切り抜き（第1
   } catch (e) { return null; }
 }
 const GRF_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn', 'recBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdBtn', 'spdRel', 'spdPlate', 'spdClear'];
 function setGrfUI(on) {
   GRF_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   const b = document.getElementById('grfBtn'); b.textContent = on ? '解析をやめる' : '床反力を解析'; b.classList.toggle('on', on);
@@ -1966,6 +2001,7 @@ async function runGrf() {
     await seekWait(0);
     let fps = await detectFps(), fpsNote = '';
     if (!fps) { fps = 30; fpsNote = 'コマ数を確かめられなかったため、1秒30コマとして計算しました。'; }
+    FRAME = 1 / fps; if (!spd.fps) { spd.fps = fps; spd.fpsNote = fpsNote ? '確かめられなかったため30として計算' : ''; }   // 第26版：1コマ送りもその動画の1コマに
     const dur = video.duration, n = Math.floor(dur * fps);
     if (!isFinite(dur) || n < fps) throw new Error('動画が短すぎます（1秒以上必要です）');
     const w = video.videoWidth, h = video.videoHeight, ys = new Array(n).fill(null), feet = new Array(n).fill(null), wrY = new Array(n).fill(null), shY = new Array(n).fill(null);   // feet：両足の一番下の点の高さ（第22版）
@@ -2203,11 +2239,64 @@ function renderGrf() {
 document.getElementById('grfBtn').onclick = () => { runGrf(); };
 document.getElementById('weightIn').addEventListener('input', () => { renderGrf(); if (frozen) makeShot(); });
 document.getElementById('loadIn').addEventListener('input', () => { renderGrf(); if (frozen) makeShot(); });
+// ===== 第26版：球速測定（コマを選んで、距離÷時間） =====
+// リリースのコマ（ボールが手から離れたコマ）と、ホームベースを通ったコマを選ぶ。時間＝コマの時刻の差÷スローの倍率。
+// スローの倍率：iPadのスロー動画は、書き出し方によって「1秒120（240）コマのまま」か「スローに引き伸ばした1秒30コマ前後」になる。
+// 選んだ撮影の種類のコマ数より、確かめた動画のコマ数が少ないときは、引き伸ばされているとみなし、その比を倍率にする（当ページの判断）
+const spd = { open: false, fps: null, rel: null, plate: null, busy: false };
+function spdFactor() { const k = +document.getElementById('spdKind').value; return (k > 1 && spd.fps && spd.fps < k * 0.8) ? k / spd.fps : 1; }
+function spdDist() { const v = parseFloat(document.getElementById('spdDist').value); return v > 0 && v <= 40 ? v : null; }
+function spdResult() {
+  if (spd.rel === null || spd.plate === null || !spdDist()) return null;
+  const f = spdFactor(), dt = (spd.plate - spd.rel) / f;
+  if (!(dt > 0)) return { err: '②は①より後のコマを選んでください' };
+  const d = spdDist(), v = d / dt, fr = 1 / ((spd.fps || 30) * f);   // 1コマの実際の時間
+  return { v, dt, frames: Math.round((spd.plate - spd.rel) * (spd.fps || 30)), lo: d / (dt + fr), hi: dt > fr ? d / (dt - fr) : null, f };
+}
+function spdLines() {
+  const r = spdResult(), t = [];
+  if (!r) {
+    t.push(spd.rel === null ? '①ボールが手から離れたコマで「① リリースのコマ」を押してください' : `①リリース：${spd.rel.toFixed(3)}秒。②ボールがホームベースを通ったコマで「②」を押してください`);
+  } else if (r.err) t.push(r.err);
+  else {
+    t.push(`球速：${(r.v * 3.6).toFixed(1)}km/h（${(r.v * 2.23694).toFixed(1)}mph）`);
+    t.push(`時間：${r.dt.toFixed(3)}秒（${r.frames}コマ${r.f > 1 ? '、スロー' + r.f.toFixed(0) + '倍として計算' : ''}）・距離：${spdDist()}m`);
+    t.push(`1コマずれたときの幅：${(r.lo * 3.6).toFixed(1)}〜${r.hi ? (r.hi * 3.6).toFixed(1) : '—'}km/h`);
+  }
+  t.push(`動画：1秒${spd.fps || '—'}コマ${spd.fpsNote ? '（' + spd.fpsNote + '）' : ''}`);
+  return t;
+}
+function renderSpd() {
+  const box = document.getElementById('spdBox'), show = spd.open && fileMode;
+  box.classList.toggle('hidden', !show); document.getElementById('spdBtn').classList.toggle('on', show);
+  if (!show) return;
+  document.getElementById('spdText').innerHTML = spdLines().map((t, i) => `<div${i === 0 && spdResult() && !spdResult().err ? ' style="font-size:20px;font-weight:700"' : ''}>${t}</div>`).join('') +
+    '<div class="note">距離÷時間で出す平均の速さです。レーダーやラプソードの球速（リリース直後の速さ）は、空気の抵抗で減る前の速さなので、これより大きく出ます。距離は「リリースした位置からホームベースまで」を入れてください（18.44mは投手板からホームベースまでの距離です）。投げる方向に対して真横から、カメラを固定して撮ってください。</div>';
+}
+document.getElementById('spdBtn').onclick = async () => {
+  if (!fileMode || spd.busy || grfBusy || rec) return;
+  if (spd.open) { spd.open = false; renderSpd(); if (frozen) makeShot(); return; }
+  spd.open = true; renderSpd();
+  if (!spd.fps) {   // コマ数を確かめ、1コマ送りをその動画の1コマにする
+    spd.busy = true; const keep = video.currentTime; statusEl.textContent = '球速測定：動画のコマ数を確かめています…';
+    try { const f = await detectFps(); spd.fps = f || 30; spd.fpsNote = f ? '' : '確かめられなかったため30として計算'; } finally { spd.busy = false; }
+    FRAME = 1 / spd.fps;
+    try { await seekWait(keep); } catch (e) {}
+    statusEl.textContent = `球速測定：1コマ送りを、この動画の1コマ（1/${spd.fps}秒）にしました。`; recMsgHold = true;
+    renderSpd();
+  }
+};
+document.getElementById('spdRel').onclick = () => { spd.rel = video.currentTime; spd.plate = null; renderSpd(); if (frozen) makeShot(); };
+document.getElementById('spdPlate').onclick = () => { if (spd.rel === null) return; spd.plate = video.currentTime; renderSpd(); if (frozen) makeShot(); };
+document.getElementById('spdClear').onclick = () => { spd.rel = null; spd.plate = null; renderSpd(); if (frozen) makeShot(); };
+['spdKind', 'spdDist'].forEach(id => document.getElementById(id).addEventListener('input', () => { renderSpd(); if (frozen) makeShot(); }));
+document.getElementById('spdKind').addEventListener('change', () => { renderSpd(); if (frozen) makeShot(); });
+function spdReset() { spd.open = false; spd.fps = null; spd.fpsNote = ''; spd.rel = null; spd.plate = null; FRAME = 1 / 30; renderSpd(); }   // 新しい動画・カメラに戻るとき
 // ===== 第15版：解析の様子を録画する =====
 const recBtn = document.getElementById('recBtn'), vidSaveBtn = document.getElementById('vidSaveBtn');
 let rec = null, recBlob = null, recName = '', recMsgHold = false;   // recMsgHold：録画後の案内を、次の操作まで消さない
 const REC_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdBtn', 'spdRel', 'spdPlate', 'spdClear', 'spdKind', 'spdDist'];
 function setRecUI(on) {   // 録画のあいだは、表の形や再生位置が変わる操作をできなくする
   REC_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   recBtn.textContent = on ? '録画停止' : '録画開始'; recBtn.classList.toggle('on', on);
