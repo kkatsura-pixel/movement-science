@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第29版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第30版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -70,7 +70,9 @@
      第27版での変更：スイングスピード測定（手首の動きから手の速さ）を追加。
      第28版での変更：スイングスピード測定を外した（球速測定に比べて精度が低く、裏付けもないため）。中身は第26版と同じ。
      第29版での変更：「測定の種類」に「歩行（異常歩行の特徴）」を追加。横から・正面（または後ろ）から・継ぎ足歩行の動画を読み込み「歩行を解析」で、
-                   12種類の異常歩行に見られる特徴を、臨床の評価表（G.A.I.T.・旧版UPDRS・SARA）と研究の値で判定し、状態の解説と一緒に出す。 -->
+                   12種類の異常歩行に見られる特徴を、臨床の評価表（G.A.I.T.・旧版UPDRS・SARA）と研究の値で判定し、状態の解説と一緒に出す。
+     第30版での変更：歩行の結果は、当てはまる歩き方だけを、名前・どこがどうなっているか・解説で出す（専門知識のない人向け）。
+                   12種類すべての数値と基準は、画面の「くわしい数値と基準」を押したときだけ出す（保存画像には載せない）。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -237,7 +239,7 @@
         <div id="spdText"></div>
       </div>
       <div id="gaitBox" class="hidden">
-        <div class="grfHead">異常歩行の特徴（歩行・動画から推定）</div>
+        <div class="grfHead">歩き方のチェック結果</div>
         <div id="gaitText"></div>
         <button id="gaitClear">歩行の結果を消す</button>
       </div>
@@ -1582,7 +1584,7 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   const gOn = !!(grf && fileMode);           // 第21版：床反力のグラフ
   const sOn = !!(spd.open && fileMode);      // 第26版：球速測定
   const gtL = modeSel.value === 'gait' ? gaitImgLines() : [];   // 第29版：歩行
-  const lines = (gtL.length ? 1.5 + gaitWrapCount(gtL, Math.round(vh / 34), Math.round(vh * 1.25)) * 0.85 : 0) + (sOn ? 2 + spdLines().length : 0) + (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
+  const lines = (gtL.length ? 1.5 + gaitWrapCount(gtL, Math.round(vh / 34), Math.round(vh * 1.25)) * 1.0 : 0) + (sOn ? 2 + spdLines().length : 0) + (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
   const panelW = Math.round(vh * 1.25), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length + tr3.length) * fs * 1.24 + fs));
   const out = reuse || document.createElement('canvas');
   if (out.width !== vw + panelW || out.height !== outH) { out.width = vw + panelW; out.height = outH; }   // 大きさが同じなら作り直さない
@@ -1652,9 +1654,9 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   };
   const gaitSection = () => {   // 第29版：歩行（異常歩行の特徴）
     if (!gtL.length) return;
-    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText('異常歩行の特徴（歩行・動画から推定）', x0, y); y += lh * 0.9;
+    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText('歩き方のチェック結果', x0, y); y += lh * 0.9;
     const gw = panelW - fs * 2;
-    gtL.forEach(t => { c.font = F(fs * 0.75, /^\d+\. /.test(t)); c.fillStyle = /^　/.test(t) ? '#5b6658' : '#1d2a1a';
+    gtL.forEach(o => { const t = o.t; c.font = F(fs * (o.b ? 0.9 : o.s ? 0.7 : 0.8), !!o.b); c.fillStyle = o.b ? '#1e5aa8' : o.s ? '#5b6658' : '#1d2a1a';
       let line = '';
       for (const ch of t) { if (c.measureText(line + ch).width > gw && line) { c.fillText(line, x0, y); y += lh * 0.85; line = '　' + ch; } else line += ch; }
       if (line) { c.fillText(line, x0, y); y += lh * 0.85; } });
@@ -2342,7 +2344,7 @@ async function runGait() {
     const S = {}; GAIT_PTS.forEach(i => { S[i] = { x: lowpass(gFill(raw[i].x), fps, GAIT_FC), y: lowpass(gFill(raw[i].y), fps, GAIT_FC), v: raw[i].v }; });
     const r = gaitAnalyze(view, S, fps, n);
     gait[view] = Object.assign(r, { fps, n, miss, fpsNote, file: fileName });
-    statusEl.textContent = '歩行の解析が終わりました。右の「異常歩行の特徴」をご覧ください。';
+    statusEl.textContent = '歩行の解析が終わりました。右の「歩き方のチェック結果」をご覧ください。';
   } catch (e) {
     notify('歩行：' + (e && e.message ? e.message : e));
   } finally {
@@ -2559,7 +2561,7 @@ function gaitItems() {
 }
 function gaitWrapCount(L, fs, panelW) {   // 保存画像で折り返したときの行数（絵の高さを決めるため、実際の文字の幅で数える）
   const c = document.createElement('canvas').getContext('2d'), gw = panelW - fs * 2; let n = 0;
-  L.forEach(t => { c.font = `${/^\d+\. /.test(t) ? 'bold ' : ''}${Math.round(fs * 0.75)}px -apple-system, "Hiragino Sans", sans-serif`;
+  L.forEach(o => { const t = o.t; c.font = `${o.b ? 'bold ' : ''}${Math.round(fs * (o.b ? 0.9 : o.s ? 0.7 : 0.8))}px -apple-system, "Hiragino Sans", sans-serif`;
     let line = ''; for (const ch of t) { if (c.measureText(line + ch).width > gw && line) { n++; line = '　' + ch; } else line += ch; } if (line) n++; });
   return n;
 }
@@ -2569,21 +2571,57 @@ function gaitSrcLines() {
     return g ? `${nm}：${g.file}（1秒${g.fps}コマ・着地 左${g.ev.L.hs.length}回／右${g.ev.R.hs.length}回・読み取れないコマ${g.miss}）${g.fpsNote ? '（' + g.fpsNote + '）' : ''}${k === 'side' && g.sides.L.vis !== null && g.sides.R.vis !== null ? `　奥側の脚（${g.sides.L.vis < g.sides.R.vis ? '左' : '右'}）は点が隠れやすく、精度が下がります` : ''}` : `${nm}：未解析`; });
 }
 const GAIT_NOTE = '1台のカメラの動画から点の位置で推定した値で、診断ではありません。正面の骨盤・体幹の角度は、2Dの動画での精度が研究でまちまちです。カメラは水平に固定してください。';
+// ===== 第30版：当てはまる歩き方だけを、わかりやすく出す =====
+function gaitSummary() {
+  const S = gait.side, Fr = gait.front, hits = [], pend = { side: [], front: [] }, J = GAIT_JP, O = GAIT_OPP;
+  const add = (k, name, lines) => { if (lines.length) hits.push({ k, name, lines, expl: GAIT_EXPL[k] }); };
+  const sd = (G, fn) => ['L', 'R'].map(f => G && G.sides[f] && G.sides[f].n ? fn(G.sides[f], f) : null).filter(Boolean);
+  if (Fr) {
+    add('tr', 'トレンデレンブルグ歩行', sd(Fr, (s, f) => s.drop > 4 ? `${J[f]}脚で立つ時に、反対側（${J[O[f]]}）の骨盤が下がっています（${s.drop > 8 ? '強い' : '軽度'}）` : null));
+    const L = Fr.sides.L, R = Fr.sides.R, rom = gMed([L.leanRom, R.leanRom]), pk = Math.max(L.leanPeak || 0, R.leanPeak || 0);
+    const tw = ['L', 'R'].filter(f => Fr.sides[f].leanSS !== null && Fr.sides[f].leanSS > 0);
+    if (rom !== null && rom > 7.5) add('du', 'デュシェンヌ歩行', [`片脚で立つ時に、上半身が立っている脚の側へ傾いています（${pk >= 30 ? '著明' : '中等度'}${tw.length ? '・' + tw.map(f => J[f]).join('と') + '脚で立つ時' : ''}）`]);
+    if ((L.drop > 4 && R.drop > 4) || (rom > 7.5 && tw.length === 2)) add('wa', '動揺性歩行', ['歩くたびに、体が左右に揺れています']);
+    add('ci', 'ぶん回し歩行', sd(Fr, (s, f) => s.abdSwing > 13.9 ? `${J[f]}脚を前に出す時に、脚が外側へ回っています` : null));
+  } else pend.front.push('トレンデレンブルグ歩行', 'デュシェンヌ歩行', '動揺性歩行', 'ぶん回し歩行');
+  const G = Fr || S;
+  if (G) { const a = G.sides.L.stanceT, b = G.sides.R.stanceT;
+    if (a && b && Math.max(a, b) / Math.min(a, b) > 1.05) add('an', '疼痛回避歩行', [`${J[a < b ? 'L' : 'R']}脚で体重を支える時間が、反対の脚より短くなっています`]); }
+  if (S) {
+    add('st', '鶏歩（下垂足）', sd(S, (s, f) => s.hipSwing > 35 && s.pfSwingMin > 0 ? `${J[f]}脚を前に出す時に、つま先が下がったまま、膝を高く上げています` : null));
+    add('va', '伸び上がり歩行', sd(S, (s, f) => s.earlyOf && s.earlyN * 2 > s.earlyOf ? `${J[f]}脚で立つ時に、踵が早く浮いています` : null));
+    add('gm', '大殿筋歩行', sd(S, (s, f) => s.backLR > 5 ? `${J[f]}脚が着いた直後に、上半身が後ろへ反っています（${s.backLR >= 30 ? '著明' : '中等度'}）` : null));
+    add('re', '反張膝歩行', sd(S, (s, f) => s.minFlex !== null && (s.minFlex < 0 || (s.maxFlexSS !== null && s.maxFlexSS < 5)) ? `${J[f]}膝が、体重がかかる時に${s.minFlex < 0 ? '後ろへ反りすぎています' : '伸び切ったままです'}（${s.minFlex < -15 ? '強い' : s.minFlex < 0 ? '中等度' : '軽度'}）` : null));
+    add('cr', 'かがみ歩行', sd(S, (s, f) => s.minFlex !== null && s.minFlex >= 5 ? `${J[f]}膝が、体重がかかっている間、曲がったままです（${s.minFlex >= 30 ? '強い' : s.minFlex > 15 ? '中等度' : '軽度'}）` : null));
+    if (S.strideLeg !== null && S.strideLeg < 1.3) add('pa', 'パーキンソン様歩行', ['歩幅が小さくなっています']);
+    if (S.stepCV !== null && S.stepCV > 11.5) add('at', '失調性歩行', ['一歩ごとの歩幅がばらついています']);
+  } else pend.side.push('鶏歩（下垂足）', '伸び上がり歩行', '大殿筋歩行', '反張膝歩行', 'かがみ歩行', 'パーキンソン様歩行', '失調性歩行');
+  if (!G) pend.side.push('疼痛回避歩行');
+  return { hits, pend };
+}
+function gaitPlainLines() {   // 画面と保存画像の、わかりやすい表示
+  const { hits, pend } = gaitSummary(), L = [];
+  if (hits.length) {
+    L.push({ t: `当てはまる歩き方：${hits.length}つ`, b: 1 });
+    hits.forEach((h, i) => { L.push({ t: `${i + 1}. ${h.name}`, b: 1 }); h.lines.forEach(x => L.push({ t: '・' + x })); L.push({ t: h.expl, s: 1 }); });
+  } else L.push({ t: '当てはまる歩き方は見つかりませんでした', b: 1 });
+  if (pend.side.length) L.push({ t: `まだ確認していない歩き方が${pend.side.length}つあります（横から撮った動画で確認できます）`, s: 1 });
+  if (pend.front.length) L.push({ t: `まだ確認していない歩き方が${pend.front.length}つあります（正面または後ろから撮った動画で確認できます）`, s: 1 });
+  L.push({ t: 'カメラの映像から推定した結果で、診断ではありません。', s: 1 });
+  return L;
+}
 function renderGait() {
   const box = document.getElementById('gaitBox'), show = modeSel.value === 'gait';
   box.classList.toggle('hidden', !show); if (!show) return;
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  document.getElementById('gaitText').innerHTML = !gaitAny() ? '<div>動画を読み込み、「測定」で撮り方（横から／正面から／継ぎ足歩行）を選んで「歩行を解析」を押してください。3本とも解析すると、12種類すべてを判定できます。</div>'
-    : gaitSrcLines().map(t => `<div>${esc(t)}</div>`).join('') +
-      gaitItems().map((it, i) => `<div class="gi"><div class="gr">${i + 1}. ${it.name}に見られる特徴</div><div>${esc(it.res)}</div><div class="note">${esc(it.crit)}</div><div class="note">解説：${esc(it.expl)}</div></div>`).join('') +
-      `<div class="note">${GAIT_NOTE}</div>`;
+  const plain = gaitPlainLines().map(x => x.b ? `<div class="gr">${esc(x.t)}</div>` : x.s ? `<div class="note">${esc(x.t)}</div>` : `<div>${esc(x.t)}</div>`).join('');
+  document.getElementById('gaitText').innerHTML = !gaitAny() ? '<div>動画を読み込み、「測定」で撮り方（横から／正面から）を選んで「歩行を解析」を押してください。横からと正面（または後ろ）からの2本で、12種類すべてを確認できます。</div>'
+    : plain + '<details class="note"><summary>くわしい数値と基準</summary>' + gaitSrcLines().map(t => `<div>${esc(t)}</div>`).join('') +
+      gaitItems().map((it, i) => `<div class="gi"><div class="gr">${i + 1}. ${it.name}</div><div>${esc(it.res)}</div><div class="note">${esc(it.crit)}</div></div>`).join('') +
+      `<div class="note">${GAIT_NOTE}</div></details>`;
 }
-function gaitImgLines() {   // 保存画像に載せる行
-  if (!gaitAny()) return [];
-  const L = gaitSrcLines();
-  gaitItems().forEach((it, i) => L.push(`${i + 1}. ${it.name}に見られる特徴：${it.res}`, `　${it.crit}`, `　解説：${it.expl}`));
-  L.push(GAIT_NOTE);
-  return L;
+function gaitImgLines() {   // 保存画像に載せる行（わかりやすい表示だけ）
+  return gaitAny() ? gaitPlainLines() : [];
 }
 document.getElementById('gaitBtn').onclick = () => { runGait(); };
 document.getElementById('gaitClear').onclick = () => { if (gaitBusy) return; gait.side = gait.front = gait.tandem = null; renderGait(); if (frozen) makeShot(); };
