@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第30版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第31版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -72,7 +72,10 @@
      第29版での変更：「測定の種類」に「歩行（異常歩行の特徴）」を追加。横から・正面（または後ろ）から・継ぎ足歩行の動画を読み込み「歩行を解析」で、
                    12種類の異常歩行に見られる特徴を、臨床の評価表（G.A.I.T.・旧版UPDRS・SARA）と研究の値で判定し、状態の解説と一緒に出す。
      第30版での変更：歩行の結果は、当てはまる歩き方だけを、名前・どこがどうなっているか・解説で出す（専門知識のない人向け）。
-                   12種類すべての数値と基準は、画面の「くわしい数値と基準」を押したときだけ出す（保存画像には載せない）。 -->
+                   12種類すべての数値と基準は、画面の「くわしい数値と基準」を押したときだけ出す（保存画像には載せない）。
+     第31版での変更：人物の選び方（すべての測定で共通）。AIに最大3人まで候補を出させ、人の形でないもの（体の長さの比が人としてありえない・点が不確か）を必ず外し、
+                   残りから人らしいもの（大きく写り、点が確か、前のコマに近い）を選ぶ。違うものが選ばれたら、測りたい人をタップすると切り替わる（案内を表示）。
+                   タップで外したもの（背景の機械など）は、その動画・カメラの間は選ばない。床反力・歩行の解析、背中の輪郭も同じ選び方を使う。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -93,6 +96,7 @@
   #spdText { font-size:14px; line-height:1.6; font-variant-numeric: tabular-nums; }
   #grfBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
   #grfBox .grfHead { font-size:14px; font-weight:700; color:var(--ink); margin-bottom:4px; }
+  #pickHint { font-size:14px; color:var(--sub); margin:-4px 0 8px; }
   #gaitBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
   #gaitText { font-size:14px; line-height:1.6; font-variant-numeric: tabular-nums; }
   #gaitText .gi { margin:8px 0; padding-top:6px; border-top:1px solid var(--line); }
@@ -211,6 +215,7 @@
     <button id="camBackBtn">カメラに戻る</button>
   </div>
   <div id="status">「カメラを開始」を押してください。</div>
+  <div id="pickHint" class="hidden">測りたい人とは別のもの（ほかの人や機械など）に骨格の線が出ているときは、測りたい人をタップすると切り替わります</div>
   <div class="layout">
     <div class="stage" id="stage">
       <video id="video" playsinline muted></video>
@@ -1230,7 +1235,7 @@ async function loadSegModel() {   // 人の形の切り抜き用（撮影した1
   if (segLandmarker && segKind === kind) return;
   await ensureVision();
   if (segLandmarker) { segLandmarker.close(); segLandmarker = null; }
-  segLandmarker = await createWithFallback(window.__mp.PoseLandmarker, MODELS[kind], { numPoses: 1, runningMode: 'IMAGE', outputSegmentationMasks: true });
+  segLandmarker = await createWithFallback(window.__mp.PoseLandmarker, MODELS[kind], { numPoses: 3, runningMode: 'IMAGE', outputSegmentationMasks: true });
   segKind = kind;
 }
 async function makeBackPoints(kind) {   // kind：'axis' のときは胴の線に沿って輪郭を取る（静的姿勢（横）以外）
@@ -1241,7 +1246,7 @@ async function makeBackPoints(kind) {   // kind：'axis' のときは胴の線�
     const fc = document.createElement('canvas'); fc.width = w; fc.height = h;
     fc.getContext('2d').drawImage(video, 0, 0, w, h);
     const r = segLandmarker.detect(fc);
-    const m = r && r.segmentationMasks && r.segmentationMasks[0];
+    const m = r && r.segmentationMasks && r.segmentationMasks[segIdx(r)];
     if (m) mask = { data: Float32Array.from(m.getAsFloat32Array()), w: m.width, h: m.height };
     if (r && r.segmentationMasks) r.segmentationMasks.forEach(x => { try { x.close(); } catch (e) {} });
   } catch (e) { mask = null; }
@@ -1405,7 +1410,7 @@ async function loadModel(kind) {
   statusEl.textContent = '準備中…（初回は数秒かかります）';
   await ensureVision();
   if (landmarker) { landmarker.close(); landmarker = null; }
-  landmarker = await createWithFallback(window.__mp.PoseLandmarker, MODELS[kind], { numPoses: 1 });
+  landmarker = await createWithFallback(window.__mp.PoseLandmarker, MODELS[kind], { numPoses: 3 });   // 第31版：人物の候補を最大3人まで出させ、その中から選ぶ
 }
 async function loadHandModel() {
   statusEl.textContent = '手の読み取りを準備中…';
@@ -1507,10 +1512,10 @@ function loop() {
     lastTime = video.currentTime;
     const now = performance.now(), w = video.videoWidth, h = video.videoHeight;
     const res = landmarker.detectForVideo(video, now);
-    const lm = res.landmarks && res.landmarks[0];
+    const pk = pickPose(res, w, h), lm = pk ? pk.lm : null;   // 第31版：候補から人物を選ぶ
     lastLm = lm || null;
     const N = smoothN();
-    lastWorld = (res.worldLandmarks && res.worldLandmarks[0]) || null;   // 第20版：3Dの点
+    lastWorld = pk ? pk.world : null;   // 第20版：3Dの点
     if (t3On) { last3D = sm3D.push(lm ? compute3D(lastWorld, lm) : null, N); stat3D = updStats(stat3D, sm3DSure.push(lm ? compute3D(lastWorld, lm, SURE_VIS) : null, N)); }
     else { last3D = null; sm3D.clear(); sm3DSure.clear(); }
     lastRes = smBody.push(lm ? computeAll(lm, w, h) : null, N);
@@ -1536,6 +1541,7 @@ function loop() {
     else if (!counting && !recMsgHold) statusEl.textContent = (fileMode ? '動画：' : '') + (lm ? '読み取り中' : '体が映っていません');
   }
   if (fileMode) { updVidBar(); if (grf) renderGrf(); }
+  pickHintSync();
   if (rec) {
     try { drawRec(); }
     catch (e) {   // 第23版：録画中に絵を作れなくなったら、録画を止めてボタンを戻す（それまでの録画は保存できる）
@@ -1547,6 +1553,77 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
+
+// ===== 第31版：人物の選び方（すべての測定で共通） =====
+// ①人の形でないものは必ず外す（体の長さの比が人としてありえない、点が不確か）。区切りは当ページの判断（体の部位の長さの比は de Leva 1996 の値から大きく外れないこと）
+// ②残りから、人らしいもの（大きく写る×点が確か、前のコマに近いものを優先）を選ぶ
+// ③ずれていたら、映像の人物をタップで選び直す。タップで外したものは、その動画・カメラの間は選ばない
+let lastCands = [], pickTarget = null, pickPrev = null, pickExclude = [];
+function poseCenter(lm) { const a = [11, 12, 23, 24].filter(i => lm[i]); return a.length ? { x: a.reduce((t, i) => t + lm[i].x, 0) / a.length, y: a.reduce((t, i) => t + lm[i].y, 0) / a.length } : null; }
+function poseBox(lm) { const a = [0, 11, 12, 15, 16, 23, 24, 27, 28].filter(i => lm[i]); const xs = a.map(i => lm[i].x), ys = a.map(i => lm[i].y);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; }
+function poseOk(lm, w, h) {   // 見えている部分だけで確かめる（上半身だけ・横向きで奥が隠れているときも外さない）
+  if (!lm || lm.length < 33) return false;
+  const V = (i) => lm[i].visibility || 0, ok = (...ids) => ids.every(i => V(i) >= 0.5);
+  if (Math.max(V(11), V(12)) < 0.5) return false;   // 肩が見えない（点が不確か）
+  const P = (i) => ({ x: lm[i].x * w, y: lm[i].y * h }), d = (a, b) => Math.hypot(P(a).x - P(b).x, P(a).y - P(b).y);
+  if (Math.max(V(23), V(24)) < 0.5) return true;     // 腰から下が映っていないときは、比を確かめない
+  const sm = { x: (P(11).x + P(12).x) / 2, y: (P(11).y + P(12).y) / 2 }, hm = { x: (P(23).x + P(24).x) / 2, y: (P(23).y + P(24).y) / 2 };
+  const torso = Math.hypot(sm.x - hm.x, sm.y - hm.y); if (torso < 5) return false;
+  const seg = (pairs) => Math.max(0, ...pairs.filter(([a, b]) => ok(a, b)).map(([a, b]) => d(a, b)));
+  const thigh = seg([[23, 25], [24, 26]]), shank = seg([[25, 27], [26, 28]]), arm = seg([[11, 13], [12, 14]]);
+  if (thigh / torso > 2 || shank / torso > 2 || arm / torso > 1.6) return false;   // 脚・腕が胴に比べて長すぎる
+  if (ok(23, 24) && d(23, 24) / torso > 1.2) return false;                         // 骨盤の幅が広すぎる
+  if (ok(11, 12) && d(11, 12) / torso > 1.8) return false;                         // 肩幅が広すぎる
+  if (V(0) >= 0.5) { const hd = Math.hypot(P(0).x - sm.x, P(0).y - sm.y) / torso; if (hd < 0.1 || hd > 1.5) return false; }   // 頭の位置がおかしい
+  return true;
+}
+function pickPose(res, w, h, analysis) {
+  const L = (res && res.landmarks) || [], Wd = (res && res.worldLandmarks) || [];
+  const near = (c, p, r) => c && p && Math.hypot(c.x - p.x, c.y - p.y) < r;
+  const c = L.map((lm, i) => ({ lm, world: Wd[i] || null, c: poseCenter(lm) }))
+             .filter(o => poseOk(o.lm, w, h) && !pickExclude.some(e => near(o.c, e, 0.08)));
+  if (!analysis) lastCands = c;
+  if (!c.length) return null;
+  const tgt = analysis ? null : pickTarget;
+  let best = null, bs = -Infinity;
+  c.forEach(o => {
+    let sc;
+    if (tgt) sc = -Math.hypot(o.c.x - tgt.x, o.c.y - tgt.y);
+    else { const b = poseBox(o.lm), K = [11, 12, 23, 24, 25, 26, 27, 28], v = K.reduce((t, i) => t + (o.lm[i].visibility || 0), 0) / K.length;
+           sc = (b.x1 - b.x0) * (b.y1 - b.y0) * v * (near(o.c, pickPrev, 0.15) ? 1.5 : 1); }
+    if (sc > bs) { bs = sc; best = o; }
+  });
+  pickPrev = best.c; if (tgt) pickTarget = best.c;
+  return best;
+}
+function segIdx(r) {   // 人の形の切り抜き：選んだ人物に一番近いもの
+  const L = (r && r.landmarks) || [], c0 = lastLm ? poseCenter(lastLm) : null; if (!c0 || L.length < 2) return 0;
+  let bi = 0, bd = Infinity; L.forEach((lm, i) => { const c = poseCenter(lm); if (c) { const d = Math.hypot(c.x - c0.x, c.y - c0.y); if (d < bd) { bd = d; bi = i; } } }); return bi;
+}
+function pickReset() { pickTarget = null; pickPrev = null; pickExclude = []; lastCands = []; pickHintSync(); }
+function pickHintSync() {
+  const el = document.getElementById('pickHint'); if (!el) return;
+  const show = !!lastLm && !frozen;
+  el.classList.toggle('hidden', !show);
+  const t = '測りたい人とは別のもの（ほかの人や機械など）に骨格の線が出ているときは、測りたい人をタップすると切り替わります';
+  if (el.textContent !== t) el.textContent = t;
+}
+canvas.addEventListener('click', (e) => {
+  if (drag || rec || grfBusy || gaitBusy) return;
+  if (frozen) return;   // 撮影後は点の修正に使う（人物の選び直しは「再開する」の後）
+  if (!landmarker) return;
+  const q = canvasPoint(e), x = q.x / canvas.width, y = q.y / canvas.height;
+  let best = null, bd = Infinity;
+  const all = lastCands.length ? lastCands : [];
+  all.forEach(o => { const b = poseBox(o.lm), m = 0.05, inside = x >= b.x0 - m && x <= b.x1 + m && y >= b.y0 - m && y <= b.y1 + m;
+    const dd = Math.hypot(o.c.x - x, o.c.y - y) - (inside ? 1 : 0); if (dd < bd) { bd = dd; best = o; } });
+  if (!best || bd > 0.25) { notify('タップした場所に人物が見つかりませんでした。人物の体の上をタップしてください'); recMsgHold = true; return; }
+  if (pickPrev && Math.hypot(pickPrev.x - best.c.x, pickPrev.y - best.c.y) > 0.1) pickExclude.push({ ...pickPrev });   // それまで選んでいたもの（背景の機械など）は外す
+  pickTarget = best.c; pickPrev = best.c;
+  clearSmoothing(); resetStats(); lastTime = -1;   // 選び直した人物で、このコマから測り直す
+  notify('タップした人物を測ります'); recMsgHold = true;
+});
 // ===== 撮影・保存 =====
 function stamp() {
   const d = new Date(), z = (n) => String(n).padStart(2, '0');
@@ -1895,6 +1972,7 @@ function exitFile() {   // 動画をやめる（カメラに戻る前に呼ぶ�
   if (rec) stopRec();
   recBlob = null; vidSaveBtn.classList.add('hidden');
   grfStop = true; grf = null; renderGrf();   // 第21版
+  pickReset();   // 第31版
   gaitStop = true;   // 第29版：歩行の結果は消さない（横・正面・継ぎ足の動画を順に読み込むため）
   spdReset();   // 第26版
 }
@@ -1920,7 +1998,7 @@ fileIn.onchange = async () => {
     video.srcObject = null;
     if (fileUrl) URL.revokeObjectURL(fileUrl);
     fileUrl = URL.createObjectURL(f); fileName = f.name || '動画'; fileMode = true;
-    recBlob = null; vidSaveBtn.classList.add('hidden'); recMsgHold = false; grf = null; renderGrf(); spdReset();   // 第21版：前の動画の床反力は消す／第26版：球速も
+    recBlob = null; vidSaveBtn.classList.add('hidden'); recMsgHold = false; grf = null; renderGrf(); spdReset(); pickReset();   // 第21版：前の動画の床反力は消す／第26版：球速も
     video.classList.remove('mirror'); canvas.classList.remove('mirror');
     document.getElementById('tilt').classList.add('hidden');
     video.preload = 'auto';
@@ -2014,7 +2092,7 @@ async function frameMask() {   // 今のコマの人の形の切り抜き（第1
     await loadSegModel();
     const w = video.videoWidth, h = video.videoHeight, fc = document.createElement('canvas'); fc.width = w; fc.height = h;
     fc.getContext('2d').drawImage(video, 0, 0, w, h);
-    const r = segLandmarker.detect(fc), m = r && r.segmentationMasks && r.segmentationMasks[0];
+    const r = segLandmarker.detect(fc), m = r && r.segmentationMasks && r.segmentationMasks[segIdx(r)];
     const mask = m ? { data: Float32Array.from(m.getAsFloat32Array()), w: m.width, h: m.height } : null;
     if (r && r.segmentationMasks) r.segmentationMasks.forEach(x => { try { x.close(); } catch (e) {} });
     return mask;
@@ -2033,7 +2111,7 @@ async function runGrf() {
   if (frozen) { notify('床反力：「再開する」を押してから解析してください'); return; }
   if (rec) return;
   if (!heightCm() || !weightKg()) { notify('床反力：身長と体重を入れてから解析してください'); return; }
-  grfBusy = true; grfStop = false; grf = null; setGrfUI(true); pauseVid(); renderGrf();
+  grfBusy = true; grfStop = false; grf = null; setGrfUI(true); pauseVid(); renderGrf(); pickPrev = null;
   const keepT = video.currentTime;
   try {
     statusEl.textContent = '床反力：動画のコマ数を確かめています…';
@@ -2049,7 +2127,7 @@ async function runGrf() {
       if (grfStop) throw new Error('解析をやめました');
       await seekWait((k + 0.5) / fps);
       const res = landmarker.detectForVideo(video, performance.now());
-      const lm = res.landmarks && res.landmarks[0];
+      const pk = pickPose(res, w, h, true), lm = pk ? pk.lm : null;   // 第31版
       lastLm = lm || null; lastRes = lm ? computeAll(lm, w, h) : null;
       const c = lm ? comPoint(lm, w, h) : null; ys[k] = c ? c.y : null;
       if (lm) { const fy = [27, 28, 29, 30, 31, 32].filter(i => lm[i]).map(i => lm[i].y * h); feet[k] = fy.length ? Math.max(...fy) : null;
@@ -2318,7 +2396,7 @@ async function runGait() {
   if (!fileMode || !landmarker || rec || grfBusy) return;
   if (frozen) { notify('歩行：「再開する」を押してから解析してください'); return; }
   const view = { gaitSide: 'side', gaitFront: 'front', gaitTandem: 'tandem' }[subSel.value]; if (!view) return;
-  gaitBusy = true; gaitStop = false; setGaitUI(true); pauseVid();
+  gaitBusy = true; gaitStop = false; setGaitUI(true); pauseVid(); pickPrev = null;
   const keepT = video.currentTime;
   try {
     statusEl.textContent = '歩行：動画のコマ数を確かめています…';
@@ -2335,7 +2413,7 @@ async function runGait() {
       if (gaitStop) throw new Error('解析をやめました');
       await seekWait((k + 0.5) / fps);
       const res = landmarker.detectForVideo(video, performance.now());
-      const lm = res.landmarks && res.landmarks[0];
+      const pk = pickPose(res, w, h, true), lm = pk ? pk.lm : null;   // 第31版
       lastLm = lm || null; lastRes = lm ? computeAll(lm, w, h) : null;
       if (!lm) miss++; else GAIT_PTS.forEach(i => { if (lm[i]) { raw[i].x[k] = lm[i].x * w; raw[i].y[k] = lm[i].y * h; raw[i].v[k] = lm[i].visibility || 0; } });
       if (k % 3 === 0 || k === n - 1) { drawPose(lastLm, null, null); updVidBar(); statusEl.textContent = `歩行を解析中… ${Math.round((k + 1) / n * 100)}%（「解析をやめる」で中止）`; }
