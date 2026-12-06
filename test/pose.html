@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
-<!-- 試験用ページ 第28版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
+<!-- 試験用ページ 第29版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
      第2版での変更：「撮影」ボタンとタイマー（なし／3秒／6秒／10秒）を追加。撮影した画面を画像で保存できるようにした。
      第3版での変更：膝の内外反、つま先の向き、肩の外旋・内旋、股関節の外旋・内旋、首の横の傾き、頭の傾き、左右の差を追加。
                    「手も測る」の切り替えを追加（MediaPipe Hand Landmarker で指の関節と手首を測る。普段は切っておく）。
@@ -68,7 +68,9 @@
                    リリースのコマとホームベースを通ったコマを押すと、距離÷時間で球速（平均の速さ）を出す。
                    スロー動画が「スローに書き出された動画」のときのため、撮影の種類（通常・スロー120・スロー240）を選べる。
      第27版での変更：スイングスピード測定（手首の動きから手の速さ）を追加。
-     第28版での変更：スイングスピード測定を外した（球速測定に比べて精度が低く、裏付けもないため）。中身は第26版と同じ。 -->
+     第28版での変更：スイングスピード測定を外した（球速測定に比べて精度が低く、裏付けもないため）。中身は第26版と同じ。
+     第29版での変更：「測定の種類」に「歩行（異常歩行の特徴）」を追加。横から・正面（または後ろ）から・継ぎ足歩行の動画を読み込み「歩行を解析」で、
+                   12種類の異常歩行に見られる特徴を、臨床の評価表（G.A.I.T.・旧版UPDRS・SARA）と研究の値で判定し、状態の解説と一緒に出す。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -89,6 +91,10 @@
   #spdText { font-size:14px; line-height:1.6; font-variant-numeric: tabular-nums; }
   #grfBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
   #grfBox .grfHead { font-size:14px; font-weight:700; color:var(--ink); margin-bottom:4px; }
+  #gaitBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
+  #gaitText { font-size:14px; line-height:1.6; font-variant-numeric: tabular-nums; }
+  #gaitText .gi { margin:8px 0; padding-top:6px; border-top:1px solid var(--line); }
+  #gaitText .gr { font-weight:700; }
   #grfCanvas { width:100%; height:auto; display:block; }
   #grfText { font-size:14px; line-height:1.6; margin-top:4px; font-variant-numeric: tabular-nums; }
   #loadIn { width:5.5em; font-size:16px; padding:8px; border:1px solid #c9cfc4; border-radius:8px; }
@@ -168,6 +174,7 @@
       <option value="rom">ROM</option>
       <option value="form">フォームチェック</option>
       <option value="fp">フォースプレート測定</option>
+      <option value="gait">歩行（異常歩行の特徴）</option>
     </select>
     <select id="subSel" aria-label="測定" class="hidden"></select>
     <label class="inlab">身長 <input type="number" id="heightIn" inputmode="decimal" min="100" max="230" step="0.1" placeholder="未入力"> cm</label>
@@ -196,6 +203,7 @@
     <span id="rateNote" class="hidden"></span>
     <button id="grfBtn">床反力を解析</button>
     <button id="spdBtn">球速測定</button>
+    <button id="gaitBtn" class="hidden">歩行を解析</button>
     <button id="recBtn" class="recb">録画開始</button>
     <button id="vidSaveBtn" class="hidden">ビデオを保存</button>
     <button id="camBackBtn">カメラに戻る</button>
@@ -227,6 +235,11 @@
           <button id="spdClear">やり直し</button>
         </div>
         <div id="spdText"></div>
+      </div>
+      <div id="gaitBox" class="hidden">
+        <div class="grfHead">異常歩行の特徴（歩行・動画から推定）</div>
+        <div id="gaitText"></div>
+        <button id="gaitClear">歩行の結果を消す</button>
       </div>
       <div id="grfBox" class="hidden">
         <div class="grfHead">フォースプレート測定（床反力・動画から推定）</div>
@@ -313,7 +326,8 @@
 // ===== 角度の計算（カメラなしでも確かめられるよう、ここだけ独立させる） =====
 const P = { NOSE:0, L_EYE:2, R_EYE:5, L_EAR:7, R_EAR:8, L_SH:11, R_SH:12, L_EL:13, R_EL:14, L_WR:15, R_WR:16,
   L_IDX:19, R_IDX:20, L_HIP:23, R_HIP:24, L_KN:25, R_KN:26, L_AN:27, R_AN:28, L_HEEL:29, R_HEEL:30, L_FT:31, R_FT:32 };
-let grf = null, grfBusy = false, grfStop = false;   // 第21版：床反力の解析結果・解析中か・やめる合図
+let grf = null, grfBusy = false, grfStop = false;
+let gaitBusy = false, gaitStop = false;   // 第29版：歩行の解析中か・やめる合図   // 第21版：床反力の解析結果・解析中か・やめる合図
 let t3On = false, lastWorld = null, last3D = null;   // 第20版：3Dの角度（最初は切）
 let comOn = false;   // 第19版：重心の表示（最初は切。表の計算より前に宣言しておく）
 const MIN_VIS = 0.5;
@@ -852,6 +866,15 @@ const FP_DEF = {
   fpSport: { name: 'スポーツ動作（汎用）', kind: 'sport', items: [['knee', '膝の屈曲', 'vis'], ['hip', '股関節の屈曲', 'vis'], ['trunkS', '体幹の前傾', 'vis']],
     guide: '全身が入るように撮ります。動画の最初は、まっすぐ立って止まってください' },
 };
+// ===== 第29版：歩行（異常歩行の特徴）の撮り方 =====
+const GAIT_DEF = {
+  gaitSide: { name: '歩行：横から', facing: 'side', items: [['kneeS', '膝の角度（＋曲がり／−伸びすぎ）', 'vis'], ['hip', '股関節', 'vis'], ['ankle', '足首', 'vis'], ['trunkS', '体幹の前傾', 'vis']],
+    guide: '横から全身を撮ります。カメラを腰の高さで水平に固定し、画面の端から端まで歩いてください（左右の脚を見るため、行きと帰りの2本を撮ると確かです）' },
+  gaitFront: { name: '歩行：正面（または後ろ）から', facing: 'front', items: [['pelvisTilt', '骨盤の高さの左右差', 'one'], ['trunk', '体幹の傾き', 'one']],
+    guide: '正面（または後ろ）から全身を撮ります。カメラを腰の高さで水平に固定し、床の上をカメラに向かって（または離れて）まっすぐ歩いてください（トレッドミルでは区切りを見つけられません）' },
+  gaitTandem: { name: '歩行：継ぎ足歩行（正面から）', facing: 'front', items: [['pelvisTilt', '骨盤の高さの左右差', 'one'], ['trunk', '体幹の傾き', 'one']],
+    guide: '正面から全身を撮ります。かかととつま先をつけて、一直線の上を10歩、カメラに向かって歩いてください' },
+};
 const modeSel = document.getElementById('modeSel'), subSel = document.getElementById('subSel');
 // 床反力の値を出す動き：フォースプレート測定で選んだ動き、またはフォームチェックのスクワット・デッドリフト。それ以外は null（どの動きでも出る値だけ）
 function fpKind() {
@@ -865,6 +888,7 @@ function currentMode() {
   if (m === 'fp') return FP_DEF[subSel.value] || null;
   if (m === 'rom') return ROM_DEF[subSel.value] || null;
   if (m === 'form') return FORM_DEF[subSel.value] || null;
+  if (m === 'gait') return GAIT_DEF[subSel.value] || null;
   return m === 'free' ? null : MODE_DEF[m];
 }
 // カメラ側に見えている体の側（横向きの測定用）
@@ -981,11 +1005,11 @@ function facingWarning(lm) {
   return null;
 }
 function fillSub() {
-  const m = modeSel.value, defs = m === 'rom' ? ROM_DEF : (m === 'form' ? FORM_DEF : m === 'fp' ? FP_DEF : null);
+  const m = modeSel.value, defs = m === 'rom' ? ROM_DEF : (m === 'form' ? FORM_DEF : m === 'fp' ? FP_DEF : m === 'gait' ? GAIT_DEF : null);
   subSel.classList.toggle('hidden', !defs);
   if (defs) subSel.innerHTML = Object.entries(defs).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
 }
-function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
+function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
 modeSel.onchange = () => { fillSub(); fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } renderMode(lastRes, lastHandRes, lastFaceRes); };
 subSel.onchange = () => { fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
 
@@ -1477,7 +1501,7 @@ function drawPose(lm, hands, face) {
 
 function loop() {
   if (!running) return;
-  if (!frozen && !grfBusy && landmarker && video.readyState >= 2 && video.currentTime !== lastTime) {   // 床反力の解析中は、解析の側で読み取る
+  if (!frozen && !grfBusy && !gaitBusy && landmarker && video.readyState >= 2 && video.currentTime !== lastTime) {   // 床反力の解析中は、解析の側で読み取る
     lastTime = video.currentTime;
     const now = performance.now(), w = video.videoWidth, h = video.videoHeight;
     const res = landmarker.detectForVideo(video, now);
@@ -1557,7 +1581,8 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   const tr3 = t3On ? t3Rows(last3D) : [];   // 第20版：3Dの角度
   const gOn = !!(grf && fileMode);           // 第21版：床反力のグラフ
   const sOn = !!(spd.open && fileMode);      // 第26版：球速測定
-  const lines = (sOn ? 2 + spdLines().length : 0) + (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
+  const gtL = modeSel.value === 'gait' ? gaitImgLines() : [];   // 第29版：歩行
+  const lines = (gtL.length ? 1.5 + gaitWrapCount(gtL, Math.round(vh / 34), Math.round(vh * 1.25)) * 0.85 : 0) + (sOn ? 2 + spdLines().length : 0) + (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
   const panelW = Math.round(vh * 1.25), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length + tr3.length) * fs * 1.24 + fs));
   const out = reuse || document.createElement('canvas');
   if (out.width !== vw + panelW || out.height !== outH) { out.width = vw + panelW; out.height = outH; }   // 大きさが同じなら作り直さない
@@ -1625,6 +1650,15 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
       if (line) { c.fillText(line, x0, y); y += lh * 0.9; }
     });
   };
+  const gaitSection = () => {   // 第29版：歩行（異常歩行の特徴）
+    if (!gtL.length) return;
+    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText('異常歩行の特徴（歩行・動画から推定）', x0, y); y += lh * 0.9;
+    const gw = panelW - fs * 2;
+    gtL.forEach(t => { c.font = F(fs * 0.75, /^\d+\. /.test(t)); c.fillStyle = /^　/.test(t) ? '#5b6658' : '#1d2a1a';
+      let line = '';
+      for (const ch of t) { if (c.measureText(line + ch).width > gw && line) { c.fillText(line, x0, y); y += lh * 0.85; line = '　' + ch; } else line += ch; }
+      if (line) { c.fillText(line, x0, y); y += lh * 0.85; } });
+  };
   const t3Section = () => { if (!tr3.length) return; y += lh * 0.4; header('3Dの角度（参考）', ['左', '右', '差']);
     tr3.forEach(([n, l, r, d, sg], i) => row(n, [l, r, d], [mxText(t3Max[i][1], t3Min[i][1], sg), mxText(t3Max[i][2], t3Min[i][2], sg), ''])); };
   const md = currentMode();
@@ -1636,7 +1670,7 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
       else row(n, ['', vals[0], ''], ['', subs[0], '']);
     }
     if (fr.length && md.items.every(it => it[2] !== 'face')) { y += lh * 0.4; header('頭の向き', ['', '', '値']); fr.forEach(([n, v, sg], i) => row(n, ['', '', v], ['', '', mxText(fMax[i][1], fMin[i][1], sg)])); }
-    t3Section(); spdSection(); grfSection();
+    t3Section(); spdSection(); grfSection(); gaitSection();
     if (shotCm && md === MODE_DEF.side) {   // 前後のずれ（cm）の注意書き
       y += lh * 0.3; c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left';
       c.fillText('前後のずれ（cm）：身長と画面上の長さから換算した目安（カメラの距離・角度で誤差が出ます）。', x0, y); y += fs * 0.3;
@@ -1859,6 +1893,7 @@ function exitFile() {   // 動画をやめる（カメラに戻る前に呼ぶ�
   if (rec) stopRec();
   recBlob = null; vidSaveBtn.classList.add('hidden');
   grfStop = true; grf = null; renderGrf();   // 第21版
+  gaitStop = true;   // 第29版：歩行の結果は消さない（横・正面・継ぎ足の動画を順に読み込むため）
   spdReset();   // 第26版
 }
 function waitEvent(el, ok, ms) {
@@ -1984,7 +2019,7 @@ async function frameMask() {   // 今のコマの人の形の切り抜き（第1
   } catch (e) { return null; }
 }
 const GRF_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn', 'recBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdBtn', 'spdRel', 'spdPlate', 'spdClear'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdBtn', 'spdRel', 'spdPlate', 'spdClear', 'gaitBtn', 'gaitClear'];
 function setGrfUI(on) {
   GRF_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   const b = document.getElementById('grfBtn'); b.textContent = on ? '解析をやめる' : '床反力を解析'; b.classList.toggle('on', on);
@@ -2241,6 +2276,317 @@ function renderGrf() {
 document.getElementById('grfBtn').onclick = () => { runGrf(); };
 document.getElementById('weightIn').addEventListener('input', () => { renderGrf(); if (frozen) makeShot(); });
 document.getElementById('loadIn').addEventListener('input', () => { renderGrf(); if (frozen) makeShot(); });
+// ===== 第29版：歩行（異常歩行の特徴） =====
+// 歩行の区切り（着地・つま先離れ）：Zeni ら 2008（骨盤からのかかとの前後の位置が一番前＝着地、つま先が一番後ろ＝つま先離れ）。
+// 横からは画面の左右を前後とみなす（当ページの判断）。正面（後ろ）からは、床に着いた足が画面の上で止まることを使い、かかと・つま先の速さで着地とつま先離れを決める（床を歩く動画のみ）。点の揺れを抑える処理：6Hz（Winter）。
+// 判定の基準：G.A.I.T.（Daly ら 2009・2022）、旧版UPDRS（Fahn・Elton 1987）、SARA（Schmitz-Hübsch 2006）と、研究の値（記録の通り）。
+const GAIT_FC = 6, GAIT_PTS = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
+const gait = { side: null, front: null, tandem: null };
+const GAIT_SIDE = { L: { sh: 11, el: 13, wr: 15, hip: 23, kn: 25, an: 27, he: 29, to: 31 }, R: { sh: 12, el: 14, wr: 16, hip: 24, kn: 26, an: 28, he: 30, to: 32 } };
+const GAIT_OPP = { L: 'R', R: 'L' }, GAIT_JP = { L: '左', R: '右' };
+function gFill(arr) {   // 読み取れなかったコマは、前後のコマから直線でつなぐ
+  const n = arr.length, first = arr.findIndex(v => v !== null); if (first < 0) return arr.map(() => 0);
+  const o = arr.slice();
+  for (let i = 0; i < n; i++) if (o[i] === null) {
+    let a = i - 1; while (a >= 0 && arr[a] === null) a--;
+    let b = i + 1; while (b < n && arr[b] === null) b++;
+    o[i] = a < 0 ? arr[first] : b >= n ? o[a] : arr[a] + (arr[b] - arr[a]) * (i - a) / (b - a);
+  }
+  return o;
+}
+const gMed = (a) => { const b = a.filter(v => isFinite(v)).sort((x, y) => x - y); return b.length ? (b.length % 2 ? b[(b.length - 1) / 2] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2) : null; };
+const gMean = (a) => { const b = a.filter(v => isFinite(v)); return b.length ? b.reduce((x, y) => x + y, 0) / b.length : null; };
+const gDeg = (r) => r * 180 / Math.PI;
+function gAng(ax, ay, bx, by) { const d = Math.hypot(ax, ay) * Math.hypot(bx, by); return d ? gDeg(Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / d)))) : null; }
+function gPeaks(sig, fps, sign) {   // 一番前（sign=1）・一番後ろ（sign=-1）のコマ。前後0.3秒の中で一番で、全体の平均より前（後ろ）のもの
+  const n = sig.length, w = Math.max(2, Math.round(fps * 0.3)), m = gMean(sig), out = [];
+  for (let i = 1; i < n - 1; i++) {
+    const v = sign * sig[i]; if (!(v > sign * m)) continue;
+    let ok = true; for (let j = Math.max(0, i - w); j <= Math.min(n - 1, i + w); j++) if (j !== i && sign * sig[j] > v) { ok = false; break; }
+    if (ok && (!out.length || i - out[out.length - 1] > w)) out.push(i);
+  }
+  return out;
+}
+function setGaitUI(on) {
+  GRF_LOCK.concat(['grfBtn']).forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
+  const b = document.getElementById('gaitBtn'); b.disabled = false; b.textContent = on ? '解析をやめる' : '歩行を解析'; b.classList.toggle('on', on);
+}
+async function runGait() {
+  if (gaitBusy) { gaitStop = true; return; }
+  if (!fileMode || !landmarker || rec || grfBusy) return;
+  if (frozen) { notify('歩行：「再開する」を押してから解析してください'); return; }
+  const view = { gaitSide: 'side', gaitFront: 'front', gaitTandem: 'tandem' }[subSel.value]; if (!view) return;
+  gaitBusy = true; gaitStop = false; setGaitUI(true); pauseVid();
+  const keepT = video.currentTime;
+  try {
+    statusEl.textContent = '歩行：動画のコマ数を確かめています…';
+    await seekWait(0);
+    let fps = await detectFps(), fpsNote = '';
+    if (!fps) { fps = 30; fpsNote = 'コマ数を確かめられなかったため、1秒30コマとして計算しました。'; }
+    FRAME = 1 / fps; if (!spd.fps) { spd.fps = fps; spd.fpsNote = fpsNote ? '確かめられなかったため30として計算' : ''; }
+    const dur = video.duration, n = Math.floor(dur * fps);
+    if (!isFinite(dur) || n < fps * 2) throw new Error('動画が短すぎます（2秒以上必要です）');
+    const w = video.videoWidth, h = video.videoHeight, raw = {};
+    GAIT_PTS.forEach(i => raw[i] = { x: new Array(n).fill(null), y: new Array(n).fill(null), v: new Array(n).fill(0) });
+    let miss = 0;
+    for (let k = 0; k < n; k++) {
+      if (gaitStop) throw new Error('解析をやめました');
+      await seekWait((k + 0.5) / fps);
+      const res = landmarker.detectForVideo(video, performance.now());
+      const lm = res.landmarks && res.landmarks[0];
+      lastLm = lm || null; lastRes = lm ? computeAll(lm, w, h) : null;
+      if (!lm) miss++; else GAIT_PTS.forEach(i => { if (lm[i]) { raw[i].x[k] = lm[i].x * w; raw[i].y[k] = lm[i].y * h; raw[i].v[k] = lm[i].visibility || 0; } });
+      if (k % 3 === 0 || k === n - 1) { drawPose(lastLm, null, null); updVidBar(); statusEl.textContent = `歩行を解析中… ${Math.round((k + 1) / n * 100)}%（「解析をやめる」で中止）`; }
+    }
+    if (miss > n * 0.3) throw new Error(`体を読み取れないコマが多すぎます（${miss}／${n}コマ）`);
+    const S = {}; GAIT_PTS.forEach(i => { S[i] = { x: lowpass(gFill(raw[i].x), fps, GAIT_FC), y: lowpass(gFill(raw[i].y), fps, GAIT_FC), v: raw[i].v }; });
+    const r = gaitAnalyze(view, S, fps, n);
+    gait[view] = Object.assign(r, { fps, n, miss, fpsNote, file: fileName });
+    statusEl.textContent = '歩行の解析が終わりました。右の「異常歩行の特徴」をご覧ください。';
+  } catch (e) {
+    notify('歩行：' + (e && e.message ? e.message : e));
+  } finally {
+    gaitBusy = false; setGaitUI(false); clearSmoothing(); lastTime = -1; recMsgHold = true;
+    try { await seekWait(Math.min(keepT, video.duration || 0)); } catch (e) {}
+    renderGait(); renderAllNow(); if (frozen) makeShot();
+  }
+}
+function gaitAnalyze(view, S, fps, n) {
+  const mid = (a, b) => ({ x: S[a].x.map((v, i) => (v + S[b].x[i]) / 2), y: S[a].y.map((v, i) => (v + S[b].y[i]) / 2) });
+  const pel = mid(23, 24), sh = mid(11, 12), ax = view === 'side' ? 'x' : 'y';
+  let dir;
+  if (view === 'side') { const ear = mid(7, 8); dir = (gMed(S[0].x.map((v, i) => v - ear.x[i])) || 0) >= 0 ? 1 : -1; }   // 顔の向き（鼻が耳より前）
+  else dir = (gMean(S[0].v) || 0) >= 0.5 ? 1 : -1;   // 顔が見える＝カメラの方を向いている＝前は画面の下
+  const fwd = (pt, i) => (S[pt][ax][i] - pel[ax][i]) * dir;
+  const ev = {};
+  for (const f of ['L', 'R']) {
+    const J = GAIT_SIDE[f];
+    let hs, to, hsF, toF;   // hsF・toF：コマの間まで求めた時刻（コマ番号、小数）。体重を支える時間に使う
+    const pk = (sig, i) => { const a = sig[i - 1], b = sig[i], c = sig[i + 1], d = a - 2 * b + c; return d ? i + 0.5 * (a - c) / d : i; };   // 前後のコマから山の頂上を求める
+    if (view === 'side') { const sh = Array.from({ length: n }, (_, i) => fwd(J.he, i)), st = Array.from({ length: n }, (_, i) => fwd(J.to, i));
+      hs = gPeaks(sh, fps, 1); to = gPeaks(st, fps, -1); hsF = hs.map(i => pk(sh, i)); toF = to.map(i => pk(st, i)); }
+    else {   // 正面（後ろ）から：床に着いている足は画面の上で止まる。かかとの速さが「速いときの25％」未満に落ちた最初のコマを着地、つま先の速さがそれを超えた最初のコマをつま先離れとする（速さの区切りの方法。当ページの判断）
+      const spd = (k) => { const vx = deriv(S[k].x, fps), vy = deriv(S[k].y, fps); return vx.map((v, i) => Math.hypot(v, vy[i])); };
+      const sh = spd(J.he), st = spd(J.to), p90 = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length * 0.9)];
+      const th = 0.25 * p90(sh), tt = 0.25 * p90(st), gap = Math.round(fps * 0.15);
+      hs = []; to = [];
+      const hold = Math.max(2, Math.round(fps * 0.12));   // 0.12秒以上止まったままのときだけ着地（脚を振る途中で一瞬遅くなるのを除く）
+      const cx = (a, i, v) => i - 1 + (v - a[i - 1]) / ((a[i] - a[i - 1]) || 1e-9);   // 区切りの速さを横切った時刻
+      hsF = []; toF = [];
+      for (let i = 1; i < n - hold; i++) if (sh[i] < th && sh[i - 1] >= th && sh.slice(i, i + hold).every(v => v < th) && (!hs.length || i - hs[hs.length - 1] > gap * 2)) { hs.push(i); hsF.push(cx(sh, i, th)); }
+      hs.forEach((h, q) => { const nx = hs[q + 1] !== undefined ? hs[q + 1] : n; for (let i = h + gap; i < nx; i++) if (st[i] > tt) { to.push(i); toF.push(cx(st, i, tt)); break; } });
+    }
+    ev[f] = { hs, to, hsF, toF };
+  }
+  const legPx = gMed(Array.from({ length: n }, (_, i) => Math.hypot(S[23].x[i] - S[29].x[i], S[23].y[i] - S[29].y[i]))) || 1;
+  const stances = {};
+  for (const f of ['L', 'R']) {
+    const o = GAIT_OPP[f], E = ev[f], O = ev[o], list = [];
+    E.hs.forEach((h, q) => {
+      const nx = E.hs[q + 1] !== undefined ? E.hs[q + 1] : null;
+      const t = E.to.find(x => x > h && (nx === null || x < nx)); if (t === undefined) return;
+      if ((t - h) / fps < 0.25 || (t - h) / fps > 2.5) return;
+      const oto = O.to.find(x => x > h && x < t), ohs = oto !== undefined ? O.hs.find(x => x > oto && x < t) : undefined;
+      list.push({ h, t, next: nx, a: oto !== undefined ? oto : null, b: ohs !== undefined ? ohs : null, dur: E.toF[E.to.indexOf(t)] - E.hsF[q] });
+    });
+    stances[f] = list;
+  }
+  const out = { view, dir, ev, stances, legPx, sides: {} };
+  const range = (a, b, fn) => { const r = []; for (let i = a; i <= b; i++) { const v = fn(i); if (v !== null && isFinite(v)) r.push(v); } return r; };
+  for (const f of ['L', 'R']) {
+    const J = GAIT_SIDE[f], o = GAIT_OPP[f], Jo = GAIT_SIDE[o], st = stances[f], R = { n: st.length };
+    R.vis = gMean([J.hip, J.kn, J.an, J.he, J.to].map(k => gMean(S[k].v)));
+    R.stanceT = gMed(st.map(s => s.dur / fps));
+    const P = (k, i) => ({ x: S[k].x[i], y: S[k].y[i] });
+    if (view === 'side') {
+      const kneeFlex = (i) => {   // 膝の曲がり（＋曲がり／−伸びすぎ）：股関節〜膝と膝〜足首の線の角度。膝が股関節〜足首の線より前なら＋
+        const H = P(J.hip, i), K = P(J.kn, i), A = P(J.an, i), a = gAng(K.x - H.x, K.y - H.y, A.x - K.x, A.y - K.y); if (a === null) return null;
+        const xl = H.x + (A.x - H.x) * ((K.y - H.y) / ((A.y - H.y) || 1e-6));
+        return ((K.x - xl) * dir >= 0 ? 1 : -1) * a;
+      };
+      const hipFlex = (i) => {   // 股関節の曲がり：体幹（肩の真ん中→股関節の真ん中）と太もも（股関節→膝）の角度。膝が前なら＋
+        const tx = pel.x[i] - sh.x[i], ty = pel.y[i] - sh.y[i], H = P(J.hip, i), K = P(J.kn, i), qx = K.x - H.x, qy = K.y - H.y;
+        const a = gAng(tx, ty, qx, qy); if (a === null) return null;
+        return ((-(tx * qy - ty * qx)) * dir >= 0 ? 1 : -1) * a;
+      };
+      const plantar = (i) => {   // 足首の底屈（＋）：すね（足首→膝）と足（かかと→つま先）の角度から90°を引く
+        const K = P(J.kn, i), A = P(J.an, i), He = P(J.he, i), T = P(J.to, i), a = gAng(K.x - A.x, K.y - A.y, T.x - He.x, T.y - He.y);
+        return a === null ? null : a - 90;
+      };
+      const trunkBack = (i) => gDeg(Math.atan2(-(sh.x[i] - pel.x[i]) * dir, pel.y[i] - sh.y[i]));   // 体幹の後ろへの傾き（＋後ろ、垂直から）
+      const ss = st.filter(s => s.a !== null && s.b !== null);
+      R.minFlex = gMed(ss.map(s => Math.min(...range(s.a, s.b, kneeFlex))));
+      R.maxFlexSS = gMed(ss.map(s => Math.max(...range(s.a, s.b, kneeFlex))));
+      const sw = st.filter(s => s.next !== null);
+      R.hipSwing = gMed(sw.map(s => Math.max(...range(s.t, s.next, hipFlex))));
+      R.pfSwingMin = gMed(sw.map(s => Math.min(...range(s.t, s.next, plantar))));
+      R.backLR = gMed(st.map(s => Math.max(...range(s.h, s.a !== null ? s.a : Math.min(s.t, s.h + Math.round(fps * 0.15)), trunkBack))));
+      // 踵が離れる時期：立脚の前半の踵の高さから、脚の長さの4％（体の長さの約2％）以上上がった最初のコマ。反対の足が横に並ぶ前なら「早い」（EVGS）
+      const early = [];
+      ss.forEach(s => {
+        const base = gMed(range(s.h, Math.round((s.h + s.t) / 2), i => S[J.he].y[i])); if (base === null) return;
+        const thr = legPx * 0.04; let on = s.h; while (on <= s.t && S[J.he].y[on] < base - thr) on++;   // 踵が床に着いてから
+        let rise = null; for (let i = on + 1; i <= s.t; i++) if (S[J.he].y[i] < base - thr) { rise = i; break; }
+        let cross = null; for (let i = s.a; i <= s.b; i++) if ((S[Jo.an].x[i] - S[J.an].x[i]) * dir >= 0) { cross = i; break; }
+        if (rise !== null && cross !== null) early.push(rise < cross);
+      });
+      R.earlyN = early.filter(Boolean).length; R.earlyOf = early.length;
+      R.pfMid = gMed(ss.map(s => plantar(Math.round((s.a + s.b) / 2))));
+      // 腕の振り：肩〜手首の線と体幹の線の角度の、1歩行周期での動く幅
+      const arm = (i) => { const Sh = P(J.sh, i), W = P(J.wr, i), tx = pel.x[i] - sh.x[i], ty = pel.y[i] - sh.y[i], qx = W.x - Sh.x, qy = W.y - Sh.y, a = gAng(tx, ty, qx, qy); return a === null ? null : ((-(tx * qy - ty * qx)) * dir >= 0 ? 1 : -1) * a; };
+      R.armRom = gMed(sw.map(s => { const r = range(s.h, s.next, arm); return r.length ? Math.max(...r) - Math.min(...r) : null; }));
+    } else {
+      const drop = (i) => gDeg(Math.atan2(S[Jo.hip].y[i] - S[J.hip].y[i], Math.abs(S[Jo.hip].x[i] - S[J.hip].x[i]) || 1e-6));   // 反対側の骨盤の下がり（＋下がる）
+      const lean = (i) => { const sgn = Math.sign(S[J.hip].x[i] - S[Jo.hip].x[i]) || 1; return gDeg(Math.atan2((sh.x[i] - pel.x[i]) * sgn, pel.y[i] - sh.y[i])); };   // 体幹の、この脚の側への傾き（＋）
+      const abd = (i) => {   // 股関節の外転：骨盤の線に直角な線と、太もも（股関節→膝）の角度。外へ＋
+        const ux = S[Jo.hip].x[i] - S[J.hip].x[i], uy = S[Jo.hip].y[i] - S[J.hip].y[i], L = Math.hypot(ux, uy) || 1, u = { x: ux / L, y: uy / L };
+        let nd = { x: -u.y, y: u.x }; if (nd.y < 0) nd = { x: -nd.x, y: -nd.y };
+        const tx = S[J.kn].x[i] - S[J.hip].x[i], ty = S[J.kn].y[i] - S[J.hip].y[i];
+        return gDeg(Math.atan2(-(tx * u.x + ty * u.y), tx * nd.x + ty * nd.y));
+      };
+      const ss = st.filter(s => s.a !== null && s.b !== null);
+      R.drop = gMed(ss.map(s => Math.max(...range(s.a, s.b, drop))));
+      R.leanSS = gMed(ss.map(s => gMean(range(s.a, s.b, lean))));
+      R.leanPeak = gMed(ss.map(s => Math.max(...range(s.a, s.b, lean))));
+      R.leanRom = gMed(st.filter(s => s.next !== null).map(s => { const r = range(s.h, s.next, lean); return r.length ? Math.max(...r) - Math.min(...r) : null; }));
+      R.abdSwing = gMed(st.filter(s => s.next !== null).map(s => Math.max(...range(s.t, s.next, abd))));
+      if (view === 'tandem') {   // 継ぎ足歩行：着地した足の、反対の足からの横のずれ（骨盤の幅に対する比）
+        R.offs = ev[f].hs.map(i => Math.abs(S[J.an].x[i] - S[Jo.an].x[i]) / (Math.abs(S[23].x[i] - S[24].x[i]) || 1));
+      }
+    }
+    out.sides[f] = R;
+  }
+  // 歩数・1歩の時間（両足の着地の間隔）
+  const all = ev.L.hs.concat(ev.R.hs).sort((a, b) => a - b), steps = [];
+  for (let i = 1; i < all.length; i++) steps.push((all[i] - all[i - 1]) / fps);
+  out.steps = all.length; out.stepT = gMed(steps);
+  out.cadence = out.stepT ? 60 / out.stepT : null;
+  if (view === 'side') {   // 歩幅：同じ足の着地の間の、かかとの前後の移動（脚の長さに対する比）。その場で歩く（トレッドミル）ときは出さない
+    const moved = Math.abs(pel.x[n - 1] - pel.x[0]) > legPx;
+    const sl = []; for (const f of ['L', 'R']) { const hs = ev[f].hs, k = GAIT_SIDE[f].he; for (let q = 1; q < hs.length; q++) sl.push(Math.abs(S[k].x[hs[q]] - S[k].x[hs[q - 1]]) / legPx); }
+    out.strideLeg = moved ? gMed(sl) : null;
+    // 1歩の長さ（着地した瞬間の、両方のかかとの前後の距離）のばらつき（変動係数％）。4歩以上のときだけ出す
+    const stl = all.map(i => moved ? Math.abs(S[29].x[i] - S[30].x[i]) / legPx : null).filter(v => v !== null);
+    if (stl.length >= 4) { const m = gMean(stl), sd = Math.sqrt(stl.reduce((a, v) => a + (v - m) ** 2, 0) / (stl.length - 1)); out.stepCV = m ? sd / m * 100 : null; out.stepN = stl.length; } else { out.stepCV = null; out.stepN = stl.length; }
+  }
+  return out;
+}
+// ===== 判定（基準は記録の通り。区切りの数値の出典は各行に書く） =====
+const GAIT_EXPL = {
+  tr: '片脚で立っている時に、反対側の骨盤が下がっている状態です。お尻の横の筋肉（中殿筋）の働きが弱いと起こりやすくなります。',
+  du: '片脚で立っている時に、上半身がその脚の側へ傾いている状態です。お尻の横の筋肉の弱さを補おうとして起こりやすくなります。',
+  wa: '骨盤の下がりと上半身の傾きが左右両方に出て、体が左右に揺れている状態です。お尻の横の筋肉が左右とも弱いと起こりやすくなります。',
+  an: '片方の脚で体重を支えている時間が、反対の脚より短い状態です。その脚に体重をかけると痛みがあると起こりやすくなります。',
+  st: '脚を前に出す時に、つま先が下がったままで、膝を高く上げている状態です。足首を上げる筋肉の働きが弱いと起こりやすくなります。',
+  ci: '脚を前に出す時に、脚が外側へ弧を描いている状態です。膝や足首が十分に曲がらない時に、つま先を床に当てないようにして起こりやすくなります。',
+  va: '片脚で立っている時に、その脚の踵が早く浮いて、つま先立ちになっている状態です。反対の脚の膝が十分に曲がらない時や、左右の脚の長さが違う時に起こりやすくなります。',
+  gm: '踵が着いた直後に、上半身が後ろへ反っている状態です。股関節を伸ばすお尻の筋肉（大殿筋）の働きが弱いと起こりやすくなります。',
+  re: '体重がかかっている時に、膝が後ろへ反りすぎている状態です。脳卒中の後、長く固定していた後、靭帯などのゆるみがある時に起こりやすくなります。',
+  cr: '体重がかかっている間ずっと、膝が曲がったままになっている状態です。膝の後ろの筋肉が硬い・縮んでいる時や、膝が伸び切らなくなっている時に起こりやすくなります。',
+  pa: '歩幅と腕の振りが小さく、足があまり上がらずにすり足になっている状態です。パーキンソン病などで見られます。',
+  at: '足幅が広く、一歩ごとの歩幅やリズムがばらついている状態です。体のバランスを調整する小脳の働きが低下すると起こりやすくなります。',
+};
+const gF = (v, d = 1) => v === null || v === undefined || !isFinite(v) ? '—' : v.toFixed(d);
+function gaitItems() {
+  const S = gait.side, Fr = gait.front, T = gait.tandem, items = [];
+  const need = (v) => `（${v}の動画で判定します）`;
+  const per = (G, fn) => ['L', 'R'].map(f => G && G.sides[f] && G.sides[f].n ? fn(G.sides[f], f) : null);
+  const join = (arr) => arr.filter(Boolean).join('／') || '左右とも、判定に必要な歩行の区切りが見つかりませんでした';
+  // 1 トレンデレンブルグ
+  { const r = Fr ? join(per(Fr, (s, f) => { const d = s.drop; if (d === null) return null; const g = d > 8 ? '強い' : d > 4 ? '軽度' : 'なし';
+      return `${GAIT_JP[f]}脚で立つ時：${GAIT_JP[GAIT_OPP[f]]}の骨盤の下がり ${gF(d)}°→ ${g}`; })) : need('正面（または後ろ）から');
+    items.push({ k: 'tr', name: 'トレンデレンブルグ歩行', res: r, crit: '基準：反対側の骨盤の下がり 4°超＝軽度、8°超＝強い（G.A.I.T.の「軽度／強い」を、Westhoff の4°・8°で区切る）' }); }
+  // 2 デュシェンヌ ／ 3 動揺性
+  { let r = need('正面（または後ろ）から'), w = r;
+    if (Fr) {
+      const L = Fr.sides.L, R = Fr.sides.R, rom = gMed([L.leanRom, R.leanRom]);
+      const tw = ['L', 'R'].filter(f => Fr.sides[f].leanSS !== null && Fr.sides[f].leanSS > 0);
+      const pk = Math.max(L.leanPeak || 0, R.leanPeak || 0);
+      const g = rom === null ? null : pk >= 30 ? '著明' : rom > 7.5 ? '中等度' : 'なし';
+      r = rom === null ? '判定に必要な歩行の区切りが見つかりませんでした' :
+        `体幹の横の傾きの動く幅 ${gF(rom)}°（片脚で立つ時の傾き：左脚 ${gF(L.leanSS)}°・右脚 ${gF(R.leanSS)}°、＋はその脚の側）→ ${g}` + (g !== 'なし' && tw.length ? `（${tw.map(f => GAIT_JP[f]).join('・')}脚で立つ時に、その側へ傾く）` : '');
+      const trB = L.drop > 4 && R.drop > 4, duB = rom > 7.5 && tw.length === 2;
+      w = (L.drop === null || R.drop === null) && rom === null ? '判定に必要な歩行の区切りが見つかりませんでした' :
+        `骨盤の下がり 左脚で立つ時 ${gF(L.drop)}°・右脚で立つ時 ${gF(R.drop)}°／体幹がそれぞれの脚の側へ傾く：${duB ? '左右とも' : 'いいえ'} → ${trB || duB ? '特徴あり' : 'なし'}`;
+    }
+    items.push({ k: 'du', name: 'デュシェンヌ歩行', res: r, crit: '基準：体幹の横の傾きの動く幅 7.5°超＝中等度（健康な大人 3.3±1.4°〔Chung 2010〕に＋3標準偏差）、横の曲がり30°以上＝著明（G.A.I.T.）' });
+    items.push({ k: 'wa', name: '動揺性歩行', res: w, crit: '基準：トレンデレンブルグ歩行（4°超）またはデュシェンヌ歩行の特徴が、左右両方に出る' }); }
+  // 4 疼痛回避
+  { const G = Fr || S; let r = need('横から、または正面（後ろ）から');
+    if (G) { const a = G.sides.L.stanceT, b = G.sides.R.stanceT;
+      if (a && b) { const ratio = Math.max(a, b) / Math.min(a, b), sh = a < b ? 'L' : 'R';
+        r = `体重を支える時間 左 ${gF(a, 2)}秒・右 ${gF(b, 2)}秒、左右比 ${gF(ratio, 2)} → ${ratio > 1.05 ? `特徴あり（${GAIT_JP[sh]}が短い）` : 'なし'}`; }
+      else r = '左右の両方で、体重を支える時間を測れませんでした'; }
+    items.push({ k: 'an', name: '疼痛回避歩行', res: r, crit: '基準：体重を支える時間の左右比（長い方÷短い方）1.05超（Patterson ら。健康な大人は1.00〜1.05）' }); }
+  // 5 鶏歩
+  { const r = S ? join(per(S, (s, f) => { if (s.hipSwing === null || s.pfSwingMin === null) return null;
+      const hi = s.hipSwing > 35, dr = s.pfSwingMin > 0, g = hi && dr ? '特徴あり' : hi || dr ? '一部あり' : 'なし';
+      return `${GAIT_JP[f]}：脚を前に出す時の股関節の曲がり ${gF(s.hipSwing)}°・足首が一番上がった時 ${s.pfSwingMin > 0 ? '下がったまま' : '上がる'}（${gF(-s.pfSwingMin)}°）→ ${g}`; })) : need('横から');
+    items.push({ k: 'st', name: '鶏歩（下垂足）', res: r, crit: '基準：脚を前に出す間、股関節の曲がり35°超（G.A.I.T. 項目24）と、足首が下がったまま上がらない（同 項目29）。両方で「特徴あり」、片方で「一部あり」' }); }
+  // 6 ぶん回し
+  { const r = Fr ? join(per(Fr, (s, f) => s.abdSwing === null ? null : `${GAIT_JP[f]}：脚を前に出す時の股関節の外転 ${gF(s.abdSwing)}° → ${s.abdSwing > 13.9 ? '特徴あり' : 'なし'}`)) : need('正面（または後ろ）から');
+    items.push({ k: 'ci', name: 'ぶん回し歩行', res: r, crit: '基準：脚を前に出す時の股関節の外転 13.9°超（健康な大人の最大 8.60±1.77°〔Malays J Med Sci 2021〕に＋3標準偏差）。G.A.I.T. 項目24の「外転を伴う」' }); }
+  // 7 伸び上がり
+  { const r = S ? join(per(S, (s, f) => !s.earlyOf ? null : `${GAIT_JP[f]}：踵が早く上がった歩数 ${s.earlyN}／${s.earlyOf}・立脚の真ん中の足首 ${s.pfMid > 0 ? '底屈' : '背屈'} ${gF(Math.abs(s.pfMid))}° → ${s.earlyN * 2 > s.earlyOf ? '特徴あり' : 'なし'}`)) : need('横から');
+    items.push({ k: 'va', name: '伸び上がり歩行', res: r, crit: '基準：立っている脚の踵が、反対の足が横に並ぶ前に上がる（早い踵の上がり。EVGS の時期の基準、G.A.I.T. 項目15）。半分を超える歩で出たら「特徴あり」' }); }
+  // 8 大殿筋
+  { const r = S ? join(per(S, (s, f) => s.backLR === null ? null : `${GAIT_JP[f]}脚の着地直後：体幹の後ろへの傾き ${gF(s.backLR)}° → ${s.backLR >= 30 ? '著明' : s.backLR > 5 ? '中等度' : 'なし'}`)) : need('横から');
+    items.push({ k: 'gm', name: '大殿筋歩行', res: r, crit: '基準：着地直後の体幹の後ろへの傾き 5°超＝中等度（EVGS の正常範囲：垂直から±5°）、30°以上＝著明（G.A.I.T. 項目5）' }); }
+  // 9 反張膝 ／ 10 かがみ
+  { const rr = S ? join(per(S, (s, f) => { if (s.minFlex === null) return null; const m = s.minFlex;
+      const g = m < -15 ? '3点（過伸展15°超）' : m < 0 ? '2点（過伸展15°まで）' : (s.maxFlexSS !== null && s.maxFlexSS < 5) ? '1点（伸び切ったまま）' : '0点';
+      return `${GAIT_JP[f]}：片脚で立つ間の膝の一番伸びた角度 ${gF(m)}°（−は伸びすぎ）→ G.A.I.T. ${g}`; })) : need('横から');
+    items.push({ k: 're', name: '反張膝歩行', res: rr, crit: '基準：G.A.I.T. 項目13B（伸び切ったまま＝1、過伸展15°まで＝2、15°超＝3）。1点以上で特徴あり' });
+    const rc = S ? join(per(S, (s, f) => { if (s.minFlex === null) return null; const m = s.minFlex;
+      const g = m >= 30 ? '3点（30°以上）' : m > 15 ? '2点（15〜30°）' : m >= 5 ? '1点（5〜15°で伸び切らない）' : '0点';
+      return `${GAIT_JP[f]}：片脚で立つ間の膝の一番伸びた角度 ${gF(m)}° → G.A.I.T. ${g}`; })) : need('横から');
+    items.push({ k: 'cr', name: 'かがみ歩行', res: rc, crit: '基準：G.A.I.T. 項目13A（5〜15°で伸び切らない＝1、15〜30°＝2、30°以上＝3）。1点以上で特徴あり' }); }
+  // 11 パーキンソン様：歩幅（同じ足の着地から着地まで÷脚の長さ）が、健康な高齢者 1.6±0.1（Egerton 2012）より標準偏差3つ分小さい 1.3 未満
+  { let r = need('横から');
+    if (S) { const arm = per(S, (s, f) => s.armRom === null ? null : `${GAIT_JP[f]} ${gF(s.armRom)}°`).filter(Boolean).join('・') || '—';
+      r = S.strideLeg === null ? 'その場で歩いた動画（トレッドミルなど）では歩幅を測れないため、判定できません。床の上を横切って歩いた動画で判定します' :
+        `歩幅（脚の長さの何倍）${gF(S.strideLeg, 2)}倍 → ${S.strideLeg < 1.3 ? '特徴あり（歩幅が小さい）' : 'なし'}（参考：1分の歩数 ${gF(S.cadence, 0)}歩・腕の振りの幅 ${arm}）`; }
+    items.push({ k: 'pa', name: 'パーキンソン様歩行', res: r, crit: '基準：歩幅が脚の長さの1.3倍未満（健康な高齢者 1.6±0.1倍〔Egerton 2012〕から標準偏差3つ分小さい値）。旧版UPDRS の「小刻み」を歩幅で判定' }); }
+  // 12 失調性：1歩の長さのばらつき（変動係数）が、健康な人 5.5±2.0％（Stolze 2002）より標準偏差3つ分大きい 11.5％ 超
+  { let r = need('横から');
+    if (S) r = S.strideLeg === null ? 'その場で歩いた動画（トレッドミルなど）では1歩の長さを測れないため、判定できません。床の上を横切って歩いた動画で判定します' : S.stepCV === null ? `着地が4歩以上入った、床の上を横切って歩く動画で判定します（今の動画：${S.stepN}歩）` :
+      `1歩の長さのばらつき ${gF(S.stepCV)}％（${S.stepN}歩）→ ${S.stepCV > 11.5 ? '特徴あり（一歩ごとにばらつく）' : 'なし'}`;
+    if (T) { const offs = ['L', 'R'].flatMap(f => T.sides[f].offs || []);
+      r += `／参考：継ぎ足歩行 ${T.steps}歩・着地した足の横のずれ（骨盤の幅の何倍）平均 ${gF(gMean(offs), 2)}・最大 ${gF(offs.length ? Math.max(...offs) : null, 2)}`; }
+    items.push({ k: 'at', name: '失調性歩行', res: r, crit: '基準：1歩の長さのばらつき（変動係数）11.5％超（健康な人 5.5±2.0％〔Stolze 2002〕から標準偏差3つ分大きい値）。継ぎ足歩行（SARA）は参考として表示。歩数が少ないとばらつきは不確かになります' }); }
+  items.forEach(it => it.expl = GAIT_EXPL[it.k]);
+  return items;
+}
+function gaitWrapCount(L, fs, panelW) {   // 保存画像で折り返したときの行数（絵の高さを決めるため、実際の文字の幅で数える）
+  const c = document.createElement('canvas').getContext('2d'), gw = panelW - fs * 2; let n = 0;
+  L.forEach(t => { c.font = `${/^\d+\. /.test(t) ? 'bold ' : ''}${Math.round(fs * 0.75)}px -apple-system, "Hiragino Sans", sans-serif`;
+    let line = ''; for (const ch of t) { if (c.measureText(line + ch).width > gw && line) { n++; line = '　' + ch; } else line += ch; } if (line) n++; });
+  return n;
+}
+function gaitAny() { return !!(gait.side || gait.front || gait.tandem); }
+function gaitSrcLines() {
+  return [['side', '横から'], ['front', '正面（後ろ）から'], ['tandem', '継ぎ足歩行']].map(([k, nm]) => { const g = gait[k];
+    return g ? `${nm}：${g.file}（1秒${g.fps}コマ・着地 左${g.ev.L.hs.length}回／右${g.ev.R.hs.length}回・読み取れないコマ${g.miss}）${g.fpsNote ? '（' + g.fpsNote + '）' : ''}${k === 'side' && g.sides.L.vis !== null && g.sides.R.vis !== null ? `　奥側の脚（${g.sides.L.vis < g.sides.R.vis ? '左' : '右'}）は点が隠れやすく、精度が下がります` : ''}` : `${nm}：未解析`; });
+}
+const GAIT_NOTE = '1台のカメラの動画から点の位置で推定した値で、診断ではありません。正面の骨盤・体幹の角度は、2Dの動画での精度が研究でまちまちです。カメラは水平に固定してください。';
+function renderGait() {
+  const box = document.getElementById('gaitBox'), show = modeSel.value === 'gait';
+  box.classList.toggle('hidden', !show); if (!show) return;
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  document.getElementById('gaitText').innerHTML = !gaitAny() ? '<div>動画を読み込み、「測定」で撮り方（横から／正面から／継ぎ足歩行）を選んで「歩行を解析」を押してください。3本とも解析すると、12種類すべてを判定できます。</div>'
+    : gaitSrcLines().map(t => `<div>${esc(t)}</div>`).join('') +
+      gaitItems().map((it, i) => `<div class="gi"><div class="gr">${i + 1}. ${it.name}に見られる特徴</div><div>${esc(it.res)}</div><div class="note">${esc(it.crit)}</div><div class="note">解説：${esc(it.expl)}</div></div>`).join('') +
+      `<div class="note">${GAIT_NOTE}</div>`;
+}
+function gaitImgLines() {   // 保存画像に載せる行
+  if (!gaitAny()) return [];
+  const L = gaitSrcLines();
+  gaitItems().forEach((it, i) => L.push(`${i + 1}. ${it.name}に見られる特徴：${it.res}`, `　${it.crit}`, `　解説：${it.expl}`));
+  L.push(GAIT_NOTE);
+  return L;
+}
+document.getElementById('gaitBtn').onclick = () => { runGait(); };
+document.getElementById('gaitClear').onclick = () => { if (gaitBusy) return; gait.side = gait.front = gait.tandem = null; renderGait(); if (frozen) makeShot(); };
 // ===== 第26版：球速測定（コマを選んで、距離÷時間） =====
 // リリースのコマ（ボールが手から離れたコマ）と、ホームベースを通ったコマを選ぶ。時間＝コマの時刻の差÷スローの倍率。
 // スローの倍率：iPadのスロー動画は、書き出し方によって「1秒120（240）コマのまま」か「スローに引き伸ばした1秒30コマ前後」になる。
@@ -2276,7 +2622,7 @@ function renderSpd() {
     '<div class="note">距離÷時間で出す平均の速さです。レーダーやラプソードの球速（リリース直後の速さ）は、空気の抵抗で減る前の速さなので、これより大きく出ます。距離は「リリースした位置からホームベースまで」を入れてください（18.44mは投手板からホームベースまでの距離です）。投げる方向に対して真横から、カメラを固定して撮ってください。</div>';
 }
 document.getElementById('spdBtn').onclick = async () => {
-  if (!fileMode || spd.busy || grfBusy || rec) return;
+  if (!fileMode || spd.busy || grfBusy || gaitBusy || rec) return;
   if (spd.open) { spd.open = false; renderSpd(); if (frozen) makeShot(); return; }
   spd.open = true; renderSpd();
   if (!spd.fps) {   // コマ数を確かめ、1コマ送りをその動画の1コマにする
@@ -2298,7 +2644,7 @@ function spdReset() { spd.open = false; spd.fps = null; spd.fpsNote = ''; spd.re
 const recBtn = document.getElementById('recBtn'), vidSaveBtn = document.getElementById('vidSaveBtn');
 let rec = null, recBlob = null, recName = '', recMsgHold = false;   // recMsgHold：録画後の案内を、次の操作まで消さない
 const REC_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdBtn', 'spdRel', 'spdPlate', 'spdClear', 'spdKind', 'spdDist'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdBtn', 'spdRel', 'spdPlate', 'spdClear', 'spdKind', 'spdDist', 'gaitBtn', 'gaitClear'];
 function setRecUI(on) {   // 録画のあいだは、表の形や再生位置が変わる操作をできなくする
   REC_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   recBtn.textContent = on ? '録画停止' : '録画開始'; recBtn.classList.toggle('on', on);
