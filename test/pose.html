@@ -96,7 +96,11 @@
                      （撮影の条件と選んだ種類がずれると、数値が大きく狂うため）。
                    ③投球は、区切りの自動判定（「投球を解析」ボタン）をやめ、ユーザーが「① 足を一番上げたコマ」「② 足が着いたコマ」「③ ボールを離したコマ」を選ぶ。
                      値は、選んだコマで読み取った体の点から出す（ぶれ抑えなし）。踏み出しの幅の身長の長さは、動画の最初のコマ（構えて立った姿勢）で読み取る。
-                   ④再生バーの PK・FP・BR の印は、測定の種類が「投球（横から）」のときだけ出す。 -->
+                   ④再生バーの PK・FP・BR の印は、測定の種類が「投球（横から）」のときだけ出す。
+     第37版での変更：投球に「手の通り道の線」を追加（3motionAI の画面と同じ形）。①足を一番上げたコマと③ボールを離したコマがそろうと、
+                   ①から動画の最後までの各コマで投げる手首の点を読み取り、映像の上に線で描く（再生している位置まで伸びる）。
+                   ①〜③は緑、③より後は青、③の位置に黄色の印。点の揺れは13.4Hz（4次・ずれなし、PMC9284251）で抑える。保存する画像にも線を入れる。
+                   投球（横から）で撮影したときは、背中の点（猫背・腰の反り・仙骨の傾き）を出さない（投球には不要なため）。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -1069,7 +1073,7 @@ function fillSub() {
   if (defs) subSel.innerHTML = Object.entries(defs).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
 }
 function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
-modeSel.onchange = () => { fillSub(); fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } renderMode(lastRes, lastHandRes, lastFaceRes); };
+modeSel.onchange = () => { fillSub(); fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); };
 subSel.onchange = () => { fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
 
 // ===== 第16版：身長・性別、グリッド、垂直の基準線、前後のずれ（cm） =====
@@ -1552,6 +1556,7 @@ function drawPose(lm, hands, face) {
   if (gridOn) drawGrid(ctx, canvas.width, canvas.height);
   drawPlumb(ctx, lm, canvas.width, canvas.height);
   drawSkeleton(ctx, lm, canvas.width, canvas.height);
+  if (typeof drawPitchPath === 'function') drawPitchPath(ctx, canvas.width, canvas.height);   // 第37版：手の通り道の線
   drawHands(ctx, hands, canvas.width, canvas.height);
   drawFace(ctx, face, canvas.width, canvas.height);
   if (numOn) { const md = currentMode(); drawNumbers(ctx, lm, lastRes, canvas.width, canvas.height, mirrored(), md ? modeNumList(md, lastSide) : null); }
@@ -1765,7 +1770,7 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   try { c.drawImage(video, 0, 0, vw, vh); } catch (e) {}
   if (gridOn) drawGrid(c, vw, vh);
   drawPlumb(c, lastLm, vw, vh);
-  drawSkeleton(c, lastLm, vw, vh); drawHands(c, lastHands, vw, vh); drawFace(c, lastFace, vw, vh);
+  drawSkeleton(c, lastLm, vw, vh); if (typeof drawPitchPath === 'function') drawPitchPath(c, vw, vh); drawHands(c, lastHands, vw, vh); drawFace(c, lastFace, vw, vh);
   if (numOn) { const md = currentMode(); drawNumbers(c, lastLm, lastRes, vw, vh, mirrored(), md ? modeNumList(md, lastSide) : null); }
   if (backPts) drawBack(c, backPts, vw, vh, mirrored());
   if (comOn && lastLm) drawCom(c, lastLm, vw, vh, mirrored());
@@ -1879,7 +1884,7 @@ async function freezeNow() {
     setBack(r.bp); shotCm = r.cm; shotMask = r.mask; shotMsg = r.msg;
     drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes);
   }
-  else if (lastLm && facingOf(lastLm) !== 'front') {   // 第17.3版：他の測定でも、横向きなら背中の点を置く（胴の線に沿って輪郭を取る）
+  else if (lastLm && modeSel.value !== 'pitch' && facingOf(lastLm) !== 'front') {   // 第37版：投球では出さない／第17.3版：他の測定でも、横向きなら背中の点を置く（胴の線に沿って輪郭を取る）
     statusEl.textContent = '撮影しました（背中の線を読み取り中…）';
     const r = await makeBackPoints('axis');
     if (!frozen || seq !== shotSeq) return;
@@ -2834,7 +2839,7 @@ document.getElementById('gaitClear').onclick = () => { if (gaitBusy) return; gai
 //     ③BRの前の膝の曲がり（太ももとすねの向きの角度、伸び切り＝0°）。選んだコマで読み取った体の点をそのまま使う（ぶれ抑えなし）
 var pitch = null;
 const PITCH_REF = { stride: [79, 87], tilt: [29, 43], knee: [22, 48] };   // 平均±1標準偏差：83±4%（Fleisig）、36±7°・35±13°（PMC6542879 表1）
-function pitchReset() { pitch = { pk: null, fp: null, br: null, bodyPx: null, bodyDone: false, busy: false }; }
+function pitchReset() { pitch = { pk: null, fp: null, br: null, bodyPx: null, bodyDone: false, busy: false, path: null, pathKey: '' }; }
 pitchReset();
 function pitchGrab() {   // 今のコマの体の点（画面に出ている骨格。手で直した点も含む）
   if (!fileMode || !lastLm) return null;
@@ -2861,6 +2866,67 @@ async function pitchBody() {   // 動画の最初のコマで、身長の長さ�
     statusEl.textContent = P.bodyPx ? '投球：身長の長さを読み取りました。' : '投球：動画の最初のコマで身長の長さを読み取れなかったため、踏み出しの幅は出せません。'; recMsgHold = true;
     renderPitch(); if (frozen) makeShot();
   }
+}
+// 第37版：手の通り道の線。①から動画の最後まで、1コマずつ左右の手首の点を読み取り（投げる腕は後で切り替えられるよう両方）、13.4Hzで揺れを抑える
+const PITCH_FC = 13.4;
+async function pitchPath() {
+  const P = pitch;
+  if (!P.pk || !P.br || P.busy || frozen || !landmarker || !fileMode) return;
+  const key = P.pk.t.toFixed(4) + '/' + P.br.t.toFixed(4);
+  if (P.path && P.pathKey === key) return;
+  const fps = spd.fps || 30, dur = video.duration, k0 = Math.max(0, Math.round(P.pk.t * fps - 0.5)), k1 = Math.floor(dur * fps) - 1;
+  if (!isFinite(dur) || k1 - k0 < 2) return;
+  P.busy = true; gaitBusy = true; setPitchBusy(true); pauseVid();
+  const keep = video.currentTime, keepPrev = pickPrev, w = video.videoWidth, h = video.videoHeight, n = k1 - k0 + 1;
+  const raw = { 15: { x: [], y: [] }, 16: { x: [], y: [] } }, ts = [];
+  let miss = 0;
+  try {
+    pickPrev = null;
+    for (let k = k0; k <= k1; k++) {
+      const t = (k + 0.5) / fps; ts.push(t);
+      await seekWait(t);
+      const res = landmarker.detectForVideo(video, performance.now()), pk = pickPose(res, w, h, true), lm = pk ? pk.lm : null;
+      if (!lm) miss++;
+      [15, 16].forEach(i => { raw[i].x.push(lm && lm[i] ? lm[i].x : null); raw[i].y.push(lm && lm[i] ? lm[i].y : null); });
+      if ((k - k0) % 5 === 0 || k === k1) { lastLm = lm || null; drawPose(lastLm, null, null); updVidBar(); statusEl.textContent = `投球：手の通り道を読み取っています… ${Math.round((k - k0 + 1) / n * 100)}%`; }
+    }
+    if (miss > n * 0.5) throw new Error(`体を読み取れないコマが多すぎます（${miss}／${n}コマ）`);
+    const fc = Math.min(PITCH_FC, fps * 0.3), S = {};
+    [15, 16].forEach(i => { S[i] = { x: lowpass(gFill(raw[i].x), fps, fc), y: lowpass(gFill(raw[i].y), fps, fc) }; });
+    P.path = { ts, S, miss, n }; P.pathKey = key;
+    statusEl.textContent = '投球：手の通り道の線を描きました。再生すると、再生している位置まで線が伸びます。';
+  } catch (e) {
+    P.path = null; P.pathKey = '';
+    notify('投球：手の通り道を描けませんでした（' + (e && e.message ? e.message : e) + '）');
+  } finally {
+    try { await seekWait(Math.min(keep, dur)); } catch (e) {}
+    pickPrev = keepPrev; gaitBusy = false; P.busy = false; setPitchBusy(false); lastTime = -1; clearSmoothing(); recMsgHold = true;
+    renderPitch(); if (frozen) makeShot();
+  }
+}
+function drawPitchPath(c, w, h) {   // 再生している位置まで線を伸ばす。①〜③は緑、③より後は青、③の位置に黄色の印
+  const P = pitch;
+  if (!P || !P.path || !fileMode || modeSel.value !== 'pitch' || !P.br) return;
+  const wr = document.getElementById('pitchHand').value === 'R' ? 16 : 15, S = P.path.S[wr], ts = P.path.ts, now = video.currentTime + 1e-6;
+  const lw = Math.max(3, Math.round(Math.min(w, h) / 160));
+  const seg = (from, to, col) => {
+    c.beginPath(); let on = false;
+    for (let i = 0; i < ts.length; i++) {
+      if (ts[i] < from - 1e-6 || ts[i] > to || ts[i] > now) continue;
+      const x = S.x[i] * w, y = S.y[i] * h; if (!on) { c.moveTo(x, y); on = true; } else c.lineTo(x, y);
+    }
+    if (on) { c.strokeStyle = col; c.lineWidth = lw; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke(); }
+  };
+  c.save();
+  const tb = P.br.t, ib = ts.reduce((b, t, i) => Math.abs(t - tb) < Math.abs(ts[b] - tb) ? i : b, 0);
+  seg(-Infinity, ts[ib], '#2e8b57');
+  seg(ts[ib], Infinity, '#2f3fbf');
+  if (ts[ib] <= now) {   // ③の位置に黄色の印（線に沿った短い帯）
+    const a = Math.max(0, ib - 1), b = Math.min(ts.length - 1, ib + 1);
+    c.beginPath(); c.moveTo(S.x[a] * w, S.y[a] * h); c.lineTo(S.x[ib] * w, S.y[ib] * h); c.lineTo(S.x[b] * w, S.y[b] * h);
+    c.strokeStyle = '#f2c230'; c.lineWidth = lw * 2; c.lineCap = 'round'; c.stroke();
+  }
+  c.restore();
 }
 function pitchRes() {
   const P = pitch; if (!P || !P.pk || !P.fp || !P.br) return null;
@@ -2925,12 +2991,13 @@ async function pitchPick(key) {
   if (!g) { notify('投球：このコマの体の点をまだ読み取れていません。少し待つか、1コマ動かしてから押してください'); return; }
   pitch[key] = g; renderPitch(); if (frozen) makeShot();
   if (!pitch.bodyDone) await pitchBody();
+  if (pitch.pk && pitch.br) await pitchPath();   // 第37版：①と③がそろったら手の通り道の線
 }
 document.getElementById('pitchPk').onclick = () => { pitchPick('pk'); };
 document.getElementById('pitchFp').onclick = () => { pitchPick('fp'); };
 document.getElementById('pitchBr').onclick = () => { pitchPick('br'); };
-document.getElementById('pitchClr').onclick = () => { if (pitch.busy) return; pitch.pk = pitch.fp = pitch.br = null; renderPitch(); if (frozen) makeShot(); };
-document.getElementById('pitchHand').addEventListener('change', () => { renderPitch(); if (frozen) makeShot(); });
+document.getElementById('pitchClr').onclick = () => { if (pitch.busy) return; pitch.pk = pitch.fp = pitch.br = null; pitch.path = null; pitch.pathKey = ''; renderPitch(); drawPose(lastLm, lastHands, lastFace); if (frozen) makeShot(); };
+document.getElementById('pitchHand').addEventListener('change', () => { renderPitch(); drawPose(lastLm, lastHands, lastFace); if (frozen) makeShot(); });
 // ===== 第26版：球速測定（コマを選んで、距離÷時間）／第36版：測定の種類「球速」で使う =====
 // リリースのコマ（ボールが手から離れたコマ）と、ホームベースを通ったコマを選ぶ。時間＝コマの時刻の差。
 // 第36版：撮影の種類（通常・スロー）の選択はなくし、通常の速さで撮った動画として計算する（撮り方の案内で、通常の速さで撮ることを伝える）
