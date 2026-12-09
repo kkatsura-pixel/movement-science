@@ -100,7 +100,12 @@
      第37版での変更：投球に「手の通り道の線」を追加（3motionAI の画面と同じ形）。①足を一番上げたコマと③ボールを離したコマがそろうと、
                    ①から動画の最後までの各コマで投げる手首の点を読み取り、映像の上に線で描く（再生している位置まで伸びる）。
                    ①〜③は緑、③より後は青、③の位置に黄色の印。点の揺れは13.4Hz（4次・ずれなし、PMC9284251）で抑える。保存する画像にも線を入れる。
-                   投球（横から）で撮影したときは、背中の点（猫背・腰の反り・仙骨の傾き）を出さない（投球には不要なため）。 -->
+                   投球（横から）で撮影したときは、背中の点（猫背・腰の反り・仙骨の傾き）を出さない（投球には不要なため）。
+     第38版での変更：測定の種類に「ゴルフスイング分析」（正面から）を追加。右打ち／左打ちを選び、① アドレス ② トップ ③ インパクト ④ フィニッシュ の
+                   コマをユーザーが選ぶ。骨盤の左右のずれ（トップ・インパクト・フィニッシュ）、頭の左右の動き（トップ・インパクト）、体幹の横の傾き（アドレス・
+                   インパクト）を出す。長さは最初のコマ（まっすぐ立った姿勢）で身長に換算（身長が未入力なら身長に対する％）。骨盤のずれの目安は業界データ
+                   （査読論文ではない）と明記。体幹の横の傾きは2Dと3Dで値が違うため目安を並べない。再生バーに AD・TOP・IMP・FIN の印（ゴルフを選んでいるときだけ）。
+                   撮影したときの背中の点はゴルフでも出さない。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -129,6 +134,13 @@
   #pitchBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
   #pitchBox .spdRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
   #pitchBox select, #pitchBox button { font-size:15px; padding:8px 10px; }
+  #golfBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
+  #golfBox .spdRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
+  #golfBox select, #golfBox button { font-size:15px; padding:8px 10px; }
+  #golfBox .gtbl { border-collapse:collapse; width:100%; margin:6px 0; font-size:14px; }
+  #golfBox .gtbl th, #golfBox .gtbl td { border-bottom:1px solid #e3e6df; padding:5px 4px; text-align:right; }
+  #golfBox .gtbl th:first-child, #golfBox .gtbl td:first-child { text-align:left; }
+  #golfBox .gtbl tr.pr td { color:#6b7466; font-size:12px; border-bottom:none; }
   #pitchText { font-size:14px; line-height:1.6; font-variant-numeric: tabular-nums; }
   #pitchText .pbig { display:flex; gap:8px; margin:6px 0; }
   #pitchText .pt { flex:1; background:#f1f4ee; border-radius:8px; padding:6px 4px; text-align:center; }
@@ -220,6 +232,7 @@
       <option value="gait">歩行（異常歩行の特徴）</option>
       <option value="speed">球速</option>
       <option value="pitch">投球（横から）</option>
+      <option value="golf">ゴルフスイング分析</option>
     </select>
     <select id="subSel" aria-label="測定" class="hidden"></select>
     <label class="inlab">身長 <input type="number" id="heightIn" inputmode="decimal" min="100" max="230" step="0.1" placeholder="未入力"> cm</label>
@@ -293,6 +306,20 @@
           <button id="pitchClr">やり直し</button>
         </div>
         <div id="pitchText"></div>
+      </div>
+      <div id="golfBox" class="hidden">
+        <div class="grfHead">ゴルフスイング分析の結果</div>
+        <div class="spdRow">
+          <select id="golfHand" aria-label="打ち方"><option value="R">右打ち</option><option value="L">左打ち</option></select>
+        </div>
+        <div class="spdRow">
+          <button id="golf_ad">① アドレス</button>
+          <button id="golf_top">② トップ</button>
+          <button id="golf_imp">③ インパクト</button>
+          <button id="golf_fin">④ フィニッシュ</button>
+          <button id="golfClr">やり直し</button>
+        </div>
+        <div id="golfText"></div>
       </div>
       <div id="grfBox" class="hidden">
         <div class="grfHead">フォースプレート測定（床反力・動画から推定）</div>
@@ -928,6 +955,10 @@ const PITCH_DEF = {   // 第35版：投球
   pitchSide: { name: '投球（腕の側の真横から）', facing: 'side', items: [['kneeS', '膝の角度（＋曲がり／−伸びすぎ）', 'vis'], ['hip', '股関節', 'vis'], ['ankle', '足首', 'vis'], ['trunkS', '体幹の前傾', 'vis']],
     guide: '投げる腕の側の真横から、三脚で固定し、頭から足先まで全身が入るように1球ずつ撮ります。スローではなく、通常の速さで撮ってください。最初は構えてまっすぐ立った姿勢から撮ってください' },
 };
+const GOLF_DEF = {   // 第38版：ゴルフスイング分析
+  golfFront: { name: 'ゴルフスイング（正面から）', items: [['pelvisTilt', '骨盤の高さの左右差', 'one'], ['trunk', '体幹の傾き', 'one']],
+    guide: 'ゴルファーの正面から、三脚で固定し、頭から足先まで全身が入るように1スイングずつ撮ります。スローではなく、通常の速さで撮ってください。最初はまっすぐ立った姿勢から撮ってください' },
+};
 const GAIT_DEF = {
   gaitSide: { name: '歩行：横から', facing: 'side', items: [['kneeS', '膝の角度（＋曲がり／−伸びすぎ）', 'vis'], ['hip', '股関節', 'vis'], ['ankle', '足首', 'vis'], ['trunkS', '体幹の前傾', 'vis']],
     guide: '横から、頭から足先まで全身を撮ります。カメラを腰の高さで水平に固定し、体が画面の高さの半分以上に写る距離で、画面の端から端まで歩いてください（左右の脚を見るため、行きと帰りの2本を撮ると確かです）' },
@@ -951,6 +982,7 @@ function currentMode() {
   if (m === 'form') return FORM_DEF[subSel.value] || null;
   if (m === 'gait') return GAIT_DEF[subSel.value] || null;
   if (m === 'pitch') return PITCH_DEF[subSel.value] || null;
+  if (m === 'golf') return GOLF_DEF[subSel.value] || null;
   if (m === 'speed') return SPEED_DEF[subSel.value] || null;
   return m === 'free' ? null : MODE_DEF[m];
 }
@@ -1068,11 +1100,11 @@ function facingWarning(lm) {
   return null;
 }
 function fillSub() {
-  const m = modeSel.value, defs = m === 'rom' ? ROM_DEF : (m === 'form' ? FORM_DEF : m === 'fp' ? FP_DEF : m === 'gait' ? GAIT_DEF : m === 'pitch' ? PITCH_DEF : m === 'speed' ? SPEED_DEF : null);
+  const m = modeSel.value, defs = m === 'rom' ? ROM_DEF : (m === 'form' ? FORM_DEF : m === 'fp' ? FP_DEF : m === 'gait' ? GAIT_DEF : m === 'pitch' ? PITCH_DEF : m === 'golf' ? GOLF_DEF : m === 'speed' ? SPEED_DEF : null);
   subSel.classList.toggle('hidden', !defs);
   if (defs) subSel.innerHTML = Object.entries(defs).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
 }
-function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
+function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
 modeSel.onchange = () => { fillSub(); fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); };
 subSel.onchange = () => { fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
 
@@ -1756,7 +1788,7 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   const tr3 = t3On ? t3Rows(last3D) : [];   // 第20版：3Dの角度
   const gOn = !!(grf && fileMode);           // 第21版：床反力のグラフ
   const sOn = spdOn();      // 第26版：球速測定
-  const gtL = modeSel.value === 'gait' ? gaitImgLines() : modeSel.value === 'pitch' ? pitchImgLines() : [];   // 第29版：歩行／第35版：投球
+  const gtL = modeSel.value === 'gait' ? gaitImgLines() : modeSel.value === 'pitch' ? pitchImgLines() : modeSel.value === 'golf' ? golfImgLines() : [];   // 第38版：ゴルフ   // 第29版：歩行／第35版：投球
   const lines = (gtL.length ? 1.5 + gaitWrapCount(gtL, Math.round(vh / 34), Math.round(vh * 1.25)) * 1.0 : 0) + (sOn ? 2 + spdLines().length : 0) + (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
   const panelW = Math.round(vh * 1.25), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length + tr3.length) * fs * 1.24 + fs));
   const out = reuse || document.createElement('canvas');
@@ -1827,7 +1859,7 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   };
   const gaitSection = () => {   // 第29版：歩行（異常歩行の特徴）
     if (!gtL.length) return;
-    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(modeSel.value === 'pitch' ? '投球の解析結果' : '歩き方のチェック結果', x0, y); y += lh * 0.9;
+    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(modeSel.value === 'pitch' ? '投球の解析結果' : modeSel.value === 'golf' ? 'ゴルフスイング分析の結果' : '歩き方のチェック結果', x0, y); y += lh * 0.9;
     const gw = panelW - fs * 2;
     gtL.forEach(o => { const t = o.t; c.font = F(fs * (o.b ? 0.9 : o.s ? 0.7 : 0.8), !!o.b); c.fillStyle = o.b ? '#1e5aa8' : o.s ? '#5b6658' : '#1d2a1a';
       let line = '';
@@ -1884,7 +1916,7 @@ async function freezeNow() {
     setBack(r.bp); shotCm = r.cm; shotMask = r.mask; shotMsg = r.msg;
     drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes);
   }
-  else if (lastLm && modeSel.value !== 'pitch' && facingOf(lastLm) !== 'front') {   // 第37版：投球では出さない／第17.3版：他の測定でも、横向きなら背中の点を置く（胴の線に沿って輪郭を取る）
+  else if (lastLm && !['pitch', 'golf'].includes(modeSel.value) && facingOf(lastLm) !== 'front') {   // 第38版：ゴルフでも出さない   // 第37版：投球では出さない／第17.3版：他の測定でも、横向きなら背中の点を置く（胴の線に沿って輪郭を取る）
     statusEl.textContent = '撮影しました（背中の線を読み取り中…）';
     const r = await makeBackPoints('axis');
     if (!frozen || seq !== shotSeq) return;
@@ -2110,7 +2142,7 @@ fileIn.onchange = async () => {
     if (!running) { running = true; loop(); }
     updVidBar();
     statusEl.textContent = '動画を読み込みました。「再生」または「1コマ ▶」で進めてください。';
-    renderSpd(); renderPitch(); spdEnsureFps();   // 第36版：球速・投球では、1コマ送りをその動画の1コマにする
+    renderSpd(); renderPitch(); renderGolf(); spdEnsureFps();   // 第36版：球速・投球では、1コマ送りをその動画の1コマにする
   } catch (e) {
     fileMode = false; document.getElementById('vidBar').classList.add('hidden');
     statusEl.textContent = '動画を読み込めませんでした：' + (e && e.message ? e.message : e) + '（「カメラを開始」でカメラに戻れます）';
@@ -2196,7 +2228,7 @@ async function frameMask() {   // 今のコマの人の形の切り抜き（第1
   } catch (e) { return null; }
 }
 const GRF_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn', 'recBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdRel', 'spdPlate', 'spdClear', 'gaitBtn', 'gaitClear', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdRel', 'spdPlate', 'spdClear', 'gaitBtn', 'gaitClear', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand'];
 function setGrfUI(on) {
   GRF_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   const b = document.getElementById('grfBtn'); b.textContent = on ? '解析をやめる' : '床反力を解析'; b.classList.toggle('on', on);
@@ -2959,6 +2991,7 @@ function pitchPlainLines() {
 }
 function pitchImgLines() { return pitchPlainLines(); }
 function pitchMarks() {
+  if (modeSel.value === 'golf') return;   // 第38版：ゴルフの印は golfMarks が出す
   const el = document.getElementById('seekMarks'), d = video.duration;
   if (!el) return;
   el.innerHTML = pitch && fileMode && modeSel.value === 'pitch' && isFinite(d) && d > 0 ? [['PK', pitch.pk], ['FP', pitch.fp], ['BR', pitch.br]].filter(([, s]) => s)
@@ -2998,6 +3031,119 @@ document.getElementById('pitchFp').onclick = () => { pitchPick('fp'); };
 document.getElementById('pitchBr').onclick = () => { pitchPick('br'); };
 document.getElementById('pitchClr').onclick = () => { if (pitch.busy) return; pitch.pk = pitch.fp = pitch.br = null; pitch.path = null; pitch.pathKey = ''; renderPitch(); drawPose(lastLm, lastHands, lastFace); if (frozen) makeShot(); };
 document.getElementById('pitchHand').addEventListener('change', () => { renderPitch(); drawPose(lastLm, lastHands, lastFace); if (frozen) makeShot(); });
+// ===== 第38版：ゴルフスイング分析（正面から） =====
+// ① アドレス ② トップ ③ インパクト ④ フィニッシュ のコマを、ユーザーが低速再生や1コマ送りで合わせて選ぶ。
+// 値（選んだコマで読み取った体の点をそのまま使う、ぶれ抑えなし）：
+//   骨盤の左右のずれ＝骨盤の中央（左右の股関節の中点）の、アドレスからの横の動き（目標側が＋）。トップ・インパクト・フィニッシュ
+//   頭の左右の動き＝両耳の中点（見えないときは鼻）の、アドレスからの横の動き（目標側が＋）。トップ・インパクト
+//   体幹の横の傾き＝骨盤の中央→肩の中央の線と垂直の角度（目標と反対側へ傾くと＋）。アドレス・インパクト
+//   長さは、動画の最初のコマ（まっすぐ立った姿勢）の頭のてっぺん〜かかとを身長として cm に直す。身長が未入力なら身長に対する％
+//   目標の方向：正面から撮るので、右打ちは画面の右、左打ちは画面の左を目標側とする
+// 目安：骨盤の左右のずれ（業界データ、査読論文ではない）トップ 0〜4cm、インパクト 8〜13cm 目標側
+//   （MyGolfSpy×Sportsbox：インパクトで3〜5インチ／GOLF.com：トップ約0.5インチ・インパクト約3インチ／Penn State の例：トップ約1.5インチ・インパクト約2.5インチ）
+var golf = null;
+const GOLF_REF = { swayTop: [0, 4], swayImp: [8, 13] };
+const GOLF_EV = [['ad', 'アドレス', 'AD'], ['top', 'トップ', 'TOP'], ['imp', 'インパクト', 'IMP'], ['fin', 'フィニッシュ', 'FIN']];
+function golfReset() { golf = { ad: null, top: null, imp: null, fin: null, bodyPx: null, bodyDone: false, busy: false }; }
+golfReset();
+async function golfBody() {   // 動画の最初のコマで、身長の長さ（頭のてっぺん〜かかと、px）を読み取る（投球と同じ方法）
+  if (golf.bodyDone || golf.busy || frozen || !landmarker || !fileMode) return;
+  const go = (t) => Math.abs(video.currentTime - t) < 1e-4 ? Promise.resolve() : seekWait(t);
+  golf.busy = true; gaitBusy = true; setPitchBusy(true); pauseVid();
+  const keep = video.currentTime, keepPrev = pickPrev, G = golf;
+  statusEl.textContent = 'ゴルフ：動画の最初のコマで、身長の長さ（頭のてっぺん〜かかと）を読み取っています…';
+  try {
+    pickPrev = null;
+    await go(0);
+    const w = video.videoWidth, h = video.videoHeight, res = landmarker.detectForVideo(video, performance.now());
+    const pk = pickPose(res, w, h, true), lm = pk ? pk.lm : null;
+    if (lm) { const sc = computeShotCm(await frameMask(), lm, visibleSide(lm), w, h); if (sc && sc.ok) G.bodyPx = sc.bodyPx; }
+  } catch (e) {} finally {
+    G.bodyDone = true;
+    try { await go(keep); } catch (e) {}
+    pickPrev = keepPrev; gaitBusy = false; G.busy = false; setPitchBusy(false); lastTime = -1; clearSmoothing();
+    statusEl.textContent = G.bodyPx ? 'ゴルフ：身長の長さを読み取りました。' : 'ゴルフ：動画の最初のコマで身長の長さを読み取れなかったため、ずれの長さは出せません。'; recMsgHold = true;
+    renderGolf(); if (frozen) makeShot();
+  }
+}
+function golfRes() {
+  const G = golf; if (!G || !G.ad || !G.top || !G.imp || !G.fin) return null;
+  const right = document.getElementById('golfHand').value === 'R', dir = right ? 1 : -1;
+  const X = (s, i) => s.lm[i] ? s.lm[i].x * s.w : NaN, Y = (s, i) => s.lm[i] ? s.lm[i].y * s.h : NaN;
+  const pel = (s) => ({ x: (X(s, 23) + X(s, 24)) / 2, y: (Y(s, 23) + Y(s, 24)) / 2 }), shm = (s) => ({ x: (X(s, 11) + X(s, 12)) / 2, y: (Y(s, 11) + Y(s, 12)) / 2 });
+  const headX = (s) => { const ok = (i) => s.lm[i] && (s.lm[i].visibility === undefined || s.lm[i].visibility >= 0.5); return ok(7) && ok(8) ? (X(s, 7) + X(s, 8)) / 2 : X(s, 0); };
+  const hc = heightCm(), len = (px) => !G.bodyPx || !isFinite(px) ? null : hc ? px / G.bodyPx * hc : px / G.bodyPx * 100;
+  const tilt = (s) => { const p = pel(s), q = shm(s); return gDeg(Math.atan2(-(q.x - p.x) * dir, p.y - q.y)); };
+  const R = { err: null, unit: hc ? 'cm' : '%', right };
+  if (!(G.ad.t < G.top.t && G.top.t < G.imp.t && G.imp.t < G.fin.t)) R.err = '①・②・③・④は、この順に後のコマを選んでください';
+  const p0 = pel(G.ad).x, h0 = headX(G.ad);
+  R.sway = { top: len((pel(G.top).x - p0) * dir), imp: len((pel(G.imp).x - p0) * dir), fin: len((pel(G.fin).x - p0) * dir) };
+  R.head = { top: len((headX(G.top) - h0) * dir), imp: len((headX(G.imp) - h0) * dir) };
+  R.tilt = { ad: tilt(G.ad), imp: tilt(G.imp) };
+  return R;
+}
+function golfFmt(v, d, u) { return v === null || v === undefined || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + v.toFixed(d) + u; }
+function golfPlainLines() {
+  const G = golf, R = golfRes(), L = [];
+  if (!R) return L;
+  const u = R.unit === 'cm' ? 'cm' : '%（身長に対して）', ref = (k) => R.unit === 'cm' ? `（目安 目標側へ ${GOLF_REF[k][0]}〜${GOLF_REF[k][1]}cm・業界データ）` : '';
+  L.push({ t: `骨盤の左右のずれ（アドレスから、目標側が＋）：トップ ${golfFmt(R.sway.top, 1, u)}${ref('swayTop')}・インパクト ${golfFmt(R.sway.imp, 1, u)}${ref('swayImp')}・フィニッシュ ${golfFmt(R.sway.fin, 1, u)}`, b: 1 });
+  L.push({ t: `頭の左右の動き（アドレスから、目標側が＋）：トップ ${golfFmt(R.head.top, 1, u)}・インパクト ${golfFmt(R.head.imp, 1, u)}`, b: 1 });
+  L.push({ t: `体幹の横の傾き（目標と反対側が＋）：アドレス ${golfFmt(R.tilt.ad, 0, '°')}・インパクト ${golfFmt(R.tilt.imp, 0, '°')}`, b: 1 });
+  L.push({ t: GOLF_EV.map(([k, nm], i) => `${'①②③④'[i]} ${nm} ${G[k].t.toFixed(2)}秒`).join('・') + '（動画の中の時刻）' });
+  if (R.err) L.push({ t: R.err, s: 1 });
+  if (!G.bodyPx) L.push({ t: '動画の最初のコマで頭のてっぺん〜かかとを読み取れなかったため、ずれの長さは出せません（最初はまっすぐ立った姿勢から撮ってください）', s: 1 });
+  else if (R.unit !== 'cm') L.push({ t: '身長を入れると cm で表示し、目安と並べます', s: 1 });
+  L.push({ t: 'カメラの映像から推定した値で、診断ではありません', s: 1 });
+  return L;
+}
+function golfImgLines() { return golfPlainLines(); }
+function golfMarks() {
+  if (modeSel.value !== 'golf') return;
+  const el = document.getElementById('seekMarks'), d = video.duration;
+  if (!el) return;
+  el.innerHTML = golf && fileMode && isFinite(d) && d > 0 ? GOLF_EV.filter(([k]) => golf[k])
+    .map(([k, , ab]) => `<span style="left:${Math.min(100, Math.max(0, golf[k].t / d * 100)).toFixed(2)}%">${ab}</span>`).join('') : '';
+}
+function renderGolf() {
+  const box = document.getElementById('golfBox'), show = modeSel.value === 'golf';
+  box.classList.toggle('hidden', !show); golfMarks(); if (!show) return;
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'), G = golf, R = golfRes();
+  GOLF_EV.forEach(([k]) => document.getElementById('golf_' + k).classList.toggle('on', !!G[k]));
+  if (!R) {
+    const at = (s) => s ? `${s.t.toFixed(2)}秒` : '未選択';
+    document.getElementById('golfText').innerHTML = !fileMode ? '<div>右打ち・左打ちを選び、ゴルファーの正面から通常の速さで撮ったスイングの動画を読み込んでください。</div>'
+      : '<div>低速再生（速度 0.25倍など）や「1コマ」送りでコマを合わせ、①〜④のボタンを押してください。</div>' +
+        GOLF_EV.map(([k, nm], i) => `<div>${'①②③④'[i]} ${nm}：${at(G[k])}</div>`).join('');
+    return;
+  }
+  const u = R.unit, c = (v, d, uu) => `<td>${golfFmt(v, d, uu)}</td>`, n = '<td>—</td>';
+  const refRow = u === 'cm' ? `<tr class="pr"><td>目安（業界データ）</td><td></td><td>${GOLF_REF.swayTop[0]}〜${GOLF_REF.swayTop[1]}cm</td><td>${GOLF_REF.swayImp[0]}〜${GOLF_REF.swayImp[1]}cm</td><td></td></tr>` : '';
+  const tbl = `<table class="gtbl"><tr><th></th><th>アドレス</th><th>トップ</th><th>インパクト</th><th>フィニッシュ</th></tr>` +
+    `<tr><td>骨盤の左右のずれ（${u}・目標側＋）</td>${n}${c(R.sway.top, 1, '')}${c(R.sway.imp, 1, '')}${c(R.sway.fin, 1, '')}</tr>${refRow}` +
+    `<tr><td>頭の左右の動き（${u}・目標側＋）</td>${n}${c(R.head.top, 1, '')}${c(R.head.imp, 1, '')}${n}</tr>` +
+    `<tr><td>体幹の横の傾き（°・目標と反対側＋）</td>${c(R.tilt.ad, 0, '°')}${n}${c(R.tilt.imp, 0, '°')}${n}</tr></table>`;
+  const rest = golfPlainLines().slice(3);
+  document.getElementById('golfText').innerHTML = tbl +
+    rest.map(x => x.s ? `<div class="note">${esc(x.t)}</div>` : `<div>${esc(x.t)}</div>`).join('') +
+    `<details class="note"><summary>くわしい内容</summary><div>${esc(fileName)}（動画：1秒${spd.fps || '—'}コマ・${R.right ? '右打ち（画面の右が目標側）' : '左打ち（画面の左が目標側）'}）</div>` +
+    '<div>区切り：アドレス・トップ・インパクト・フィニッシュ（GolfDB の8つの区切りのうち4つ、McNally ら 2019）。値は、選んだ4つのコマで読み取った体の点から出しています（ぶれ抑えなし）。長さは、動画の最初のコマ（まっすぐ立った姿勢）の頭のてっぺん〜かかとを身長として換算しています。</div>' +
+    '<div>骨盤の左右のずれ＝左右の股関節の中点の、アドレスからの横の動き。目安は業界のデータで、査読論文ではありません（根拠の強さ：限定的）：ツアー選手はインパクトで目標側へ3〜5インチ（MyGolfSpy・Sportsbox）、トップで約0.5インチ・インパクトで約3インチ目標側（GOLF.com）、例としてトップ約1.5インチ・インパクト約2.5インチ（Penn State）。</div>' +
+    '<div>頭の左右の動き＝両耳の中点（見えないときは鼻）の、アドレスからの横の動き。数値の目安は見つかっていません。上級者ほどインパクトで頭の横の動きが小さいという研究があります（Sanders & Owens 1992、ISBS）。</div>' +
+    '<div>体幹の横の傾き＝骨盤の中央から肩の中央への線と垂直の角度。2Dの値は3Dと違います（インパクトで 8.7±2.9° の違い、Smith ら 2016）。業界の目安（胸の横の傾き アドレス約15°→インパクト30°超、Sportsbox）は3Dの値のため、並べていません。</div>' +
+    '<div>1台のカメラ（MediaPipe）でゴルフの角度・ずれの精度を確かめた研究は見つかっていません。</div></details>';
+}
+async function golfPick(key) {
+  if (!fileMode) { notify('ゴルフ：動画を読み込んでから選んでください'); return; }
+  if (golf.busy || pitch.busy || spd.busy || grfBusy || gaitBusy || rec) return;
+  const g = pitchGrab();
+  if (!g) { notify('ゴルフ：このコマの体の点をまだ読み取れていません。少し待つか、1コマ動かしてから押してください'); return; }
+  golf[key] = g; renderGolf(); if (frozen) makeShot();
+  if (!golf.bodyDone) await golfBody();
+}
+GOLF_EV.forEach(([k]) => { document.getElementById('golf_' + k).onclick = () => { golfPick(k); }; });
+document.getElementById('golfClr').onclick = () => { if (golf.busy) return; golf.ad = golf.top = golf.imp = golf.fin = null; renderGolf(); if (frozen) makeShot(); };
+document.getElementById('golfHand').addEventListener('change', () => { renderGolf(); if (frozen) makeShot(); });
 // ===== 第26版：球速測定（コマを選んで、距離÷時間）／第36版：測定の種類「球速」で使う =====
 // リリースのコマ（ボールが手から離れたコマ）と、ホームベースを通ったコマを選ぶ。時間＝コマの時刻の差。
 // 第36版：撮影の種類（通常・スロー）の選択はなくし、通常の速さで撮った動画として計算する（撮り方の案内で、通常の速さで撮ることを伝える）
@@ -3032,25 +3178,25 @@ function renderSpd() {
     '<div class="note">距離÷時間で出す平均の速さです。レーダーやラプソードの球速（リリース直後の速さ）は、空気の抵抗で減る前の速さなので、これより大きく出ます。距離は「リリースした位置からホームベースまで」を入れてください（18.44mは投手板からホームベースまでの距離です）。投げる方向に対して真横から、カメラを固定して撮ってください。スローではなく、通常の速さで撮ってください（スローで撮ると球速が正しく出ません）。</div>';
 }
 async function spdEnsureFps() {   // 球速・投球：動画のコマ数を確かめ、1コマ送りをその動画の1コマにする
-  if (!fileMode || spd.fps || spd.busy || !['speed', 'pitch'].includes(modeSel.value) || grfBusy || gaitBusy || rec || frozen) return;
-  const lbl = modeSel.value === 'speed' ? '球速' : '投球', keep = video.currentTime;
+  if (!fileMode || spd.fps || spd.busy || !['speed', 'pitch', 'golf'].includes(modeSel.value) || grfBusy || gaitBusy || rec || frozen) return;
+  const lbl = modeSel.value === 'speed' ? '球速' : modeSel.value === 'golf' ? 'ゴルフ' : '投球', keep = video.currentTime;
   spd.busy = true; statusEl.textContent = `${lbl}：動画のコマ数を確かめています…`;
   try { const f = await detectFps(); spd.fps = f || 30; spd.fpsNote = f ? '' : '確かめられなかったため30として計算'; } finally { spd.busy = false; }
   FRAME = 1 / spd.fps;
   try { await seekWait(keep); } catch (e) {}
   statusEl.textContent = `${lbl}：1コマ送りを、この動画の1コマ（1/${spd.fps}秒）にしました。`; recMsgHold = true;
-  renderSpd(); renderPitch();
+  renderSpd(); renderPitch(); if (typeof renderGolf === 'function') renderGolf();
 }
 document.getElementById('spdRel').onclick = () => { if (!spdOn()) return; spd.rel = video.currentTime; spd.plate = null; renderSpd(); if (frozen) makeShot(); };
 document.getElementById('spdPlate').onclick = () => { if (!spdOn() || spd.rel === null) return; spd.plate = video.currentTime; renderSpd(); if (frozen) makeShot(); };
 document.getElementById('spdClear').onclick = () => { spd.rel = null; spd.plate = null; renderSpd(); if (frozen) makeShot(); };
 document.getElementById('spdDist').addEventListener('input', () => { renderSpd(); if (frozen) makeShot(); });
-function spdReset() { pitchReset(); if (typeof renderPitch === 'function') renderPitch(); spd.fps = null; spd.fpsNote = ''; spd.rel = null; spd.plate = null; FRAME = 1 / 30; renderSpd(); }   // 新しい動画・カメラに戻るとき
+function spdReset() { pitchReset(); if (typeof renderPitch === 'function') renderPitch(); if (typeof golfReset === 'function') { golfReset(); renderGolf(); } spd.fps = null; spd.fpsNote = ''; spd.rel = null; spd.plate = null; FRAME = 1 / 30; renderSpd(); }   // 新しい動画・カメラに戻るとき
 // ===== 第15版：解析の様子を録画する =====
 const recBtn = document.getElementById('recBtn'), vidSaveBtn = document.getElementById('vidSaveBtn');
 let rec = null, recBlob = null, recName = '', recMsgHold = false;   // recMsgHold：録画後の案内を、次の操作まで消さない
 const REC_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdRel', 'spdPlate', 'spdClear', 'spdDist', 'gaitBtn', 'gaitClear', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdRel', 'spdPlate', 'spdClear', 'spdDist', 'gaitBtn', 'gaitClear', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand'];
 function setRecUI(on) {   // 録画のあいだは、表の形や再生位置が変わる操作をできなくする
   REC_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   recBtn.textContent = on ? '録画停止' : '録画開始'; recBtn.classList.toggle('on', on);
