@@ -90,7 +90,13 @@
                    足を一番上げた時（PK）・足の着地（FP）・ボールを離した時（BR）を自動で見つけ（PitchLab の方式：膝が画面で一番高い時／前の足首の速さが一番速い時の15％を下回った最初のコマ／投げる手首が一番速い時）、
                    ①踏み出しの幅（足を上げた時の軸足の足首から着地した前足の足首まで÷身長、Lerch ら 2025）②ボールを離す時の体幹の前傾③ボールを離す時の前の膝の曲がりを大きく出す。
                    目安は平均±1標準偏差（83±4%〔Fleisig〕・36±7°・35±13°〔PMC6542879 表1〕）。動画の再生バーに PK・FP・BR の印を出す。点の揺れは13.4Hzで抑える（PMC9284251）。
-                   肩の最大外旋（MER）・腕の速さ・膝が伸びる速さは、1台のカメラでの正確さが確かめられていないため出さない。 -->
+                   肩の最大外旋（MER）・腕の速さ・膝が伸びる速さは、1台のカメラでの正確さが確かめられていないため出さない。
+     第36版での変更：①「球速測定」ボタンをやめ、「測定の種類」に「球速」を加える（選ぶと球速測定の欄が出る）。
+                   ②球速・投球とも、撮影の種類（通常・スロー120・スロー240）の選択をなくし、通常の速さで撮った動画として扱う。撮り方の案内で「通常の速さで撮る」ことを伝える
+                     （撮影の条件と選んだ種類がずれると、数値が大きく狂うため）。
+                   ③投球は、区切りの自動判定（「投球を解析」ボタン）をやめ、ユーザーが「① 足を一番上げたコマ」「② 足が着いたコマ」「③ ボールを離したコマ」を選ぶ。
+                     値は、選んだコマで読み取った体の点から出す（ぶれ抑えなし）。踏み出しの幅の身長の長さは、動画の最初のコマ（構えて立った姿勢）で読み取る。
+                   ④再生バーの PK・FP・BR の印は、測定の種類が「投球（横から）」のときだけ出す。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -208,6 +214,7 @@
       <option value="form">フォームチェック</option>
       <option value="fp">フォースプレート測定</option>
       <option value="gait">歩行（異常歩行の特徴）</option>
+      <option value="speed">球速</option>
       <option value="pitch">投球（横から）</option>
     </select>
     <select id="subSel" aria-label="測定" class="hidden"></select>
@@ -236,9 +243,7 @@
     <span id="vidTime">0.00秒</span>
     <span id="rateNote" class="hidden"></span>
     <button id="grfBtn">床反力を解析</button>
-    <button id="spdBtn">球速測定</button>
     <button id="gaitBtn" class="hidden">歩行を解析</button>
-    <button id="pitchBtn" class="hidden">投球を解析</button>
     <button id="recBtn" class="recb">録画開始</button>
     <button id="vidSaveBtn" class="hidden">ビデオを保存</button>
     <button id="camBackBtn">カメラに戻る</button>
@@ -258,11 +263,6 @@
       <div id="spdBox" class="hidden">
         <div class="grfHead">球速測定</div>
         <div class="spdRow">
-          <select id="spdKind" aria-label="撮影の種類">
-            <option value="1">通常の動画</option>
-            <option value="120">スロー（120コマ）</option>
-            <option value="240">スロー（240コマ）</option>
-          </select>
           <label class="inlab">距離 <input type="number" id="spdDist" inputmode="decimal" min="1" max="40" step="0.01" value="18.44"> m</label>
         </div>
         <div class="spdRow">
@@ -281,10 +281,14 @@
         <div class="grfHead">投球の解析結果</div>
         <div class="spdRow">
           <select id="pitchHand" aria-label="投げる腕"><option value="R">右投げ</option><option value="L">左投げ</option></select>
-          <select id="pitchKind" aria-label="撮影の種類"><option value="1">通常の動画</option><option value="120">スロー（120コマ）</option><option value="240">スロー（240コマ）</option></select>
+        </div>
+        <div class="spdRow">
+          <button id="pitchPk">① 足を一番上げたコマ</button>
+          <button id="pitchFp">② 足が着いたコマ</button>
+          <button id="pitchBr">③ ボールを離したコマ</button>
+          <button id="pitchClr">やり直し</button>
         </div>
         <div id="pitchText"></div>
-        <button id="pitchClear">投球の結果を消す</button>
       </div>
       <div id="grfBox" class="hidden">
         <div class="grfHead">フォースプレート測定（床反力・動画から推定）</div>
@@ -342,7 +346,7 @@
         ・重心（「重心：入」のとき）：体の点と、体の部位ごとの重さの割合・重心の位置（de Leva 1996。Zatsiorsky らの値を関節の中心に合わせて直したもの）から、体全体の重心を推定します。部位は頭・胴・上腕・前腕・手・太もも・すね・足の左右で、頭は両耳の真ん中、手の先は人さし指と小指の付け根の真ん中で近似しています（当ページの近似）。部位の重さは性別で変え、性別が未選択のときは男女の平均を使います。映像には重心の印（白黒の円）と、そこから足の高さまで下ろした縦の線を出します。重心の前後の位置（横向きの測定）＝見えている側の足の、かかと0％・つま先100％のどこに重心の真下があるか（0未満はかかとより後ろ、100より大きいとつま先より前）。重心の左右の位置（正面の測定）＝両くるぶしの真ん中を0、くるぶしの真上を±100％とした位置（＋は右くるぶしの側。足をそろえて立つと出ません）。重心の前後のずれ（cm、静的姿勢（横）で撮影したとき）＝外くるぶしを通る縦の線から何cm前後にあるか。部位の割合は平均的な人（若い大人）の値なので、体型によってずれます。カメラに映った平面上の推定で、奥側の手足は位置の推定を使います。床反力計などで測る重心とは別のものです。<br>
         ・3Dの角度（「3D角度：入」のとき）：MediaPipe が出す3Dの点（腰の真ん中を原点にした、奥行きの推定を含む点）から、肩・肘・股関節・膝・足首の左右の角度を出します。カメラに映った平面上の角度（上の表）と違い、体がカメラに斜めでも角度が小さく映りにくい一方、奥行きは1台のカメラからの推定のため誤差が大きく、臨床の測定値ではありません（1台のカメラの関節角度の絶対値は臨床の測定値として扱うべきでないとの報告があります）。同じ人・同じ撮り方での変化を見る目安です。部位どうしの3Dの角度で、屈曲・外転・回旋には分けていません（肩は体幹と上腕の角度で、前に上げても横に上げても同じように大きくなります）。足首は、すねと足（かかと→つま先）が直角＝0°、＋は背屈です。止めた画面で体の点を指で直しても、3Dの角度は変わりません。<br>
         ・床反力（読み込んだ動画で「床反力を解析」を押したとき）：重心（上の「重心」と同じ計算）の上下の動きから、縦方向の床反力＝体重×（重力＋重心の上向きの加速度）を推定し、グラフにします。身長と体重の入力が必要です。動画のコマ数（1秒あたり）をページが確かめ、全コマを1コマずつ読み取ります（10秒の動画で数十秒〜1分ほどかかります）。長さの換算には、最初のコマの頭のてっぺん〜かかとを身長として使うため、動画の最初は全身が入った状態でまっすぐ立ってください。カメラは固定し、体がカメラから遠ざかったり近づいたりしないようにしてください。揺れを抑える処理は Verheul ら 2024 に合わせ、重心の高さと速さに4Hzのローパスフィルター（2次のバターワース、前後2回で遅れなし）をかけています。そのため、着地の瞬間のような急な力の最大値は小さめに出ます。左右の脚の内訳は出ません。床反力計の測定値ではなく、研究で確かめられているのは複数カメラの方式で、1台のカメラでの精度は確かめられていません。同じ人の比較の目安です。グラフの点線は体重、赤い縦線は今の位置です。<br>
-        ・球速測定（読み込んだ動画で「球速測定」を押したとき）：ページが動画のコマ数（1秒あたり）を確かめ、「1コマ」の送りをその動画の1コマにします。ボールが手から離れたコマで「① リリースのコマ」、ボールがホームベースを通ったコマで「② ホームベースを通ったコマ」を押すと、球速＝距離÷時間を出します。これは平均の速さで、レーダーやラプソード・トラックマンの球速（リリース直後の速さ）とは測り方が違い、空気の抵抗で減る分だけ小さく出ます。距離は「リリースした位置からホームベースまで」を入れます（最初は投手板からホームベースまでの18.44m）。投げる方向に対して真横から、カメラを固定し、できればスロー（1秒120〜240コマ）で撮ってください。スロー動画が、スローに引き伸ばして書き出された動画（1秒30コマ前後）のときは、選んだ撮影の種類との比をスローの倍率として時間を直します（当ページの判断）。1コマずれたときの球速の幅も出します。<br>
+        ・球速測定（測定の種類で「球速」を選び、動画を読み込んだとき）：ページが動画のコマ数（1秒あたり）を確かめ、「1コマ」の送りをその動画の1コマにします。ボールが手から離れたコマで「① リリースのコマ」、ボールがホームベースを通ったコマで「② ホームベースを通ったコマ」を押すと、球速＝距離÷時間を出します。これは平均の速さで、レーダーやラプソード・トラックマンの球速（リリース直後の速さ）とは測り方が違い、空気の抵抗で減る分だけ小さく出ます。距離は「リリースした位置からホームベースまで」を入れます（最初は投手板からホームベースまでの18.44m）。投げる方向に対して真横から、カメラを固定し、スローではなく通常の速さで撮ってください（スローで撮ると球速が正しく出ません）。1コマずれたときの球速の幅も出します。<br>
         ・フォースプレート測定の動きごとの値（測定の種類で「フォースプレート測定」の動きを選び、読み込んだ動画で「床反力を解析」を押したとき。フォームチェックのスクワット・デッドリフトでも出ます。それ以外の測定の種類では、どの動きでも出る値（グラフ・最大・この位置）だけを出します）。値の名前と定義は Hawkin Dynamics の指標の定義に合わせています。区切りの数値は当ページの基準です。<br>
         　【CMJ・アバコフジャンプ・SJ】空中＝足の点が、最初に立っていたときの床の高さより体の長さの2％以上上がっている間。一番長い空中をジャンプとします。跳んだ高さ（離地から重心の一番高い所まで）＝離地の瞬間の重心の高さから、空中で一番高くなるまでの差（フォースプレートの「離地の速さから出す高さ」と同じ定義。CMJに勧められている計算。Eythorsdottir ら 2024。動画では重心の位置が直接見えるため、速さを経ずに高さで測り、離地の速さはそこから逆算します）。跳んだ高さ（空中にいた時間から）＝重力×空中の時間²÷8（着地で膝が曲がると大きめに出ます）。重心の上がった高さ＝立っていたときの重心からの高さ。離地までの時間＝動き始め（重心の速さが毎秒5cm未満で0.2秒以上止まっていた後、動き出した時点）から離地まで。RSI modified＝跳んだ高さ（離地から）÷離地までの時間。動き始めは、揺れを抑える処理を軽く（10Hz）した重心の速さで見ます。沈み込みの深さ＝立っていたときから重心が一番下がった量。ブレーキ局面＝重心が下向きに一番速くなってから一番下まで、推進局面＝一番下から離地まで（SJは動き始めから離地まで）。推進局面の最大の力・最大パワー（力×重心の速さ）。着地の最大の力＝着地から0.5秒の間の最大（4Hzの処理のため小さめ）。SJで跳ぶ前に1cmより大きく沈み込んだときは、反動が入った可能性として知らせます。離地・着地の瞬間は、コマの間を足の上がり方から直線で求めます。1秒30コマでは、空中の時間からの高さは数cmずれることがあります。推進局面・着地の力とパワーの最大は、4Hzの処理のため小さめに出ます。<br>
         　【立ち座り】重心が、立っていたときより体の長さの12％以上低い間を「座っている側」とし、そこから重心が上がり始めてから、立っていたときの3％以内に戻るまでを1回の立ち上がりとします。回数、立ち上がりの時間（平均・最短）、5回以上あれば5回の時間（1回目の立ち上がり始め〜5回目の立ち終わり）、立ち上がりの最大の力・最大パワー。<br>
@@ -912,9 +916,13 @@ const FP_DEF = {
     guide: '頭から足先まで全身が入るように撮ります。動画の最初は、まっすぐ立って止まってください' },
 };
 // ===== 第29版：歩行（異常歩行の特徴）の撮り方 =====
+const SPEED_DEF = {   // 第36版：球速
+  speedSide: { name: '球速（投げる方向の真横から）', items: [['kneeS', '膝の角度（＋曲がり／−伸びすぎ）', 'vis'], ['hip', '股関節', 'vis'], ['ankle', '足首', 'vis'], ['trunkS', '体幹の前傾', 'vis']],
+    guide: '投げる方向に対して真横から、カメラを固定して撮ります。スローではなく、通常の速さで撮ってください（スローで撮ると球速が正しく出ません）' },
+};
 const PITCH_DEF = {   // 第35版：投球
   pitchSide: { name: '投球（腕の側の真横から）', facing: 'side', items: [['kneeS', '膝の角度（＋曲がり／−伸びすぎ）', 'vis'], ['hip', '股関節', 'vis'], ['ankle', '足首', 'vis'], ['trunkS', '体幹の前傾', 'vis']],
-    guide: '投げる腕の側の真横から、三脚で固定し、スロー撮影（1秒120コマ以上）で、頭から足先まで全身が入るように1球ずつ撮ります。最初は構えてまっすぐ立った姿勢から撮ってください' },
+    guide: '投げる腕の側の真横から、三脚で固定し、頭から足先まで全身が入るように1球ずつ撮ります。スローではなく、通常の速さで撮ってください。最初は構えてまっすぐ立った姿勢から撮ってください' },
 };
 const GAIT_DEF = {
   gaitSide: { name: '歩行：横から', facing: 'side', items: [['kneeS', '膝の角度（＋曲がり／−伸びすぎ）', 'vis'], ['hip', '股関節', 'vis'], ['ankle', '足首', 'vis'], ['trunkS', '体幹の前傾', 'vis']],
@@ -939,6 +947,7 @@ function currentMode() {
   if (m === 'form') return FORM_DEF[subSel.value] || null;
   if (m === 'gait') return GAIT_DEF[subSel.value] || null;
   if (m === 'pitch') return PITCH_DEF[subSel.value] || null;
+  if (m === 'speed') return SPEED_DEF[subSel.value] || null;
   return m === 'free' ? null : MODE_DEF[m];
 }
 // カメラ側に見えている体の側（横向きの測定用）
@@ -1055,11 +1064,11 @@ function facingWarning(lm) {
   return null;
 }
 function fillSub() {
-  const m = modeSel.value, defs = m === 'rom' ? ROM_DEF : (m === 'form' ? FORM_DEF : m === 'fp' ? FP_DEF : m === 'gait' ? GAIT_DEF : m === 'pitch' ? PITCH_DEF : null);
+  const m = modeSel.value, defs = m === 'rom' ? ROM_DEF : (m === 'form' ? FORM_DEF : m === 'fp' ? FP_DEF : m === 'gait' ? GAIT_DEF : m === 'pitch' ? PITCH_DEF : m === 'speed' ? SPEED_DEF : null);
   subSel.classList.toggle('hidden', !defs);
   if (defs) subSel.innerHTML = Object.entries(defs).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
 }
-function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('pitchBtn').classList.toggle('hidden', modeSel.value !== 'pitch'); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
+function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
 modeSel.onchange = () => { fillSub(); fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } renderMode(lastRes, lastHandRes, lastFaceRes); };
 subSel.onchange = () => { fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
 
@@ -1723,7 +1732,7 @@ function noteLines() {
   }
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：S（L5の少し下）での背中の接線の傾き（体表。Ludwig ら 2024 の考え方。骨盤の前傾とは中くらいの関係で、レントゲンの値とは別）。');
   if (lmEdited) t.push('体の点を手で直しています（このコマの値。ぶれ抑えなし）。');
-  if (spd.open && fileMode && spdResult()) { t.push('球速：距離÷時間の平均の速さ。レーダー等の球速（リリース直後の速さ）とは測り方が違い、小さめに出ます。'); t.push('　距離と、コマを選ぶ位置で変わります。'); }
+  if (spdOn() && spdResult()) { t.push('球速：距離÷時間の平均の速さ。レーダー等の球速（リリース直後の速さ）とは測り方が違い、小さめに出ます。'); t.push('　距離と、コマを選ぶ位置で変わります。'); }
   if (grf && fileMode) { t.push('床反力：動画から推定した縦方向の床反力の合計（左右の内訳は出ません）。床反力計の測定値ではありません。'); t.push('　1台のカメラでの精度は確かめられていません。同じ人の比較の目安です（4Hzのフィルターのため、急な力の最大値は小さめ）。'); }
   if (t3On) t.push('3Dの角度：MediaPipe の3Dの点（奥行きは1台のカメラからの推定）から出した参考値。奥行きの誤差が大きく、臨床の測定値ではありません。' + (lmEdited ? '体の点を手で直しても、3Dの角度は変わりません。' : ''));
   if (comOn) t.push('重心：体の点と部位の重さの割合（de Leva 1996、' + (sexLabel() || '性別未選択のため男女の平均') + '）からの推定。平均的な体型の割合のため、体型によってずれます。');
@@ -1741,7 +1750,7 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   const jr = jointRows(lastRes), er = extraRows(lastRes, true), hr = handOn ? handRows(lastHandRes) : [], fr = faceOn ? faceRows(lastFaceRes) : [];
   const tr3 = t3On ? t3Rows(last3D) : [];   // 第20版：3Dの角度
   const gOn = !!(grf && fileMode);           // 第21版：床反力のグラフ
-  const sOn = !!(spd.open && fileMode);      // 第26版：球速測定
+  const sOn = spdOn();      // 第26版：球速測定
   const gtL = modeSel.value === 'gait' ? gaitImgLines() : modeSel.value === 'pitch' ? pitchImgLines() : [];   // 第29版：歩行／第35版：投球
   const lines = (gtL.length ? 1.5 + gaitWrapCount(gtL, Math.round(vh / 34), Math.round(vh * 1.25)) * 1.0 : 0) + (sOn ? 2 + spdLines().length : 0) + (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
   const panelW = Math.round(vh * 1.25), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length + tr3.length) * fs * 1.24 + fs));
@@ -2096,6 +2105,7 @@ fileIn.onchange = async () => {
     if (!running) { running = true; loop(); }
     updVidBar();
     statusEl.textContent = '動画を読み込みました。「再生」または「1コマ ▶」で進めてください。';
+    renderSpd(); renderPitch(); spdEnsureFps();   // 第36版：球速・投球では、1コマ送りをその動画の1コマにする
   } catch (e) {
     fileMode = false; document.getElementById('vidBar').classList.add('hidden');
     statusEl.textContent = '動画を読み込めませんでした：' + (e && e.message ? e.message : e) + '（「カメラを開始」でカメラに戻れます）';
@@ -2181,7 +2191,7 @@ async function frameMask() {   // 今のコマの人の形の切り抜き（第1
   } catch (e) { return null; }
 }
 const GRF_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn', 'recBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdBtn', 'spdRel', 'spdPlate', 'spdClear', 'gaitBtn', 'gaitClear', 'pitchBtn', 'pitchClear', 'pitchHand', 'pitchKind'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdRel', 'spdPlate', 'spdClear', 'gaitBtn', 'gaitClear', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand'];
 function setGrfUI(on) {
   GRF_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   const b = document.getElementById('grfBtn'); b.textContent = on ? '解析をやめる' : '床反力を解析'; b.classList.toggle('on', on);
@@ -2817,131 +2827,122 @@ function gaitImgLines() {   // 保存画像に載せる行（わかりやすい�
 document.getElementById('gaitBtn').onclick = () => { runGait(); };
 document.getElementById('gaitClear').onclick = () => { if (gaitBusy) return; gait.side = gait.front = gait.tandem = null; renderGait(); if (frozen) makeShot(); };
 
-// ===== 第35版：投球（腕の側の真横から） =====
-// 区切り（PitchLab の方式）：PK＝前の膝が画面で一番高い時、BR＝PKの後で投げる手首が一番速い時、FP＝PKとBRの間で前の足首が一番速い時の後、速さがその15％を下回った最初のコマ。
-// 値：①踏み出しの幅＝PKの軸足の足首からFPの前足の足首までの横の距離÷身長（最初のコマの頭のてっぺん〜かかと）②BRの体幹の前傾（骨盤の中央→肩の中央の線と垂直の角度、投げる方向が＋）
-//     ③BRの前の膝の曲がり（太ももとすねの向きの角度、伸び切り＝0°）。点の揺れは13.4Hz（4次・ずれなしのバターワース、PMC9284251）で抑える
+// ===== 第35版：投球（腕の側の真横から）／第36版：区切りのコマはユーザーが選ぶ =====
+// ① 足を一番上げたコマ（PK）② 足が着いたコマ（FP）③ ボールを離したコマ（BR）を、ユーザーが低速再生や1コマ送りで合わせて選ぶ。
+// 値：①踏み出しの幅＝PKの軸足の足首からFPの前足の足首までの横の距離÷身長（動画の最初のコマ＝構えて立った姿勢の頭のてっぺん〜かかと）
+//     ②BRの体幹の前傾（骨盤の中央→肩の中央の線と垂直の角度、投げる方向が＋。投げる方向＝PKからBRへの骨盤の動きの向き）
+//     ③BRの前の膝の曲がり（太ももとすねの向きの角度、伸び切り＝0°）。選んだコマで読み取った体の点をそのまま使う（ぶれ抑えなし）
 var pitch = null;
-const PITCH_FC = 13.4;
 const PITCH_REF = { stride: [79, 87], tilt: [29, 43], knee: [22, 48] };   // 平均±1標準偏差：83±4%（Fleisig）、36±7°・35±13°（PMC6542879 表1）
-function pitchFactor(fps) { const k = +document.getElementById('pitchKind').value; return (k > 1 && fps && fps < k * 0.8) ? k / fps : 1; }   // 球速測定と同じ考え方
-function setPitchUI(on) {
-  GRF_LOCK.concat(['grfBtn']).forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
-  const b = document.getElementById('pitchBtn'); b.disabled = false; b.textContent = on ? '解析をやめる' : '投球を解析'; b.classList.toggle('on', on);
+function pitchReset() { pitch = { pk: null, fp: null, br: null, bodyPx: null, bodyDone: false, busy: false }; }
+pitchReset();
+function pitchGrab() {   // 今のコマの体の点（画面に出ている骨格。手で直した点も含む）
+  if (!fileMode || !lastLm) return null;
+  if (!frozen && lastTime !== video.currentTime) return null;   // まだこのコマを読み取っていない
+  return { t: video.currentTime, w: video.videoWidth, h: video.videoHeight, lm: lastLm.map(o => o ? { x: o.x, y: o.y, visibility: o.visibility } : o) };
 }
-function pitchAnalyze(S, fps, f, hand, bodyPx) {
-  const n = S[0].x.length, fs = fps * f, lead = GAIT_SIDE[hand === 'R' ? 'L' : 'R'], back = GAIT_SIDE[hand];
-  const sp = (pt) => { const vx = deriv(S[pt].x, fs), vy = deriv(S[pt].y, fs); return vx.map((v, i) => Math.hypot(v, vy[i])); };
-  const pel = (i) => ({ x: (S[23].x[i] + S[24].x[i]) / 2, y: (S[23].y[i] + S[24].y[i]) / 2 }), shm = (i) => ({ x: (S[11].x[i] + S[12].x[i]) / 2, y: (S[11].y[i] + S[12].y[i]) / 2 });
-  const dir = Math.sign(pel(n - 1).x - pel(0).x) || 1;   // 投げる方向（画面の右＝＋1）
-  const wr = sp(back.wr), an = sp(lead.an);
-  let pk = 0; for (let i = 1; i < n; i++) if (S[lead.kn].y[i] < S[lead.kn].y[pk]) pk = i;
-  let br = null; for (let i = pk + 1; i < n - 1; i++) if (br === null || wr[i] > wr[br]) br = i;
-  let fp = null;
-  if (br !== null) { let p = null; for (let i = pk + 1; i < br; i++) if (p === null || an[i] > an[p]) p = i;
-    if (p !== null) for (let i = p + 1; i < br; i++) if (an[i] < an[p] * 0.15) { fp = i; break; } }
-  const R = { pk, fp, br, dir, n, fs, err: null };
-  if (br === null || br - pk < 3) { R.err = 'ボールを離した時を見つけられませんでした'; return R; }
-  if (fp === null) R.err = '足の着地を見つけられませんでした';
-  R.stride = fp !== null && bodyPx ? Math.abs(S[lead.an].x[fp] - S[back.an].x[pk]) / bodyPx * 100 : null;
-  const p = pel(br), q = shm(br); R.tilt = gDeg(Math.atan2((q.x - p.x) * dir, p.y - q.y));
-  const ux = S[lead.kn].x[br] - S[lead.hip].x[br], uy = S[lead.kn].y[br] - S[lead.hip].y[br], vx = S[lead.an].x[br] - S[lead.kn].x[br], vy = S[lead.an].y[br] - S[lead.kn].y[br];
+function setPitchBusy(on) { GRF_LOCK.concat(['grfBtn']).forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; }); }
+async function pitchBody() {   // 動画の最初のコマで、身長の長さ（頭のてっぺん〜かかと、px）を読み取る
+  if (pitch.bodyDone || pitch.busy || frozen || !landmarker || !fileMode) return;
+  const go = (t) => Math.abs(video.currentTime - t) < 1e-4 ? Promise.resolve() : seekWait(t);
+  pitch.busy = true; gaitBusy = true; setPitchBusy(true); pauseVid();
+  const keep = video.currentTime, keepPrev = pickPrev, P = pitch;
+  statusEl.textContent = '投球：動画の最初のコマで、身長の長さ（頭のてっぺん〜かかと）を読み取っています…';
+  try {
+    pickPrev = null;
+    await go(0);
+    const w = video.videoWidth, h = video.videoHeight, res = landmarker.detectForVideo(video, performance.now());
+    const pk = pickPose(res, w, h, true), lm = pk ? pk.lm : null;
+    if (lm) { const sc = computeShotCm(await frameMask(), lm, visibleSide(lm), w, h); if (sc && sc.ok) P.bodyPx = sc.bodyPx; }
+  } catch (e) {} finally {
+    P.bodyDone = true;
+    try { await go(keep); } catch (e) {}
+    pickPrev = keepPrev; gaitBusy = false; P.busy = false; setPitchBusy(false); lastTime = -1; clearSmoothing();
+    statusEl.textContent = P.bodyPx ? '投球：身長の長さを読み取りました。' : '投球：動画の最初のコマで身長の長さを読み取れなかったため、踏み出しの幅は出せません。'; recMsgHold = true;
+    renderPitch(); if (frozen) makeShot();
+  }
+}
+function pitchRes() {
+  const P = pitch; if (!P || !P.pk || !P.fp || !P.br) return null;
+  const hand = document.getElementById('pitchHand').value, lead = GAIT_SIDE[hand === 'R' ? 'L' : 'R'], back = GAIT_SIDE[hand];
+  const X = (s, i) => s.lm[i] ? s.lm[i].x * s.w : NaN, Y = (s, i) => s.lm[i] ? s.lm[i].y * s.h : NaN;
+  const pel = (s) => ({ x: (X(s, 23) + X(s, 24)) / 2, y: (Y(s, 23) + Y(s, 24)) / 2 }), shm = (s) => ({ x: (X(s, 11) + X(s, 12)) / 2, y: (Y(s, 11) + Y(s, 12)) / 2 });
+  const R = { err: null, hand };
+  if (!(P.pk.t < P.fp.t && P.fp.t < P.br.t)) R.err = '①・②・③は、この順に後のコマを選んでください';
+  const dir = Math.sign(pel(P.br).x - pel(P.pk).x) || 1;   // 投げる方向（画面の右＝＋1）
+  const st = Math.abs(X(P.fp, lead.an) - X(P.pk, back.an));
+  R.stride = P.bodyPx && isFinite(st) ? st / P.bodyPx * 100 : null;
+  const p = pel(P.br), q = shm(P.br); R.tilt = gDeg(Math.atan2((q.x - p.x) * dir, p.y - q.y));
+  const b = P.br, ux = X(b, lead.kn) - X(b, lead.hip), uy = Y(b, lead.kn) - Y(b, lead.hip), vx = X(b, lead.an) - X(b, lead.kn), vy = Y(b, lead.an) - Y(b, lead.kn);
   R.knee = gDeg(Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / (Math.hypot(ux, uy) * Math.hypot(vx, vy) || 1)))));
   return R;
 }
-async function runPitch() {
-  if (gaitBusy) { gaitStop = true; return; }
-  if (!fileMode || !landmarker || rec || grfBusy) return;
-  if (frozen) { notify('投球：「再開する」を押してから解析してください'); return; }
-  gaitBusy = true; gaitStop = false; setPitchUI(true); pauseVid(); pickPrev = null;
-  const keepT = video.currentTime, hand = document.getElementById('pitchHand').value;
-  try {
-    statusEl.textContent = '投球：動画のコマ数を確かめています…';
-    await seekWait(0);
-    let fps = await detectFps(), fpsNote = '';
-    if (!fps) { fps = 30; fpsNote = 'コマ数を確かめられなかったため、1秒30コマとして計算しました。'; }
-    FRAME = 1 / fps; if (!spd.fps) { spd.fps = fps; spd.fpsNote = fpsNote ? '確かめられなかったため30として計算' : ''; }
-    const f = pitchFactor(fps), dur = video.duration, n = Math.floor(dur * fps);
-    if (!isFinite(dur) || n < 10) throw new Error('動画が短すぎます');
-    const w = video.videoWidth, h = video.videoHeight, raw = {};
-    GAIT_PTS.forEach(i => raw[i] = { x: new Array(n).fill(null), y: new Array(n).fill(null) });
-    let miss = 0, bodyPx = null;
-    for (let k = 0; k < n; k++) {
-      if (gaitStop) throw new Error('解析をやめました');
-      await seekWait((k + 0.5) / fps);
-      const res = landmarker.detectForVideo(video, performance.now());
-      const pk = pickPose(res, w, h, true), lm = pk ? pk.lm : null;
-      lastLm = lm || null; lastRes = lm ? computeAll(lm, w, h) : null;
-      if (!lm) miss++; else GAIT_PTS.forEach(i => { if (lm[i]) { raw[i].x[k] = lm[i].x * w; raw[i].y[k] = lm[i].y * h; } });
-      if (k === 0 && lm) { try { const sc = computeShotCm(await frameMask(), lm, visibleSide(lm), w, h); if (sc && sc.ok) bodyPx = sc.bodyPx; } catch (e) {} }   // 最初のコマ：構えて立った姿勢の頭のてっぺん〜かかと
-      if (k % 3 === 0 || k === n - 1) { drawPose(lastLm, null, null); updVidBar(); statusEl.textContent = `投球を解析中… ${Math.round((k + 1) / n * 100)}%（「解析をやめる」で中止）`; }
-    }
-    if (miss > n * 0.3) throw new Error(`体を読み取れないコマが多すぎます（${miss}／${n}コマ）`);
-    const fc = Math.min(PITCH_FC, fps * f * 0.3), S = {};
-    GAIT_PTS.forEach(i => { S[i] = { x: lowpass(gFill(raw[i].x), fps * f, fc), y: lowpass(gFill(raw[i].y), fps * f, fc) }; });
-    const r = pitchAnalyze(S, fps, f, hand, bodyPx);
-    pitch = Object.assign(r, { fps, f, miss, fpsNote, hand, bodyOk: !!bodyPx, fcUsed: fc, file: fileName, t: (i) => i === null ? null : (i + 0.5) / fps });
-    statusEl.textContent = '投球の解析が終わりました。右の「投球の解析結果」をご覧ください。';
-  } catch (e) {
-    notify('投球：' + (e && e.message ? e.message : e));
-  } finally {
-    gaitBusy = false; setPitchUI(false); clearSmoothing(); lastTime = -1; recMsgHold = true;
-    try { await seekWait(Math.min(keepT, video.duration || 0)); } catch (e) {}
-    renderPitch(); renderAllNow(); if (frozen) makeShot();
-  }
-}
 function pitchFmt(v, d) { return v === null || v === undefined || !isFinite(v) ? '—' : v.toFixed(d); }
 function pitchPlainLines() {
-  const P = pitch, L = [];
-  if (!P) return L;
+  const P = pitch, R = pitchRes(), L = [];
+  if (!R) return L;
   const ref = (k, u) => `（目安 ${PITCH_REF[k][0]}〜${PITCH_REF[k][1]}${u}）`;
-  L.push({ t: `踏み出しの幅：${P.stride === null ? '—' : pitchFmt(P.stride, 0) + '%（身長に対して）'}${ref('stride', '%')}`, b: 1 });
-  L.push({ t: `ボールを離す時の体幹の前傾：${pitchFmt(P.tilt, 0)}°${ref('tilt', '°')}`, b: 1 });
-  L.push({ t: `ボールを離す時の前の膝の曲がり：${pitchFmt(P.knee, 0)}°${ref('knee', '°')}`, b: 1 });
-  L.push({ t: `足を一番上げた時（PK）${pitchFmt(P.t(P.pk), 2)}秒・足の着地（FP）${pitchFmt(P.t(P.fp), 2)}秒・ボールを離した時（BR）${pitchFmt(P.t(P.br), 2)}秒（動画の中の時刻）` });
-  if (P.err) L.push({ t: P.err + '。撮り直すと出せることがあります', s: 1 });
-  if (P.stride === null && !P.bodyOk) L.push({ t: '最初のコマで頭のてっぺん〜かかとを読み取れなかったため、踏み出しの幅は出せません（最初は構えてまっすぐ立った姿勢から撮ってください）', s: 1 });
-  if (P.fps * P.f < 100) L.push({ t: `この動画は1秒${Math.round(P.fps * P.f)}コマ相当のため、区切りの時刻がずれやすくなります。スロー撮影（1秒120コマ以上）をおすすめします`, s: 1 });
+  L.push({ t: `踏み出しの幅：${R.stride === null ? '—' : pitchFmt(R.stride, 0) + '%（身長に対して）'}${ref('stride', '%')}`, b: 1 });
+  L.push({ t: `ボールを離す時の体幹の前傾：${pitchFmt(R.tilt, 0)}°${ref('tilt', '°')}`, b: 1 });
+  L.push({ t: `ボールを離す時の前の膝の曲がり：${pitchFmt(R.knee, 0)}°${ref('knee', '°')}`, b: 1 });
+  L.push({ t: `① 足を一番上げたコマ ${pitchFmt(P.pk.t, 2)}秒・② 足が着いたコマ ${pitchFmt(P.fp.t, 2)}秒・③ ボールを離したコマ ${pitchFmt(P.br.t, 2)}秒（動画の中の時刻）` });
+  if (R.err) L.push({ t: R.err, s: 1 });
+  if (R.stride === null) L.push({ t: '動画の最初のコマで頭のてっぺん〜かかとを読み取れなかったため、踏み出しの幅は出せません（最初は構えてまっすぐ立った姿勢から撮ってください）', s: 1 });
   L.push({ t: 'カメラの映像から推定した値で、診断ではありません。目安は研究の平均±1標準偏差です', s: 1 });
   return L;
 }
-function pitchImgLines() { return pitch ? pitchPlainLines() : []; }
+function pitchImgLines() { return pitchPlainLines(); }
 function pitchMarks() {
   const el = document.getElementById('seekMarks'), d = video.duration;
   if (!el) return;
-  el.innerHTML = pitch && fileMode && isFinite(d) && d > 0 ? [['PK', pitch.pk], ['FP', pitch.fp], ['BR', pitch.br]].filter(([, i]) => i !== null)
-    .map(([k, i]) => `<span style="left:${Math.min(100, Math.max(0, pitch.t(i) / d * 100)).toFixed(2)}%">${k}</span>`).join('') : '';
+  el.innerHTML = pitch && fileMode && modeSel.value === 'pitch' && isFinite(d) && d > 0 ? [['PK', pitch.pk], ['FP', pitch.fp], ['BR', pitch.br]].filter(([, s]) => s)
+    .map(([k, s]) => `<span style="left:${Math.min(100, Math.max(0, s.t / d * 100)).toFixed(2)}%">${k}</span>`).join('') : '';
 }
 function renderPitch() {
   const box = document.getElementById('pitchBox'), show = modeSel.value === 'pitch';
   box.classList.toggle('hidden', !show); pitchMarks(); if (!show) return;
-  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'), P = pitch;
-  if (!P) { document.getElementById('pitchText').innerHTML = '<div>投げる腕と撮影の種類を選び、腕の側の真横から撮った投球の動画を読み込んで「投球を解析」を押してください。</div>'; return; }
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'), P = pitch, R = pitchRes();
+  [['pitchPk', P.pk], ['pitchFp', P.fp], ['pitchBr', P.br]].forEach(([id, s]) => document.getElementById(id).classList.toggle('on', !!s));
+  if (!R) {
+    const at = (s) => s ? `${pitchFmt(s.t, 2)}秒` : '未選択';
+    document.getElementById('pitchText').innerHTML = !fileMode ? '<div>投げる腕を選び、腕の側の真横から通常の速さで撮った投球の動画を読み込んでください。</div>'
+      : `<div>低速再生（速度 0.25倍など）や「1コマ」送りでコマを合わせ、①〜③のボタンを押してください。</div><div>① 足を一番上げたコマ（前足の膝が一番高いコマ）：${at(P.pk)}</div><div>② 足が着いたコマ（前足が地面に着いたコマ）：${at(P.fp)}</div><div>③ ボールを離したコマ（ボールが手から離れたコマ）：${at(P.br)}</div>`;
+    return;
+  }
   const tile = (nm, v, u, k) => `<div class="pt"><div class="pn">${nm}</div><div class="pv">${v === null || !isFinite(v) ? '—' : Math.round(v) + u}</div><div class="pr">目安 ${PITCH_REF[k][0]}〜${PITCH_REF[k][1]}${u}</div></div>`;
   const rest = pitchPlainLines().slice(3);
-  document.getElementById('pitchText').innerHTML = `<div class="pbig">${tile('踏み出しの幅（身長%）', P.stride, '%', 'stride')}${tile('体幹の前傾（離す時）', P.tilt, '°', 'tilt')}${tile('前の膝の曲がり（離す時）', P.knee, '°', 'knee')}</div>` +
+  document.getElementById('pitchText').innerHTML = `<div class="pbig">${tile('踏み出しの幅（身長%）', R.stride, '%', 'stride')}${tile('体幹の前傾（離す時）', R.tilt, '°', 'tilt')}${tile('前の膝の曲がり（離す時）', R.knee, '°', 'knee')}</div>` +
     rest.map(x => x.s ? `<div class="note">${esc(x.t)}</div>` : `<div>${esc(x.t)}</div>`).join('') +
-    `<details class="note"><summary>くわしい内容</summary><div>${esc(P.file)}（1秒${P.fps}コマ${P.f > 1 ? '・スロー×' + P.f.toFixed(1) : ''}・${P.hand === 'R' ? '右投げ' : '左投げ'}・読み取れないコマ${P.miss}）${P.fpsNote ? esc(P.fpsNote) : ''}</div>` +
-    '<div>区切りの見つけ方：PK＝前の膝が画面で一番高い時、BR＝その後で投げる手首が一番速い時、FP＝その間で前の足首が一番速い時の後、速さがその15％を下回った最初のコマ（PitchLab の方式）。BR は研究で使われる補正を入れていないため、少しずれることがあります。</div>' +
-    '<div>踏み出しの幅＝足を一番上げた時の軸足の足首から、着地した前足の足首までの横の距離÷身長（Lerch ら 2025）。目安 83±4%（Fleisig）。体幹の前傾＝骨盤の中央から肩の中央への線と垂直の角度、目安 36±7°。前の膝の曲がり＝太ももとすねの角度（伸び切り＝0°）、目安 35±13°（A Clinician’s Guide to Analysis of the Pitching Motion、表1）。</div>' +
+    `<details class="note"><summary>くわしい内容</summary><div>${esc(fileName)}（動画：1秒${spd.fps || '—'}コマ・${R.hand === 'R' ? '右投げ' : '左投げ'}）</div>` +
+    '<div>値は、選んだ3つのコマで読み取った体の点から出しています（ぶれ抑えなし）。点がずれているときは、「撮影」で止めて点を手で直してから選ぶこともできます。</div>' +
+    '<div>踏み出しの幅＝足を一番上げた時の軸足の足首から、着地した前足の足首までの横の距離÷身長（Lerch ら 2025）。身長の長さは、動画の最初のコマ（構えて立った姿勢）の頭のてっぺん〜かかとで測ります。目安 83±4%（Fleisig）。体幹の前傾＝骨盤の中央から肩の中央への線と垂直の角度、目安 36±7°。前の膝の曲がり＝太ももとすねの角度（伸び切り＝0°）、目安 35±13°（A Clinician’s Guide to Analysis of the Pitching Motion、表1）。</div>' +
     '<div>1台のカメラ（横から・1秒120コマ）での誤差の研究：体幹の前傾 1.4°、前の膝 3.3°、踏み出しの幅 身長の5.2%（PitchLab）。肩の最大外旋（MER）・腕の速さ・膝が伸びる速さは正確さが確かめられていないため出していません。</div></details>';
 }
-document.getElementById('pitchBtn').onclick = () => { runPitch(); };
-document.getElementById('pitchClear').onclick = () => { if (gaitBusy) return; pitch = null; renderPitch(); if (frozen) makeShot(); };
-['pitchHand', 'pitchKind'].forEach(id => document.getElementById(id).addEventListener('change', () => { if (pitch) { pitch = null; renderPitch(); if (frozen) makeShot(); notify('投球：設定を変えたので、もう一度「投球を解析」を押してください'); } }));
-// ===== 第26版：球速測定（コマを選んで、距離÷時間） =====
-// リリースのコマ（ボールが手から離れたコマ）と、ホームベースを通ったコマを選ぶ。時間＝コマの時刻の差÷スローの倍率。
-// スローの倍率：iPadのスロー動画は、書き出し方によって「1秒120（240）コマのまま」か「スローに引き伸ばした1秒30コマ前後」になる。
-// 選んだ撮影の種類のコマ数より、確かめた動画のコマ数が少ないときは、引き伸ばされているとみなし、その比を倍率にする（当ページの判断）
-const spd = { open: false, fps: null, rel: null, plate: null, busy: false };
-function spdFactor() { const k = +document.getElementById('spdKind').value; return (k > 1 && spd.fps && spd.fps < k * 0.8) ? k / spd.fps : 1; }
+async function pitchPick(key) {
+  if (!fileMode) { notify('投球：動画を読み込んでから選んでください'); return; }
+  if (pitch.busy || spd.busy || grfBusy || gaitBusy || rec) return;
+  const g = pitchGrab();
+  if (!g) { notify('投球：このコマの体の点をまだ読み取れていません。少し待つか、1コマ動かしてから押してください'); return; }
+  pitch[key] = g; renderPitch(); if (frozen) makeShot();
+  if (!pitch.bodyDone) await pitchBody();
+}
+document.getElementById('pitchPk').onclick = () => { pitchPick('pk'); };
+document.getElementById('pitchFp').onclick = () => { pitchPick('fp'); };
+document.getElementById('pitchBr').onclick = () => { pitchPick('br'); };
+document.getElementById('pitchClr').onclick = () => { if (pitch.busy) return; pitch.pk = pitch.fp = pitch.br = null; renderPitch(); if (frozen) makeShot(); };
+document.getElementById('pitchHand').addEventListener('change', () => { renderPitch(); if (frozen) makeShot(); });
+// ===== 第26版：球速測定（コマを選んで、距離÷時間）／第36版：測定の種類「球速」で使う =====
+// リリースのコマ（ボールが手から離れたコマ）と、ホームベースを通ったコマを選ぶ。時間＝コマの時刻の差。
+// 第36版：撮影の種類（通常・スロー）の選択はなくし、通常の速さで撮った動画として計算する（撮り方の案内で、通常の速さで撮ることを伝える）
+const spd = { fps: null, fpsNote: '', rel: null, plate: null, busy: false };
+function spdOn() { return modeSel.value === 'speed' && fileMode; }
 function spdDist() { const v = parseFloat(document.getElementById('spdDist').value); return v > 0 && v <= 40 ? v : null; }
 function spdResult() {
   if (spd.rel === null || spd.plate === null || !spdDist()) return null;
-  const f = spdFactor(), dt = (spd.plate - spd.rel) / f;
+  const dt = spd.plate - spd.rel;
   if (!(dt > 0)) return { err: '②は①より後のコマを選んでください' };
-  const d = spdDist(), v = d / dt, fr = 1 / ((spd.fps || 30) * f);   // 1コマの実際の時間
-  return { v, dt, frames: Math.round((spd.plate - spd.rel) * (spd.fps || 30)), lo: d / (dt + fr), hi: dt > fr ? d / (dt - fr) : null, f };
+  const d = spdDist(), v = d / dt, fr = 1 / (spd.fps || 30);   // 1コマの時間
+  return { v, dt, frames: Math.round(dt * (spd.fps || 30)), lo: d / (dt + fr), hi: dt > fr ? d / (dt - fr) : null };
 }
 function spdLines() {
   const r = spdResult(), t = [];
@@ -2950,43 +2951,39 @@ function spdLines() {
   } else if (r.err) t.push(r.err);
   else {
     t.push(`球速：${(r.v * 3.6).toFixed(1)}km/h（${(r.v * 2.23694).toFixed(1)}mph）`);
-    t.push(`時間：${r.dt.toFixed(3)}秒（${r.frames}コマ${r.f > 1 ? '、スロー' + r.f.toFixed(0) + '倍として計算' : ''}）・距離：${spdDist()}m`);
+    t.push(`時間：${r.dt.toFixed(3)}秒（${r.frames}コマ）・距離：${spdDist()}m`);
     t.push(`1コマずれたときの幅：${(r.lo * 3.6).toFixed(1)}〜${r.hi ? (r.hi * 3.6).toFixed(1) : '—'}km/h`);
   }
   t.push(`動画：1秒${spd.fps || '—'}コマ${spd.fpsNote ? '（' + spd.fpsNote + '）' : ''}`);
   return t;
 }
 function renderSpd() {
-  const box = document.getElementById('spdBox'), show = spd.open && fileMode;
-  box.classList.toggle('hidden', !show); document.getElementById('spdBtn').classList.toggle('on', show);
+  const box = document.getElementById('spdBox'), show = spdOn();
+  box.classList.toggle('hidden', !show);
   if (!show) return;
   document.getElementById('spdText').innerHTML = spdLines().map((t, i) => `<div${i === 0 && spdResult() && !spdResult().err ? ' style="font-size:20px;font-weight:700"' : ''}>${t}</div>`).join('') +
-    '<div class="note">距離÷時間で出す平均の速さです。レーダーやラプソードの球速（リリース直後の速さ）は、空気の抵抗で減る前の速さなので、これより大きく出ます。距離は「リリースした位置からホームベースまで」を入れてください（18.44mは投手板からホームベースまでの距離です）。投げる方向に対して真横から、カメラを固定して撮ってください。</div>';
+    '<div class="note">距離÷時間で出す平均の速さです。レーダーやラプソードの球速（リリース直後の速さ）は、空気の抵抗で減る前の速さなので、これより大きく出ます。距離は「リリースした位置からホームベースまで」を入れてください（18.44mは投手板からホームベースまでの距離です）。投げる方向に対して真横から、カメラを固定して撮ってください。スローではなく、通常の速さで撮ってください（スローで撮ると球速が正しく出ません）。</div>';
 }
-document.getElementById('spdBtn').onclick = async () => {
-  if (!fileMode || spd.busy || grfBusy || gaitBusy || rec) return;
-  if (spd.open) { spd.open = false; renderSpd(); if (frozen) makeShot(); return; }
-  spd.open = true; renderSpd();
-  if (!spd.fps) {   // コマ数を確かめ、1コマ送りをその動画の1コマにする
-    spd.busy = true; const keep = video.currentTime; statusEl.textContent = '球速測定：動画のコマ数を確かめています…';
-    try { const f = await detectFps(); spd.fps = f || 30; spd.fpsNote = f ? '' : '確かめられなかったため30として計算'; } finally { spd.busy = false; }
-    FRAME = 1 / spd.fps;
-    try { await seekWait(keep); } catch (e) {}
-    statusEl.textContent = `球速測定：1コマ送りを、この動画の1コマ（1/${spd.fps}秒）にしました。`; recMsgHold = true;
-    renderSpd();
-  }
-};
-document.getElementById('spdRel').onclick = () => { spd.rel = video.currentTime; spd.plate = null; renderSpd(); if (frozen) makeShot(); };
-document.getElementById('spdPlate').onclick = () => { if (spd.rel === null) return; spd.plate = video.currentTime; renderSpd(); if (frozen) makeShot(); };
+async function spdEnsureFps() {   // 球速・投球：動画のコマ数を確かめ、1コマ送りをその動画の1コマにする
+  if (!fileMode || spd.fps || spd.busy || !['speed', 'pitch'].includes(modeSel.value) || grfBusy || gaitBusy || rec || frozen) return;
+  const lbl = modeSel.value === 'speed' ? '球速' : '投球', keep = video.currentTime;
+  spd.busy = true; statusEl.textContent = `${lbl}：動画のコマ数を確かめています…`;
+  try { const f = await detectFps(); spd.fps = f || 30; spd.fpsNote = f ? '' : '確かめられなかったため30として計算'; } finally { spd.busy = false; }
+  FRAME = 1 / spd.fps;
+  try { await seekWait(keep); } catch (e) {}
+  statusEl.textContent = `${lbl}：1コマ送りを、この動画の1コマ（1/${spd.fps}秒）にしました。`; recMsgHold = true;
+  renderSpd(); renderPitch();
+}
+document.getElementById('spdRel').onclick = () => { if (!spdOn()) return; spd.rel = video.currentTime; spd.plate = null; renderSpd(); if (frozen) makeShot(); };
+document.getElementById('spdPlate').onclick = () => { if (!spdOn() || spd.rel === null) return; spd.plate = video.currentTime; renderSpd(); if (frozen) makeShot(); };
 document.getElementById('spdClear').onclick = () => { spd.rel = null; spd.plate = null; renderSpd(); if (frozen) makeShot(); };
-['spdKind', 'spdDist'].forEach(id => document.getElementById(id).addEventListener('input', () => { renderSpd(); if (frozen) makeShot(); }));
-document.getElementById('spdKind').addEventListener('change', () => { renderSpd(); if (frozen) makeShot(); });
-function spdReset() { pitch = null; if (typeof renderPitch === 'function') renderPitch(); spd.open = false; spd.fps = null; spd.fpsNote = ''; spd.rel = null; spd.plate = null; FRAME = 1 / 30; renderSpd(); }   // 新しい動画・カメラに戻るとき
+document.getElementById('spdDist').addEventListener('input', () => { renderSpd(); if (frozen) makeShot(); });
+function spdReset() { pitchReset(); if (typeof renderPitch === 'function') renderPitch(); spd.fps = null; spd.fpsNote = ''; spd.rel = null; spd.plate = null; FRAME = 1 / 30; renderSpd(); }   // 新しい動画・カメラに戻るとき
 // ===== 第15版：解析の様子を録画する =====
 const recBtn = document.getElementById('recBtn'), vidSaveBtn = document.getElementById('vidSaveBtn');
 let rec = null, recBlob = null, recName = '', recMsgHold = false;   // recMsgHold：録画後の案内を、次の操作まで消さない
 const REC_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdBtn', 'spdRel', 'spdPlate', 'spdClear', 'spdKind', 'spdDist', 'gaitBtn', 'gaitClear'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdRel', 'spdPlate', 'spdClear', 'spdDist', 'gaitBtn', 'gaitClear', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand'];
 function setRecUI(on) {   // 録画のあいだは、表の形や再生位置が変わる操作をできなくする
   REC_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   recBtn.textContent = on ? '録画停止' : '録画開始'; recBtn.classList.toggle('on', on);
