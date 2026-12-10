@@ -138,6 +138,9 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第48版での変更：ROM に参考可動域（日本整形外科学会・日本リハビリテーション医学会「関節可動域表示ならびに測定法」2022年4月改訂）との比較を追加。
+                   股関節屈曲の案内を「膝を曲げたまま」に、首の側屈を両肩の線に対する両耳の線に変更、首の回旋の案内に「肩は正面のまま」、体幹の側屈を除外。
+                   フォームに「動作を解析」（動画全体から自動で判定）を追加：スクワット（横・正面）・デッドリフト（横）・ベンチプレス（横・上から〔新規〕）。
 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
@@ -256,6 +259,8 @@
     <button id="shootBtn" class="shoot" disabled>撮影</button>
     <button id="saveBtn" class="hidden">画像を保存</button>
     <button id="resumeBtn" class="hidden">再開する</button>
+    <button id="trfStand" class="hidden">①立った姿勢として使う</button>
+    <button id="trfFlex" class="hidden">②前屈した姿勢として使う</button>
     <button id="numBtn" class="toggle">映像に数字：切</button>
     <button id="gridBtn" class="toggle">グリッド：切</button>
     <button id="comBtn" class="toggle">重心：切</button>
@@ -302,6 +307,7 @@
     <span id="rateNote" class="hidden"></span>
     <button id="grfBtn">床反力を解析</button>
     <button id="gaitBtn" class="hidden">歩行を解析</button>
+    <button id="formBtn" class="hidden">動作を解析</button>
     <button id="recBtn" class="recb">録画開始</button>
     <button id="vidSaveBtn" class="hidden">ビデオを保存</button>
     <button id="camBackBtn">カメラに戻る</button>
@@ -334,6 +340,11 @@
         <div class="grfHead">歩き方のチェック結果</div>
         <div id="gaitText"></div>
         <button id="gaitClear">歩行の結果を消す</button>
+      </div>
+      <div id="formBox" class="hidden">
+        <div class="grfHead">フォームのチェック結果</div>
+        <div id="formText"></div>
+        <button id="formClear">フォームの結果を消す</button>
       </div>
       <div id="pitchBox" class="hidden">
         <div class="grfHead">投球の解析結果</div>
@@ -449,7 +460,7 @@
 const P = { NOSE:0, L_EYE:2, R_EYE:5, L_EAR:7, R_EAR:8, L_SH:11, R_SH:12, L_EL:13, R_EL:14, L_WR:15, R_WR:16,
   L_IDX:19, R_IDX:20, L_HIP:23, R_HIP:24, L_KN:25, R_KN:26, L_AN:27, R_AN:28, L_HEEL:29, R_HEEL:30, L_FT:31, R_FT:32 };
 let grf = null, grfBusy = false, grfStop = false;
-let gaitBusy = false, gaitStop = false;   // 第29版：歩行の解析中か・やめる合図   // 第21版：床反力の解析結果・解析中か・やめる合図
+let gaitBusy = false, gaitStop = false, formBusy = false, formStop = false;   // 第29版：歩行の解析中か・やめる合図   // 第21版：床反力の解析結果・解析中か・やめる合図
 let t3On = false, lastWorld = null, last3D = null;   // 第20版：3Dの角度（最初は切）
 let comOn = false;   // 第19版：重心の表示（最初は切。表の計算より前に宣言しておく）
 const MIN_VIS = 0.5;
@@ -637,6 +648,7 @@ function computeAll(lm, w, h, minVis) {   // minVis を SURE_VIS にすると「
     pelvisTilt: tiltFromHorizontal(hipL, hipR),
     kneeTilt: tiltFromHorizontal(g(P.L_KN), g(P.R_KN)),
     neckTilt: tiltFromHorizontal(g(P.L_EAR), g(P.R_EAR)),
+    neckLat: (() => { const e = tiltFromHorizontal(g(P.L_EAR), g(P.R_EAR)), sh = tiltFromHorizontal(g(P.L_SH), g(P.R_SH)); return e === null || sh === null ? null : e - sh; })(),   // 第48版：両肩の線に対する両耳の線
     headTilt: tiltFromHorizontal(g(P.L_EYE), g(P.R_EYE)),
     comML: comBetweenFeet(COM, g(P.L_AN), g(P.R_AN), g(P.L_SH), g(P.R_SH), hipL, hipR),   // 第19版：重心の左右の位置
   };
@@ -733,7 +745,7 @@ const JOINTS = [
   ['bodyVA','肩の垂直のずれ（肩峰〜外くるぶし）','横・＋前'],
   ['kneeS','膝の角度（＋曲がり／−伸びすぎ）','横'],
 ];
-const SIGNED = new Set(['comML', 'ankle', 'kneeVV', 'toe', 'shRot', 'hipRot', 'shFwd', 'shoulderTilt', 'pelvisTilt', 'kneeTilt', 'neckTilt', 'headTilt', 'yaw', 'pitch', 'bodyVA', 'kneeS']);
+const SIGNED = new Set(['neckLat', 'comML', 'ankle', 'kneeVV', 'toe', 'shRot', 'hipRot', 'shFwd', 'shoulderTilt', 'pelvisTilt', 'kneeTilt', 'neckTilt', 'headTilt', 'yaw', 'pitch', 'bodyVA', 'kneeS']);
 const isNum = (v) => v !== null && v !== undefined && !Number.isNaN(v);
 const PERCENT = new Set(['shElev', 'shFwd', 'comAP', 'comML']);
 const fmt = (v, signed, unit) => !isNum(v) ? '—' : (signed && Math.round(v) > 0 ? '+' : '') + Math.round(v) + (unit || '°');
@@ -951,15 +963,14 @@ const ROM_DEF = {
   shRot: { name: '肩 外旋・内旋', facing: 'side', guide: '横向きで、肩を横に90°上げ、肘を90°に曲げて、前腕を上下に動かしてください', items: [['shRot', '肩 外旋（＋）・内旋（−）', 'vis']] },
   elFlex: { name: '肘 屈曲', facing: 'side', guide: '横向きで、カメラ側の肘を曲げ伸ばししてください', items: [['elbow', '肘 屈曲', 'vis']] },
   wrFlex: { name: '手首 掌屈・背屈', guide: '手を横から写し、手首を曲げ伸ばししてください', needHand: true, items: [['wrist', '手首（手の点）', 'hand']] },
-  hipFlex: { name: '股関節 屈曲', facing: 'side', guide: '横向きで、カメラ側の脚を前に上げてください（立位または仰向け）', items: [['hip', '股関節 屈曲', 'vis']] },
+  hipFlex: { name: '股関節 屈曲', facing: 'side', guide: '横向きで、カメラ側の膝を曲げたまま、脚を前に上げてください（立位または仰向け）', items: [['hip', '股関節 屈曲', 'vis']] },
   hipAbd: { name: '股関節 外転', facing: 'front', guide: '正面を向き、脚を横に開いてください', items: [['hip', '股関節 外転', 'lr']] },
   hipRot: { name: '股関節 外旋・内旋', facing: 'front', guide: '正面を向いて座り、膝を90°に曲げ、すねを内外に動かしてください', items: [['hipRot', '股関節 内旋（＋）・外旋（−）', 'lr']] },
   knFlex: { name: '膝 屈曲', facing: 'side', guide: '横向きで、カメラ側の膝を曲げ伸ばししてください', items: [['knee', '膝 屈曲', 'vis']] },
   anFlex: { name: '足首 背屈・底屈', facing: 'side', guide: '横向きで、カメラ側の足首を動かしてください', items: [['ankle', '足首 背屈（＋）・底屈（−）', 'vis']] },
-  nkRot: { name: '首 回旋', facing: 'front', guide: '正面を向き、首を左右に回してください', needFace: true, items: [['yaw', '首 回旋（＋右／−左）', 'face']] },
-  nkLat: { name: '首 側屈', facing: 'front', guide: '正面を向き、首を左右に倒してください', items: [['neckTilt', '首 側屈（両耳の線）', 'one']] },
-  trFlex: { name: '体幹 前屈', facing: 'side', guide: '横向きで立ち、前屈してください', items: [['trunkS', '体幹 前屈（傾き）', 'vis']] },
-  trLat: { name: '体幹 側屈', facing: 'front', guide: '正面を向き、体を横に倒してください', items: [['trunk', '体幹 側屈（傾き）', 'one']] },
+  nkRot: { name: '首 回旋', facing: 'front', guide: '顔と両肩をカメラの方に向けて立ってください。肩は動かさずに、首だけを左右に回してください', needFace: true, items: [['yaw', '首 回旋（＋右／−左）', 'face']] },
+  nkLat: { name: '首 側屈', facing: 'front', guide: '正面を向き、首を左右に倒してください', items: [['neckLat', '首 側屈（両肩の線に対する両耳の線、＋右／−左）', 'one']] },
+  trFlex: { name: '体幹 前屈', facing: 'side', guide: '横向きで立った姿勢を撮影し、「①立った姿勢として使う」を押してください。続けて「再開する」を押し、前屈した姿勢を撮影して、「②前屈した姿勢として使う」を押してください', items: [] },
 };
 const FORM_DEF = {
   sqSide: { name: 'スクワット（横）', facing: 'side', guide: '横から、頭から足先まで全身が入るようにして、スクワットしてください',
@@ -968,7 +979,8 @@ const FORM_DEF = {
     items: [['kneeVV', '膝の内外反', 'lr'], ['knee', '膝の屈曲', 'lr']] },
   dlSide: { name: 'デッドリフト（横）', facing: 'side', guide: '横から、頭から足先まで全身が入るようにして、デッドリフトしてください',
     items: [['hip', '股関節の屈曲', 'vis'], ['knee', '膝の屈曲', 'vis'], ['trunkS', '体幹の前傾', 'vis']] },
-  bpSide: { name: 'ベンチプレス（横）', guide: '横から、腕と肩が入るように撮ってください', items: [['elbow', '肘の屈曲', 'vis'], ['shoulder', '肩の角度', 'vis']] },
+  bpSide: { name: 'ベンチプレス（横）', guide: '横から、頭からお尻・足まで全身が入るように撮ってください。動画の最初は、構えて止まってください', items: [['elbow', '肘の屈曲', 'vis'], ['shoulder', '肩の角度', 'vis']] },
+  bpTop: { name: 'ベンチプレス（上から）', guide: '頭の上から真下に向けて、両肩と両手が入るように撮ってください', items: [] },   // 第48版
 };
 // ===== 第22版：フォースプレート測定の動き（動画を読み込み「床反力を解析」で、動きに合わせた値を出す） =====
 const FP_ITEMS = [['knee', '膝の屈曲', 'vis'], ['hip', '股関節の屈曲', 'vis'], ['trunkS', '体幹の前傾', 'vis'], ['ankle', '足首の背屈', 'vis']];
@@ -1104,7 +1116,56 @@ function modeRows(md, side, res, hr, f) {
     const d = cur.length === 2 ? diff(cur[0], cur[1], u) : '';
     const label = type === 'vis' && side ? `${name}（${side === 'L' ? '左' : '右'}側）` : name;
     return [label, vals, subs, d];
-  });
+  }).concat(Object.values(ROM_DEF).includes(md) ? romEvalRows(md, side) : []).concat(md === ROM_DEF.trFlex ? trfRows() : []);   // 第48版
+}
+// ===== 第48版：ROM の参考可動域（日本整形外科学会・日本リハビリテーション医学会「関節可動域表示ならびに測定法」2022年4月改訂） =====
+// [＋側の参考可動域, −側の参考可動域]。＋のみの項目は1つ。手首（掌屈・背屈の向きを区別していない）と体幹前屈（公式の測り方は未搭載）は評価しない
+const ROM_REF = { shFlex: { shoulder: [180] }, shAbd: { shoulder: [180] }, shRot: { shRot: [90, 70] }, elFlex: { elbow: [145] },
+  hipFlex: { hip: [125] }, hipAbd: { hip: [45] }, hipRot: { hipRot: [45, 45] }, knFlex: { knee: [130] }, anFlex: { ankle: [20, 45] },
+  nkRot: { yaw: [60, 60] }, nkLat: { neckLat: [50, 50] } };
+// 第48版：体幹 前屈（公式の測り方：仙骨の後ろの面に対する、第1胸椎と第5腰椎を結ぶ線。第1胸椎の代わりに背中の点の C7 を使う）。立った姿勢と前屈した姿勢の2回の撮影の差
+let trf = { stand: null, flex: null };
+function trfAngle(bp) {   // 仙骨の面に対する C7〜L5 の線の角度（前に曲がる向きを＋）
+  if (!bp || !bp.ax || !bp.prof || !bp.back) return null;
+  const c7 = bp.pts[0], l5 = bp.pts[2], sS = bpS(bp, bp.pts[3]), k = Math.max(3, Math.round(bp.Lt / 15));
+  const s1 = pointAt(bp, sS - k), s2 = pointAt(bp, sS + k); if (!s1 || !s2) return null;
+  const lean = (p, q) => Math.atan2((q.x - p.x) * bp.back, q.y - p.y) * 180 / Math.PI;   // 下向きの線の、後ろ側への傾き
+  return lean(c7, l5) - lean(s1, s2);
+}
+function trfUse(which) {
+  if (!frozen || !backPts || !backPts.ax) { notify('体幹 前屈：横向きで撮影し、背中の点が出てから押してください'); return; }
+  const v = trfAngle(backPts); if (v === null) { notify('体幹 前屈：背中の輪郭を読み取れないため、角度を出せません。撮り直してください'); return; }
+  trf[which] = v; renderMode(lastRes, lastHandRes, lastFaceRes); makeShot();
+}
+function trfRows() {
+  const f = (v) => v === null ? '—' : `${Math.round(v)}°`, d = trf.stand !== null && trf.flex !== null ? trf.flex - trf.stand : null;
+  const out = [['①立った姿勢（仙骨の面に対する C7〜L5 の線）', [f(trf.stand)], [''], ''], ['②前屈した姿勢（仙骨の面に対する C7〜L5 の線）', [f(trf.flex)], [''], ''],
+    ['体幹 前屈（②−①）', [f(d)], [''], '']];
+  if (d !== null) { const v = Math.max(0, Math.round(d)); out.push(['参考可動域との比較', [v >= 45 ? `届いている（${v}°／参考 45°）` : `届いていない（${v}°／参考 45°）`], [''], '']); out.push([ROM_NOTE, [''], [''], '']); }
+  return out;
+}
+const ROM_DIR = { shRot: ['外旋', '内旋'], hipRot: ['内旋', '外旋'], anFlex: ['背屈', '底屈'], nkRot: ['右', '左'], nkLat: ['右', '左'] };
+const ROM_NOTE = '※日本整形外科学会・日本リハビリテーション医学会の参考可動域';
+function romEvalRows(md, side) {
+  const key = Object.keys(ROM_DEF).find(k => ROM_DEF[k] === md), ref = key && ROM_REF[key];
+  if (!ref) return [];
+  const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min'), fMax = projStats(statFace, 'max'), fMin = projStats(statFace, 'min');
+  const one = (mx, rf) => { if (mx === null || mx === undefined || !isNum(mx)) return '—'; const v = Math.max(0, Math.round(mx));   // その向きに動いていないときは0°
+    return v >= rf ? `届いている（${v}°／参考 ${rf}°）` : `届いていない（${v}°／参考 ${rf}°）`; };
+  const out = [];
+  for (const it of md.items) {
+    const [k, , type] = it, rf = ref[k]; if (!rf) continue;
+    const mxv = type === 'face' ? itemValue(it, side, null, null, fMax) : itemValue(it, side, bMax, null, null);
+    const mnv = type === 'face' ? itemValue(it, side, null, null, fMin) : itemValue(it, side, bMin, null, null);
+    const dir = ROM_DIR[key];
+    if (rf.length === 1) out.push(['参考可動域との比較', mxv.map(v => one(v, rf[0])), mxv.map(() => ''), '']);
+    else {
+      out.push([`参考可動域との比較（${dir[0]}）`, mxv.map(v => one(v, rf[0])), mxv.map(() => ''), '']);
+      out.push([`参考可動域との比較（${dir[1]}）`, mnv.map(v => one(v === null || v === undefined || !isNum(v) ? null : -v, rf[1])), mnv.map(() => ''), '']);
+    }
+  }
+  if (out.length) out.push([ROM_NOTE, [''], [''], '']);
+  return out;
 }
 // 映像に数字を出す項目（測定の種類ごと）
 function modeNumList(md, side) {
@@ -1155,9 +1216,9 @@ function fillSub() {
   subSel.classList.toggle('hidden', !defs);
   if (defs) subSel.innerHTML = Object.entries(defs).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
 }
-function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
-modeSel.onchange = () => { fillSub(); fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); };
-subSel.onchange = () => { fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
+function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
+modeSel.onchange = () => { trf = { stand: null, flex: null }; fillSub(); fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); };
+subSel.onchange = () => { trf = { stand: null, flex: null }; fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
 
 // ===== 第16版：身長・性別、グリッド、垂直の基準線、前後のずれ（cm） =====
 let gridOn = false, shotCm = null;   // shotCm：{ ok, side, bodyPx:頭のてっぺん〜かかとの長さ(px), earCm.. ：くるぶしの線からの前後(px、＋前) }
@@ -1648,7 +1709,7 @@ function drawPose(lm, hands, face) {
 
 function loop() {
   if (!running) return;
-  if (!frozen && !grfBusy && !gaitBusy && landmarker && video.readyState >= 2 && video.currentTime !== lastTime) {   // 床反力の解析中は、解析の側で読み取る
+  if (!frozen && !grfBusy && !gaitBusy && !formBusy && landmarker && video.readyState >= 2 && video.currentTime !== lastTime) {   // 床反力の解析中は、解析の側で読み取る
     lastTime = video.currentTime;
     const now = performance.now(), w = video.videoWidth, h = video.videoHeight;
     const res = landmarker.detectForVideo(video, now);
@@ -1783,7 +1844,7 @@ function pickHintSync() {
   if (el.textContent !== t) el.textContent = t;
 }
 canvas.addEventListener('click', (e) => {
-  if (drag || rec || grfBusy || gaitBusy) return;
+  if (drag || rec || grfBusy || gaitBusy || formBusy) return;
   if (frozen) return;   // 撮影後は点の修正に使う（人物の選び直しは「再開する」の後）
   if (!landmarker) return;
   const q = canvasPoint(e), x = q.x / canvas.width, y = q.y / canvas.height;
@@ -1838,7 +1899,7 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   const tr3 = t3On ? t3Rows(last3D) : [];   // 第20版：3Dの角度
   const gOn = !!(grf && fileMode);           // 第21版：床反力のグラフ
   const sOn = spdOn();      // 第26版：球速測定
-  const gtL = modeSel.value === 'gait' ? gaitImgLines() : modeSel.value === 'pitch' ? pitchImgLines() : modeSel.value === 'golf' ? golfImgLines() : [];   // 第38版：ゴルフ   // 第29版：歩行／第35版：投球
+  const gtL = modeSel.value === 'gait' ? gaitImgLines() : modeSel.value === 'form' ? formImgLines() : modeSel.value === 'pitch' ? pitchImgLines() : modeSel.value === 'golf' ? golfImgLines() : [];   // 第38版：ゴルフ   // 第29版：歩行／第35版：投球
   const lines = (gtL.length ? 1.5 + gaitWrapCount(gtL, Math.round(vh / 34), Math.round(vh * 1.25)) * 1.0 : 0) + (sOn ? 2 + spdLines().length : 0) + (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
   const panelW = Math.round(vh * 1.25), outH = Math.max(vh, Math.ceil(lines * lh + (jr.length + er.length + fr.length + hr.length + tr3.length) * fs * 1.24 + fs));
   const out = reuse || document.createElement('canvas');
@@ -1909,7 +1970,7 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   };
   const gaitSection = () => {   // 第29版：歩行（異常歩行の特徴）
     if (!gtL.length) return;
-    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(modeSel.value === 'pitch' ? '投球の解析結果' : modeSel.value === 'golf' ? 'ゴルフスイング分析の結果' : '歩き方のチェック結果', x0, y); y += lh * 0.9;
+    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(modeSel.value === 'pitch' ? '投球の解析結果' : modeSel.value === 'golf' ? 'ゴルフスイング分析の結果' : modeSel.value === 'form' ? 'フォームのチェック結果' : '歩き方のチェック結果', x0, y); y += lh * 0.9;
     const gw = panelW - fs * 2;
     gtL.forEach(o => { const t = o.t; c.font = F(fs * (o.b ? 0.9 : o.s ? 0.7 : 0.8), !!o.b); c.fillStyle = o.b ? '#1e5aa8' : o.s ? '#5b6658' : '#1d2a1a';
       let line = '';
@@ -2286,7 +2347,7 @@ async function frameMask() {   // 今のコマの人の形の切り抜き（第1
   } catch (e) { return null; }
 }
 const GRF_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'fileIn', 'shootBtn', 'startBtn', 'flipBtn', 'recBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdRel', 'spdPlate', 'spdClear', 'gaitBtn', 'gaitClear', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand', 'golfClub'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdRel', 'spdPlate', 'spdClear', 'gaitBtn', 'gaitClear', 'formBtn', 'formClear', 'trfStand', 'trfFlex', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand', 'golfClub'];
 function setGrfUI(on) {
   GRF_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   const b = document.getElementById('grfBtn'); b.textContent = on ? '解析をやめる' : '床反力を解析'; b.classList.toggle('on', on);
@@ -2920,6 +2981,161 @@ function gaitImgLines() {   // 保存画像に載せる行（わかりやすい�
   return gaitAny() ? gaitPlainLines() : [];
 }
 document.getElementById('gaitBtn').onclick = () => { runGait(); };
+// ===== 第48版：フォームのエラーの判別（動画全体から自動で判定） =====
+// 基準：スクワット＝Myer ら 2014（NSCA の学会誌 Strength Cond J、Back Squat Assessment）、体幹とすねの角度差±10°（Straub ら 2024）、
+//   深さ＝膝の曲がり110°以上（内側の角度70°以下、Stone ら 2024）、骨盤の傾き5.6°以内（健康な人の正常値、J Exp Orthop 2023）、膝の内側への動き3cmまで（Stone ら 2024）
+// デッドリフト＝NSCA のよくある誤り「腰が丸まる」→ 腰の反りの角度（接線法）がマイナス。熟練者は開始姿勢でほぼ平ら（Berglund ら 2022 の上部＋下部）
+// ベンチプレス＝NSCA の5点接地（お尻・頭が浮く：構えから3cm超〔仮〕）、腰を反らせる：47°超（Shin & Yoo 2024 の立位の正常群 27.1±6.6° の平均＋3標準偏差）、
+//   手幅＝肩幅の1.0〜1.5倍（上限 Green & Comfort 2007、下限 NSCA「肩幅より少し広く」。肩幅は体の点の両肩の間）
+let form = {};
+const FORM_NOTE = { sqSide: '※NSCA学会誌の基準参照値', sqFront: '※NSCA学会誌の基準参照値', dlSide: '※NSCA公式基準参照値', bpSide: '※NSCA公式基準参照値', bpTop: '※NSCA公式基準参照値' };
+const FORM_LIM = { kneeDeep: 110, trunkTibia: 10, pelvis: 5.6, kneeIn: 3, lift: 3, arch: 47, gripLo: 1.0, gripHi: 1.5 };
+function setFormUI(on) {
+  GRF_LOCK.concat(['grfBtn']).forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
+  const b = document.getElementById('formBtn'); b.disabled = false; b.textContent = on ? '解析をやめる' : '動作を解析'; b.classList.toggle('on', on);
+}
+const fDeg = (r) => r * 180 / Math.PI;
+function fTilt(a, b) { return a && b ? fDeg(Math.atan2(Math.abs(b.x - a.x), Math.abs(b.y - a.y))) : null; }   // 線と垂直の角度（向きなし）
+function fAng(a, b, c) { if (!a || !b || !c) return null; const v1 = [a.x - b.x, a.y - b.y], v2 = [c.x - b.x, c.y - b.y], d = Math.hypot(...v1) * Math.hypot(...v2); return d ? 180 - fDeg(Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / d)))) : null; }   // 曲がり（伸び切り0°）
+async function runForm() {
+  if (formBusy) { formStop = true; return; }
+  if (!fileMode || !landmarker || rec || grfBusy || gaitBusy) return;
+  if (frozen) { notify('フォーム：「再開する」を押してから解析してください'); return; }
+  const sub = subSel.value; if (!FORM_DEF[sub]) return;
+  const needH = sub === 'sqFront' || sub === 'bpSide';
+  if (needH && !(heightCm() && GOLF_SHANK[document.getElementById('sexSel').value])) { notify('フォーム：身長と性別を入れてください（cmで出すために必要です）'); renderForm(); return; }
+  const back = sub === 'dlSide' || sub === 'bpSide';
+  formBusy = true; formStop = false; setFormUI(true); pauseVid(); pickPrev = null;
+  const keepT = video.currentTime;
+  try {
+    statusEl.textContent = 'フォーム：動画のコマ数を確かめています…';
+    await seekWait(0);
+    let fps = await detectFps(); if (!fps) fps = 30;
+    const dur = video.duration, n = Math.floor(dur * fps);
+    if (!isFinite(dur) || n < fps) throw new Error('動画が短すぎます（1秒以上必要です）');
+    const w = video.videoWidth, h = video.videoHeight, F = [], step = Math.max(1, Math.round(fps / 10));   // 背中の輪郭は1秒に約10コマ
+    for (let k = 0; k < n; k++) {
+      if (formStop) throw new Error('解析をやめました');
+      await seekWait((k + 0.5) / fps);
+      const res = landmarker.detectForVideo(video, performance.now());
+      const pk = pickPose(res, w, h, true), lm = pk ? pk.lm : null;
+      const fr = { t: (k + 0.5) / fps, lm: lm ? lm.map(q => ({ x: q.x * w, y: q.y * h, v: q.visibility || 0 })) : null, lord: null };
+      if (back && lm && k % step === 0) {
+        const side = visibleSide(lm), mask = await frameMask(), bp = mask ? autoBackPointsAxis(mask, lm, side, w, h) : null, ba = bp ? backAngles(bp) : null;
+        fr.lord = ba && isNum(ba.lord) ? ba.lord : null;
+      }
+      F.push(fr); lastLm = lm || null; lastRes = lm ? computeAll(lm, w, h) : null;
+      if (k % 3 === 0 || k === n - 1) { drawPose(lastLm, null, null); updVidBar(); statusEl.textContent = `フォームを解析中… ${Math.round((k + 1) / n * 100)}%（「解析をやめる」で中止）`; }
+    }
+    const miss = F.filter(f => !f.lm).length;
+    if (miss > n * 0.3) throw new Error(`体を読み取れないコマが多すぎます（${miss}／${n}コマ）`);
+    form[sub] = Object.assign(formAnalyze(sub, F, fps), { fps, n, miss, file: fileName });
+    statusEl.textContent = 'フォームの解析が終わりました。右の「フォームのチェック結果」をご覧ください。';
+  } catch (e) {
+    notify('フォーム：' + (e && e.message ? e.message : e));
+  } finally {
+    formBusy = false; setFormUI(false); clearSmoothing(); lastTime = -1; recMsgHold = true;
+    try { await seekWait(Math.min(keepT, video.duration || 0)); } catch (e) {}
+    renderForm(); renderAllNow(); if (frozen) makeShot();
+  }
+}
+function formAnalyze(sub, F, fps) {
+  const P_ = (f, i) => f.lm && f.lm[i] && f.lm[i].v >= 0.5 ? f.lm[i] : null;
+  const mid2 = (a, b) => a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null;
+  const sideOf = () => { const s = (ids) => F.reduce((a, f) => a + (f.lm ? ids.reduce((b, i) => b + f.lm[i].v, 0) : 0), 0); return s([23, 25, 27]) >= s([24, 26, 28]) ? 'L' : 'R'; };
+  const series = (fn) => { const raw = F.map(f => { const v = f.lm ? fn(f) : null; return isNum(v) ? v : null; }); return raw.some(isNum) ? lowpass(gFill(raw), fps, 6) : null; };
+  const n0 = Math.max(1, Math.round(fps * 0.5)), base = (arr) => gMed(arr.slice(0, n0));
+  const hc = heightCm(), ratio = GOLF_SHANK[document.getElementById('sexSel').value];
+  const shankPx = () => { const v = []; F.slice(0, n0).forEach(f => [[25, 27], [26, 28]].forEach(([a, b]) => { const p = P_(f, a), q = P_(f, b); if (p && q) v.push(Math.hypot(p.x - q.x, p.y - q.y)); })); return gMed(v); };
+  const cmPer = () => { const s = shankPx(); return hc && ratio && s ? hc * ratio / s : null; };
+  const R = { items: [], sub };
+  const item = (name, val, ok, t) => R.items.push({ name, val, ok, t });
+  if (sub === 'sqSide') {
+    const sd = sideOf(), [H, K, A, S] = sd === 'L' ? [23, 25, 27, 11] : [24, 26, 28, 12];
+    const kf = series(f => fAng(P_(f, H), P_(f, K), P_(f, A)));
+    const tt = series(f => { const a = fTilt(P_(f, H), P_(f, S)), b = fTilt(P_(f, A), P_(f, K)); return a === null || b === null ? null : a - b; });
+    if (!kf) { item('深さ', '—', null, '評価できません（膝の点を読み取れません）'); return R; }
+    let bi = 0; kf.forEach((v, i) => { if (v > kf[bi]) bi = i; });
+    R.bottom = F[bi].t;
+    const d = kf[bi]; item('深さ（一番下の膝の曲がり）', `${Math.round(d)}°`, d >= FORM_LIM.kneeDeep, d >= FORM_LIM.kneeDeep ? '太ももが地面と平行まで下がっている' : '太ももが地面と平行まで下がっていない');
+    const x = tt ? tt[bi] : null;
+    item('体幹とすねの傾きの差（一番下、体幹が前に倒れると＋）', x === null ? '—' : `${x > 0 ? '+' : ''}${Math.round(x)}°`, x === null ? null : Math.abs(x) <= FORM_LIM.trunkTibia,
+      x === null ? '評価できません（値が出せません）' : Math.abs(x) <= FORM_LIM.trunkTibia ? '体幹とすねが平行' : x > 0 ? '体幹がすねより前に倒れている' : 'すねが体幹より前に倒れている');
+  } else if (sub === 'sqFront') {
+    const cm = cmPer();
+    const hipY = series(f => { const m = mid2(P_(f, 23), P_(f, 24)); return m ? m.y : null; });
+    const pel = series(f => { const a = P_(f, 23), b = P_(f, 24); return a && b ? fDeg(Math.atan2(Math.abs(a.y - b.y), Math.abs(a.x - b.x))) : null; });
+    const kin = [[25, 27], [26, 28]].map(([K, A]) => series(f => { const m = mid2(P_(f, 23), P_(f, 24)), k = P_(f, K), a = P_(f, A); return m && k && a ? Math.abs(a.x - m.x) - Math.abs(k.x - m.x) : null; }));
+    if (!hipY) { item('骨盤の線', '—', null, '評価できません（腰の点を読み取れません）'); return R; }
+    const y0 = base(hipY), yMax = Math.max(...hipY), deep = hipY.map(v => v - y0 >= (yMax - y0) * 0.5);
+    let bi = 0; hipY.forEach((v, i) => { if (v > hipY[bi]) bi = i; }); R.bottom = F[bi].t;
+    const pm = pel ? Math.max(...pel.filter((v, i) => deep[i])) : null;
+    item('骨盤の左右の傾き（しゃがんだところで一番大きい値）', pm === null || !isFinite(pm) ? '—' : `${pm.toFixed(1)}°`, pm === null || !isFinite(pm) ? null : pm <= FORM_LIM.pelvis,
+      pm === null || !isFinite(pm) ? '評価できません（値が出せません）' : pm <= FORM_LIM.pelvis ? '骨盤の線が地面と平行' : '骨盤が左右に傾いている');
+    ['左', '右'].forEach((nm, j) => {
+      const s = kin[j]; if (!s || !cm) { item(`${nm}膝の内側への入り`, '—', null, '評価できません（値が出せません）'); return; }
+      const b0 = base(s), mx = Math.max(...s.filter((v, i) => deep[i]).map(v => (v - b0) * cm));
+      item(`${nm}膝の内側への入り（立った姿勢から、一番大きい値）`, isFinite(mx) ? `${mx.toFixed(1)}cm` : '—', isFinite(mx) ? mx <= FORM_LIM.kneeIn : null,
+        !isFinite(mx) ? '評価できません（値が出せません）' : mx <= FORM_LIM.kneeIn ? '膝が内側に入っていない' : '膝が内側に入っている');
+    });
+  } else if (sub === 'dlSide') {
+    const sd = sideOf(), [H, S] = sd === 'L' ? [23, 11] : [24, 12];
+    const bent = F.map(f => { const a = fTilt(P_(f, H), P_(f, S)); return a !== null && a >= 20; });
+    const L = F.map((f, i) => bent[i] && isNum(f.lord) ? f.lord : null).filter(isNum);
+    if (!bent.some(x => x)) { item('腰の丸まり', '—', null, '評価できません（前に倒れたところが動画の中に見つかりません）'); return R; }
+    if (!L.length) { item('腰の丸まり', '—', null, '評価できません（背中の輪郭を読み取れません）'); return R; }
+    const mn = Math.min(...L); R.nBack = L.length;
+    item('腰の反り（前に倒れたところで一番小さい値、＋反り／−丸まり）', `${mn > 0 ? '+' : ''}${Math.round(mn)}°`, mn >= 0, mn >= 0 ? '腰が丸まっていない' : '腰が丸まっている');
+  } else if (sub === 'bpSide') {
+    const sd = sideOf(), Hp = sd === 'L' ? 23 : 24, Ea = sd === 'L' ? 7 : 8, cm = cmPer();
+    const hipY = series(f => { const p = P_(f, Hp); return p ? p.y : null; }), headY = series(f => { const p = P_(f, Ea) || P_(f, 0); return p ? p.y : null; });
+    [['お尻', hipY], ['頭', headY]].forEach(([nm, s]) => {
+      if (!s || !cm) { item(`${nm}の浮き`, '—', null, '評価できません（値が出せません）'); return; }
+      const b0 = base(s), up = Math.max(...s.map(v => (b0 - v) * cm));
+      item(`${nm}の浮き（構えたときから、一番大きい値）`, `${up.toFixed(1)}cm`, up <= FORM_LIM.lift, up <= FORM_LIM.lift ? `${nm}がベンチから浮いていない` : `${nm}がベンチから浮いている`);
+    });
+    const L = F.map(f => f.lord).filter(isNum);
+    if (!L.length) item('腰の反り', '—', null, '評価できません（背中の輪郭を読み取れません）');
+    else { const mx = Math.max(...L); R.nBack = L.length; item('腰の反り（一番大きい値）', `${Math.round(mx)}°`, mx <= FORM_LIM.arch, mx <= FORM_LIM.arch ? '腰の反りすぎはない' : '腰を反らせすぎている'); }
+  } else if (sub === 'bpTop') {
+    const r = F.map(f => { const a = P_(f, 15), b = P_(f, 16), c = P_(f, 11), d = P_(f, 12); return a && b && c && d ? Math.hypot(a.x - b.x, a.y - b.y) / Math.hypot(c.x - d.x, c.y - d.y) : null; });
+    const m = gMed(r);
+    if (!isNum(m)) { item('手幅', '—', null, '評価できません（手首と肩の点を読み取れません）'); return R; }
+    item('手幅（手首の間÷両肩の間）', `${m.toFixed(2)}倍`, m >= FORM_LIM.gripLo && m <= FORM_LIM.gripHi, m < FORM_LIM.gripLo ? '手幅が狭すぎる' : m > FORM_LIM.gripHi ? '手幅が広すぎる' : '手幅は標準');
+  }
+  return R;
+}
+function formPlainLines() {
+  const sub = subSel.value, R = form[sub], L = [];
+  if (modeSel.value !== 'form' || !R) return L;
+  const bad = R.items.filter(x => x.ok === false), na = R.items.filter(x => x.ok === null).length;
+  L.push({ t: '総論：' + (bad.length ? bad.map(x => x.t).join('。') + '。' : na === R.items.length ? '' : na ? '評価できた項目は、すべて基準の範囲です。' : '評価した項目は、すべて基準の範囲です。') + (na === R.items.length ? '評価できた項目はありません。' : na ? `${na}項目は評価できませんでした。` : ''), b: 1 });
+  R.items.forEach(x => L.push({ t: `${x.name}：${x.val}：${x.t}　${FORM_NOTE[sub]}`, b: 1 }));
+  L.push({ t: 'カメラの映像から推定した値で、診断ではありません', s: 1 });
+  return L;
+}
+function formImgLines() { return formPlainLines(); }
+function renderForm() {
+  const box = document.getElementById('formBox'), show = modeSel.value === 'form';
+  box.classList.toggle('hidden', !show); if (!show) return;
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'), sub = subSel.value;
+  const needH = (sub === 'sqFront' || sub === 'bpSide') && !(heightCm() && GOLF_SHANK[document.getElementById('sexSel').value]) ? '<div class="gneedh">身長と性別を入れてください（cmで出すために必要です）</div>' : '';
+  const L = formPlainLines();
+  document.getElementById('formText').innerHTML = needH + (!L.length ? '<div>動画を読み込み、「動作を解析」を押してください。動画全体から自動で判定します。</div>'
+    : L.map(x => x.b ? `<div class="gr">${esc(x.t)}</div>` : x.s ? `<div class="note">${esc(x.t)}</div>` : `<div>${esc(x.t)}</div>`).join('') +
+      '<details class="note"><summary>くわしい内容</summary>' + ({
+        sqSide: '<div>基準：Myer ら 2014（NSCA の学会誌 Strength and Conditioning Journal、バックスクワットの評価）。体幹がすねと平行（体幹とすねの傾きの差±10°以内、Straub ら 2024）、太ももが地面と平行まで下がる（膝の曲がり110°以上＝内側の角度70°以下、Stone ら 2024）。</div>',
+        sqFront: '<div>基準：Myer ら 2014（NSCA の学会誌 Strength and Conditioning Journal、バックスクワットの評価）。骨盤の線が地面と平行（傾き5.6°以内＝健康な人の立った姿勢の正常値、J Exp Orthop 2023）、膝が内側に入らない（膝の左右の動きは約3cmまでが普通、Stone ら 2024）。長さは、最初の0.5秒のすねの長さを身長×比率（AIST人体寸法データベース）として換算しています。</div>',
+        dlSide: '<div>基準：NSCA の学会誌（Exploring the Deadlift）のよくある誤り「腰が丸まる」。腰の反りの角度（背中の輪郭から接線法、Stolinski 2017）がマイナス（平らを越えて丸まる）で判定。熟練したリフターは開始姿勢で腰がほぼ平らになります（Berglund ら 2022 の上部と下部の値の和）。</div>',
+        bpSide: '<div>基準：NSCA のベンチプレスのよくある誤り（5点接地が崩れる＝お尻・頭が浮く、腰を反らせる）。浮き＝最初の0.5秒（構え）からの上への動き、3cm超（仮）。腰の反り＝47°超（健康な人の立った姿勢の腰の反り 27.1±6.6° の平均＋3標準偏差、Shin & Yoo 2024）。</div>',
+        bpTop: '<div>基準：手幅は肩幅より少し広く（NSCA）、肩峰幅の1.5倍以下（Green & Comfort 2007）。肩幅は、体の点の両肩の間で測っています。</div>' }[sub] || '') +
+      `<div>${esc(R0(sub))}</div></details>`);
+}
+function R0(sub) { const R = form[sub]; return R ? `${R.file}（動画：1秒${R.fps}コマ・${R.n}コマ、読み取れなかったコマ ${R.miss}${R.nBack ? `、背中の輪郭を読めたコマ ${R.nBack}` : ''}）` : ''; }
+document.getElementById('formBtn').onclick = () => { runForm(); };
+document.getElementById('trfStand').onclick = () => trfUse('stand');
+document.getElementById('trfFlex').onclick = () => trfUse('flex');
+document.getElementById('formClear').onclick = () => { if (formBusy) return; delete form[subSel.value]; renderForm(); if (frozen) makeShot(); };
 document.getElementById('gaitClear').onclick = () => { if (gaitBusy) return; gait.side = gait.front = gait.tandem = null; renderGait(); if (frozen) makeShot(); };
 
 // ===== 第44版：読み取りの崩れへの対策（A：止まっている場面は前後のコマの中央値、B：見えにくい点があれば拡大して読み直す） =====
@@ -3400,7 +3616,7 @@ function spdReset() { pitchReset(); if (typeof renderPitch === 'function') rende
 const recBtn = document.getElementById('recBtn'), vidSaveBtn = document.getElementById('vidSaveBtn');
 let rec = null, recBlob = null, recName = '', recMsgHold = false;   // recMsgHold：録画後の案内を、次の操作まで消さない
 const REC_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'fileIn', 'shootBtn', 'startBtn', 'flipBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdRel', 'spdPlate', 'spdClear', 'spdDist', 'gaitBtn', 'gaitClear', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand', 'golfClub'];
+                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdRel', 'spdPlate', 'spdClear', 'spdDist', 'gaitBtn', 'gaitClear', 'formBtn', 'formClear', 'trfStand', 'trfFlex', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand', 'golfClub'];
 function setRecUI(on) {   // 録画のあいだは、表の形や再生位置が変わる操作をできなくする
   REC_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   recBtn.textContent = on ? '録画停止' : '録画開始'; recBtn.classList.toggle('on', on);
