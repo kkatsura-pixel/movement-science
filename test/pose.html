@@ -133,7 +133,9 @@
                    胴の長さ（肩の真ん中〜腰の真ん中）が他に選んだコマの中央値の0.7倍より短いか1/0.7倍より長いとき、通知と結果の欄に「体の点が崩れている可能性があります。
                    1コマずらして選び直してください」。値と評価はそのまま出す。
                    さらに、崩れていたときは前後のコマ（1コマ後・前・2コマ後・前の順）を読み直し、崩れていない一番近いコマを自動で使う（使ったコマの時刻を表示）。
-                   近くのコマもすべて崩れていたら、元のコマのまま注意を出す。体の点を手で直したとき・撮影して止めているときは行わない。 -->
+                   近くのコマもすべて崩れていたら、元のコマのまま注意を出す。体の点を手で直したとき・撮影して止めているときは行わない。
+     第46版での変更：「動画を読み込む」を、ボタンの上に透明の選択部品を重ねる形にした。押すと端末自身が動画を選ぶ画面を開く。
+-->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -190,6 +192,9 @@
   #heightIn { width:6.5em; font-size:16px; padding:8px; border:1px solid #c9cfc4; border-radius:8px; }
   button.toggle.on { background:#1e5aa8; color:#fff; border-color:#1e5aa8; }
   button:disabled { opacity:.4; }
+  .fileWrap { position:relative; display:inline-block; }   /* 第46版：透明の選択部品をボタンに重ね、押すと端末自身が動画を選ぶ画面を開く */
+  .fileWrap input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:0; }
+  .fileWrap input:disabled { cursor:default; }
   .hidden { display:none !important; }
   #status { font-size:13px; color:var(--sub); margin:6px 0 10px; min-height:1.2em; }
   .layout { display:grid; grid-template-columns: 1fr; gap:12px; }
@@ -231,8 +236,7 @@
   <div class="controls">
     <button id="startBtn" class="primary">カメラを開始</button>
     <button id="flipBtn">カメラ切替（前／後）</button>
-    <button id="fileBtn">動画を読み込む</button>
-    <input type="file" id="fileIn" accept="video/*" class="hidden">
+    <span class="fileWrap"><button id="fileBtn" tabindex="-1">動画を読み込む</button><input type="file" id="fileIn" accept="video/*" aria-label="動画を読み込む"></span>
     <select id="modelSel" aria-label="モデル">
       <option value="heavy" selected>標準</option>
       <option value="full">ライト</option>
@@ -2162,7 +2166,7 @@ function waitEvent(el, ok, ms) {
     el.addEventListener(ok, f, { once: true }); el.addEventListener('error', g, { once: true });
   });
 }
-document.getElementById('fileBtn').onclick = () => { askMotion(); fileIn.click(); };
+fileIn.addEventListener('click', askMotion);   // 第46版：ボタンの上に重ねた選択部品を直接押す形にした（iPhoneでプログラムから開く命令が間に合わず、画面が開かないことがあったため）
 fileIn.onchange = async () => {
   const f = fileIn.files && fileIn.files[0]; fileIn.value = '';
   if (!f) return;
@@ -2277,7 +2281,7 @@ async function frameMask() {   // 今のコマの人の形の切り抜き（第1
     return mask;
   } catch (e) { return null; }
 }
-const GRF_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn', 'recBtn',
+const GRF_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'fileIn', 'shootBtn', 'startBtn', 'flipBtn', 'recBtn',
                   'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdRel', 'spdPlate', 'spdClear', 'gaitBtn', 'gaitClear', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand', 'golfClub'];
 function setGrfUI(on) {
   GRF_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
@@ -3369,7 +3373,7 @@ function spdReset() { pitchReset(); if (typeof renderPitch === 'function') rende
 // ===== 第15版：解析の様子を録画する =====
 const recBtn = document.getElementById('recBtn'), vidSaveBtn = document.getElementById('vidSaveBtn');
 let rec = null, recBlob = null, recName = '', recMsgHold = false;   // recMsgHold：録画後の案内を、次の操作まで消さない
-const REC_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'shootBtn', 'startBtn', 'flipBtn',
+const REC_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'fileIn', 'shootBtn', 'startBtn', 'flipBtn',
                   'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdRel', 'spdPlate', 'spdClear', 'spdDist', 'gaitBtn', 'gaitClear', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand', 'golfClub'];
 function setRecUI(on) {   // 録画のあいだは、表の形や再生位置が変わる操作をできなくする
   REC_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
