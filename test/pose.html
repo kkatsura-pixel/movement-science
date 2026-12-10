@@ -128,7 +128,12 @@
                    （1コマおき、計5コマ。iPhone でも待ち時間を抑えるため固定）のうち体がほぼ動いていないコマを集め、半分以上のコマで見えやすい点だけ中央値を使う。
                    投球の身長の長さは、最初の約0.3秒の4コマで測り中央値を使う。B＝選んだコマで肩・腰・膝・くるぶしの点のどれかが
                    見えにくいときは、人の周りを拡大して読み直し、見えやすい点が増えればそちらを使う（ゴルフの①〜④、投球の①〜③、静的姿勢の撮影）。
-                   体の点を手で直したときは、どちらも行わない。C＝測定の種類ごとに、撮り方の案内（映像の上の青い枠）に読み取りが崩れにくくなる注意を足す。 -->
+                   体の点を手で直したときは、どちらも行わない。C＝測定の種類ごとに、撮り方の案内（映像の上の青い枠）に読み取りが崩れにくくなる注意を足す。
+     第45版での変更：選んだコマの体の点が崩れていそうなときに知らせる（投球①〜③・ゴルフ①〜④）。そのコマの計算に使う点が消えている（見えやすさ0.5未満）か、
+                   胴の長さ（肩の真ん中〜腰の真ん中）が他に選んだコマの中央値の0.7倍より短いか1/0.7倍より長いとき、通知と結果の欄に「体の点が崩れている可能性があります。
+                   1コマずらして選び直してください」。値と評価はそのまま出す。
+                   さらに、崩れていたときは前後のコマ（1コマ後・前・2コマ後・前の順）を読み直し、崩れていない一番近いコマを自動で使う（使ったコマの時刻を表示）。
+                   近くのコマもすべて崩れていたら、元のコマのまま注意を出す。体の点を手で直したとき・撮影して止めているときは行わない。 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
@@ -2946,6 +2951,44 @@ async function lmMedianAround(base, label) {   // A：止まっている場面�
   });
   return { lm, n: frames.length };
 }
+// ===== 第45版：選んだコマの体の点が崩れていそうか =====
+// evs：[[key, 名前, 選んだコマ]]、req(key, コマ)：そのコマの計算に使う点の番号（配列の配列は「どれか1組がそろえばよい」）
+function pickWarnings(evs, req) {
+  const ok = (L, i) => L[i] && !(L[i].visibility < 0.5);
+  const tor = (o) => { const L = o.lm; if (!L[11] || !L[12] || !L[23] || !L[24]) return null;
+    return Math.hypot(((L[11].x + L[12].x) - (L[23].x + L[24].x)) / 2 * o.w, ((L[11].y + L[12].y) - (L[23].y + L[24].y)) / 2 * o.h); };
+  const have = evs.filter(e => e[2]), out = [];   // 胴の長さは姿勢で約3割変わる（アドレスの前かがみなど）ため、他のコマの中央値の0.7倍〜1/0.7倍を外れたときだけ崩れとみる
+  have.forEach(([k, nm, o]) => {
+    const miss = req(k, o).some(r => Array.isArray(r) ? !r.some(g => g.every(i => ok(o.lm, i))) : !ok(o.lm, r));
+    const others = have.filter(e => e[0] !== k).map(e => tor(e[2])).filter(v => v > 0).sort((a, b) => a - b);
+    const t = tor(o), med = others.length ? others[others.length >> 1] : null;
+    if (miss || (t && med && (t < med * 0.7 || t > med / 0.7))) out.push({ k, t: `${nm}：体の点が崩れている可能性があります。1コマずらして選び直してください` });
+  });
+  return out;
+}
+// 第45版：選んだコマが崩れていたら、前後のコマから崩れていない一番近いコマを探して使う
+async function nearbyFix(S, key, g, warnFn, label) {
+  if (!landmarker || !fileMode || frozen || lmEdited) return null;
+  const fps = spd.fps || 30, w = g.w, h = g.h, keepPrev = pickPrev; let found = null;
+  S.busy = true; gaitBusy = true; setPitchBusy(true); pauseVid();
+  statusEl.textContent = `${label}：体の点が崩れているため、近くのコマを読み直しています…`;
+  try {
+    for (const k of [1, -1, 2, -2]) {
+      const t = g.t + k / fps; if (t < 0 || t > video.duration) continue;
+      await seekWait(t); pickPrev = poseCenter(g.lm);
+      const pk = pickPose(landmarker.detectForVideo(video, performance.now()), w, h, true); if (!pk) continue;
+      let lm = pk.lm; const fx = await cropFix(lm, w, h); if (fx) lm = fx;
+      S[key] = { t: video.currentTime, w, h, lm, moved: g.t };
+      if (!warnFn().some(x => x.k === key)) { found = S[key]; break; }
+    }
+  } catch (e) {} finally {
+    if (!found) { S[key] = g; try { await seekWait(g.t); } catch (e) {} }
+    pickPrev = keepPrev; gaitBusy = false; S.busy = false; setPitchBusy(false); clearSmoothing();
+    const L = (found || g).lm; lastLm = L.map(o => o ? { ...o } : o); drawPose(lastLm, lastHands, lastFace); lastTime = video.currentTime;   // 画面の骨格も使ったコマの点にする
+  }
+  return found;
+}
+const movedNote = (nm, o) => o && o.moved !== undefined ? `${nm}：${o.moved.toFixed(2)}秒のコマは体の点が崩れていたため、近くの${o.t.toFixed(2)}秒のコマを使いました` : null;
 // ===== 第41版：評価（結論）の共通部分 =====
 // 標準値（平均 mean・標準偏差 sd）がある項目：±1sd＝標準、1〜2sd＝やや、2sdより外＝外。外れた量（±1sdの端から）が測定の誤差 err より小さいときは「やや」まで
 function evalSD(v, mean, sd, err, hi, lo, name) {
@@ -3022,6 +3065,11 @@ function pitchRes() {
   R.kneeExt = isFinite(R.kneeFc) && isFinite(R.knee) ? R.kneeFc - R.knee : null;   // ＋＝着いた時から離す時までに伸びた
   return R;
 }
+function pitchWarn() {   // 第45版
+  const P = pitch, hand = document.getElementById('pitchHand').value, lead = GAIT_SIDE[hand === 'R' ? 'L' : 'R'], back = GAIT_SIDE[hand];
+  return pickWarnings([['pk', '① 足を一番上げたコマ', P.pk], ['fp', '② 足が着いたコマ', P.fp], ['br', '③ ボールを離したコマ', P.br]], (k) =>
+    k === 'pk' ? [back.an, back.sh, back.hip] : k === 'fp' ? [lead.an, lead.hip, lead.kn, back.sh, back.hip] : [lead.hip, lead.kn, lead.an, back.sh, back.el, back.wr, back.hip]);
+}
 function pitchEval(R) {   // 第41版：評価（結論）
   const e = (k, v, hi, lo, nm) => evalSD(v, PITCH_SD[k][0], PITCH_SD[k][1], PITCH_SD[k][2], hi, lo, nm);
   const x = R.kneeExt;
@@ -3043,6 +3091,8 @@ function pitchPlainLines() {
   L.push({ t: `前の膝の伸び（着いた時→離す時、伸びると＋）：${R.kneeExt === null ? '—' : (R.kneeExt > 0 ? '+' : '') + pitchFmt(R.kneeExt, 0) + '°'}${j(E.kneeExt)}`, b: 1, it: 1 });
   L.push({ t: `① 足を一番上げたコマ ${pitchFmt(P.pk.t, 2)}秒・② 足が着いたコマ ${pitchFmt(P.fp.t, 2)}秒・③ ボールを離したコマ ${pitchFmt(P.br.t, 2)}秒（動画の中の時刻）` });
   if (R.err) L.push({ t: R.err, s: 1 });
+  [['① 足を一番上げたコマ', P.pk], ['② 足が着いたコマ', P.fp], ['③ ボールを離したコマ', P.br]].forEach(([nm, o]) => { const m = movedNote(nm, o); if (m) L.push({ t: m, b: 1 }); });
+  pitchWarn().forEach(w => L.push({ t: w.t, b: 1 }));   // 第45版
   if (R.stride === null) L.push({ t: '動画の最初のコマで頭のてっぺん〜かかとを読み取れなかったため、踏み出しの幅は出せません（最初は構えてまっすぐ立った姿勢から撮ってください）', s: 1 });
   L.push({ t: 'カメラの映像から推定した値で、診断ではありません。目安は研究の平均±1標準偏差です', s: 1 });
   return L;
@@ -3072,7 +3122,7 @@ function renderPitch() {
   const PL = pitchPlainLines(), rest = PL.filter(x => !x.it && !x.sum);
   document.getElementById('pitchText').innerHTML = `<div class="evsum">${esc(PL[0].t)}</div>` +
     `<div class="pbig">${tile('踏み出しの幅（身長%）', R.stride, '%', 'stride', E.stride)}${tile('体幹の前傾（離す時）', R.tilt, '°', 'tilt', E.tilt)}${tile('前の膝の曲がり（離す時）', R.knee, '°', 'knee', E.knee)}${tile('前の膝の曲がり（着いた時）', R.kneeFc, '°', 'kneeFc', E.kneeFc)}${ext}</div>` +
-    rest.map(x => x.s ? `<div class="note">${esc(x.t)}</div>` : `<div>${esc(x.t)}</div>`).join('') +
+    rest.map(x => x.s ? `<div class="note">${esc(x.t)}</div>` : x.b ? `<div><b>${esc(x.t)}</b></div>` : `<div>${esc(x.t)}</div>`).join('') +
     `<details class="note"><summary>くわしい内容</summary><div>${esc(fileName)}（動画：1秒${spd.fps || '—'}コマ・${R.hand === 'R' ? '右投げ' : '左投げ'}）</div>` +
     '<div>値は、選んだ3つのコマで読み取った体の点から出しています（ぶれ抑えなし）。点がずれているときは、「撮影」で止めて点を手で直してから選ぶこともできます。</div>' +
     '<div>踏み出しの幅＝足を一番上げた時の軸足の足首から、着地した前足の足首までの横の距離÷身長（Lerch ら 2025）。身長の長さは、動画の最初のコマ（構えて立った姿勢）の頭のてっぺん〜かかとで測ります。目安 83±4%（Fleisig）。体幹の前傾＝骨盤の中央から肩の中央への線と垂直の角度、目安 36±7°。前の膝の曲がり＝太ももとすねの角度（伸び切り＝0°）、目安 35±13°（A Clinician’s Guide to Analysis of the Pitching Motion、表1）。</div>' +
@@ -3087,6 +3137,12 @@ async function pitchPick(key) {
   if (!g) { notify('投球：このコマの体の点をまだ読み取れていません。少し待つか、1コマ動かしてから押してください'); return; }
   if (!lmEdited) { const fx = await cropFix(g.lm, g.w, g.h); if (fx) { g.lm = fx; lastLm = fx.map(o => o ? { ...o } : o); drawPose(lastLm, lastHands, lastFace); } }   // 第44版：B
   pitch[key] = g; renderPitch(); if (frozen) makeShot();
+  const pw = pitchWarn().find(w => w.k === key);   // 第45版
+  if (pw) {
+    const f = await nearbyFix(pitch, key, g, pitchWarn, '投球');
+    renderPitch(); if (frozen) makeShot();
+    notify('投球：' + (f ? movedNote({ pk: '① 足を一番上げたコマ', fp: '② 足が着いたコマ', br: '③ ボールを離したコマ' }[key], f) : pw.t));
+  }
   if (!pitch.bodyDone) await pitchBody();
 }
 document.getElementById('pitchPk').onclick = () => { pitchPick('pk'); };
@@ -3144,6 +3200,16 @@ function golfRes() {
   R.club = document.getElementById('golfClub').value;
   return R;
 }
+function golfWarn() {   // 第45版
+  const G = golf, right = document.getElementById('golfHand').value === 'R';
+  return pickWarnings(GOLF_EV.map(([k, nm], i) => [k, `${'①②③④'[i]} ${nm}`, G[k]]), (k) => {
+    const r = [11, 12, 23, 24];
+    if (k === 'ad') r.push([[25, 27], [26, 28]]);   // すね（物差し）はどちらかの脚がそろえばよい
+    if (k !== 'fin') r.push([[7, 8], [0]]);          // 頭（両耳か鼻）
+    if (k === 'fin') r.push(right ? 27 : 28);        // 前の足のくるぶし
+    return r;
+  });
+}
 function golfEval(R) {   // 第41版：評価（結論）。言葉は仮
   const sb = golfSB(), cm = 2.54, it = [];
   const sw = (k, nm, lo) => sb ? evalSD(R.sway[k], sb[k][0] * cm, sb[k][1] * cm, 0, '目標側寄り', lo, nm) : null;
@@ -3175,6 +3241,8 @@ function golfPlainLines() {
   E.items.forEach(x => L.push({ t: `${x.nm}：${x.v}：${x.e ? x.e.t : x.na ? EVAL_NA : x.none}`, b: 1, it: 1 }));
   L.push({ t: `（${R.club === 'D' ? 'ドライバー' : 'アイアン'}・アドレスから目標側が＋。肩・体幹の傾きは目標と反対側が＋）`, s: 1, it: 1 });
   L.push({ t: GOLF_EV.map(([k, nm], i) => `${'①②③④'[i]} ${nm} ${G[k].t.toFixed(2)}秒`).join('・') + '（動画の中の時刻）' });
+  GOLF_EV.forEach(([k, n], i) => { const m = movedNote(`${'①②③④'[i]} ${n}`, G[k]); if (m) L.push({ t: m, b: 1 }); });
+  golfWarn().forEach(w => L.push({ t: w.t, b: 1 }));   // 第45版
   if (R.err) L.push({ t: R.err, s: 1 });
   if (!R.nLeg) L.push({ t: 'アドレスのコマで膝とくるぶしの点を読み取れなかったため、ずれの長さは出せません。①を少し前後のコマで選び直してください', s: 1 });
   L.push({ t: 'カメラの映像から推定した値で、診断ではありません', s: 1 });
@@ -3211,7 +3279,7 @@ function renderGolf() {
   const E = golfEval(R), GL = golfPlainLines(), rest = GL.filter(x => !x.it && !x.sum);
   const evl = '<div class="evlist">' + E.items.map(x => `<div>${esc(x.nm)}　${esc(x.v)}　<b>${esc(x.e ? x.e.t : x.na ? EVAL_NA : x.none)}</b></div>`).join('') + '</div>';
   document.getElementById('golfText').innerHTML = `<div class="evsum">${esc(E.sum)}</div>` + tbl + evl +
-    rest.map(x => x.s ? `<div class="note">${esc(x.t)}</div>` : `<div>${esc(x.t)}</div>`).join('') +
+    rest.map(x => x.s ? `<div class="note">${esc(x.t)}</div>` : x.b ? `<div><b>${esc(x.t)}</b></div>` : `<div>${esc(x.t)}</div>`).join('') +
     `<details class="note"><summary>くわしい内容</summary><div>${esc(fileName)}（動画：1秒${spd.fps || '—'}コマ・${R.right ? '右打ち（画面の右が目標側）' : '左打ち（画面の左が目標側）'}）</div>` +
     '<div>区切り：アドレス・トップ・インパクト・フィニッシュ（GolfDB の8つの区切りのうち4つ、McNally ら 2019）。値は、選んだ4つのコマで読み取った体の点から出しています（ぶれ抑えなし）。長さは、アドレスのコマの左右のすね（膝〜くるぶしの点）の長さの平均を「身長×比率」として換算しています' + (R.nLeg === 1 ? '（片方の脚が隠れていたため、見えている脚だけを使っています）' : '') + '。</div>' +
     `<div>比率（すねの長さ÷身長）：男性0.218・女性0.213（今は${R.ratio.toFixed(3)}）。AIST人体寸法データベース1991-92 の青年群（18〜29歳の日本人、男性217名・女性204名）の平均値から、（脛骨上縁高−内果端高）÷身長で出しています（男性 (442.0−67.5)／1714.0mm、女性 (404.8−65.9)／1591.3mm）。個人差（標準偏差）は資料に載っていません。MediaPipe の膝とくるぶしの点は、この表の測り方の点（脛骨の上の端・内くるぶしの下の端）と同じではありません。横から撮った手元の動画（少人数）では、立った姿勢で「すね÷身長」は平均で約0.22と、表の値とほぼ同じでした。アドレスで膝が曲がってすねがカメラの方へ傾くと、すねが短く写り、cmの値は大きめに出ます（15°の傾きで約3.5%）。</div>` +
@@ -3238,6 +3306,13 @@ async function golfPick(key) {
     statusEl.textContent = ''; recMsgHold = true;
   }
   golf[key] = g; renderGolf(); if (frozen) makeShot();
+  const gw = golfWarn().find(w => w.k === key);   // 第45版
+  if (gw) {
+    const f = await nearbyFix(golf, key, g, golfWarn, 'ゴルフ');
+    renderGolf(); if (frozen) makeShot();
+    const nm = GOLF_EV.map(([k, n], i) => [k, `${'①②③④'[i]} ${n}`]).find(x => x[0] === key)[1];
+    notify('ゴルフ：' + (f ? movedNote(nm, f) : gw.t));
+  }
 }
 GOLF_EV.forEach(([k]) => { document.getElementById('golf_' + k).onclick = () => { golfPick(k); }; });
 document.getElementById('golfClr').onclick = () => { if (golf.busy) return; golf.ad = golf.top = golf.imp = golf.fin = null; renderGolf(); if (frozen) makeShot(); };
