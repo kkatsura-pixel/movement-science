@@ -135,6 +135,9 @@
                    さらに、崩れていたときは前後のコマ（1コマ後・前・2コマ後・前の順）を読み直し、崩れていない一番近いコマを自動で使う（使ったコマの時刻を表示）。
                    近くのコマもすべて崩れていたら、元のコマのまま注意を出す。体の点を手で直したとき・撮影して止めているときは行わない。
      第46版での変更：「動画を読み込む」を、ボタンの上に透明の選択部品を重ねる形にした。押すと端末自身が動画を選ぶ画面を開く。
+     第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
+                   「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
+                   投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
 -->
 <style>
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
@@ -182,6 +185,7 @@
   #pitchText .pt .pn { font-size:13px; color:var(--sub); }
   #pitchText .pt .pv { font-size:28px; font-weight:700; color:var(--ink); }
   #pitchText .pt .pr { font-size:12px; color:var(--sub); }
+  .evnote { font-size:12px; color:var(--sub); font-weight:400; }   /* 第47版：標準値のデータの対象の注釈 */
   #seekWrap { flex:1 1 240px; min-width:160px; position:relative; display:flex; align-items:center; }
   #seekMarks { position:absolute; left:0; right:0; top:-6px; height:12px; pointer-events:none; }
   #seekMarks span { position:absolute; transform:translateX(-50%); font-size:10px; font-weight:700; color:#fff; background:#1e5aa8; border-radius:4px; padding:0 3px; line-height:12px; }
@@ -3086,12 +3090,12 @@ function pitchPlainLines() {
   const P = pitch, R = pitchRes(), L = [];
   if (!R) return L;
   const ref = (k, u) => `（目安 ${PITCH_REF[k][0]}〜${PITCH_REF[k][1]}${u}）`, E = pitchEval(R), j = (ev) => `：${ev ? ev.t : EVAL_NA}`;
-  const pe = [E.stride, E.tilt, E.knee, E.kneeFc, E.kneeExt], miss = pe.filter(e => !e).length;
+  const pe = [E.stride, E.tilt, E.knee, E.kneeFc, E.kneeExt], miss = pe.filter(e => !e).length, nt = () => '　' + NOTE.pitch;
   L.push({ t: evalSummary(pe, miss, R.stride === null ? '（踏み出しの幅は、動画の最初のコマで身長の長さを読み取れなかったため出せません）' : '（①〜③のコマを選び直してください）'), b: 1, sum: 1 });   // 第41版：総論／第43版：評価できない項目
-  L.push({ t: `踏み出しの幅：${R.stride === null ? '—' : pitchFmt(R.stride, 0) + '%（身長に対して）'}${ref('stride', '%')}${j(E.stride)}`, b: 1, it: 1 });
-  L.push({ t: `ボールを離す時の体幹の前傾：${pitchFmt(R.tilt, 0)}°${ref('tilt', '°')}${j(E.tilt)}`, b: 1, it: 1 });
-  L.push({ t: `ボールを離す時の前の膝の曲がり：${pitchFmt(R.knee, 0)}°${ref('knee', '°')}${j(E.knee)}`, b: 1, it: 1 });
-  L.push({ t: `足が着いた時の前の膝の曲がり：${pitchFmt(R.kneeFc, 0)}°${ref('kneeFc', '°')}${j(E.kneeFc)}`, b: 1, it: 1 });
+  L.push({ t: `踏み出しの幅：${R.stride === null ? '—' : pitchFmt(R.stride, 0) + '%（身長に対して）'}${ref('stride', '%')}${j(E.stride)}${nt()}`, b: 1, it: 1 });
+  L.push({ t: `ボールを離す時の体幹の前傾：${pitchFmt(R.tilt, 0)}°${ref('tilt', '°')}${j(E.tilt)}${nt()}`, b: 1, it: 1 });
+  L.push({ t: `ボールを離す時の前の膝の曲がり：${pitchFmt(R.knee, 0)}°${ref('knee', '°')}${j(E.knee)}${nt()}`, b: 1, it: 1 });
+  L.push({ t: `足が着いた時の前の膝の曲がり：${pitchFmt(R.kneeFc, 0)}°${ref('kneeFc', '°')}${j(E.kneeFc)}${nt()}`, b: 1, it: 1 });
   L.push({ t: `前の膝の伸び（着いた時→離す時、伸びると＋）：${R.kneeExt === null ? '—' : (R.kneeExt > 0 ? '+' : '') + pitchFmt(R.kneeExt, 0) + '°'}${j(E.kneeExt)}`, b: 1, it: 1 });
   L.push({ t: `① 足を一番上げたコマ ${pitchFmt(P.pk.t, 2)}秒・② 足が着いたコマ ${pitchFmt(P.fp.t, 2)}秒・③ ボールを離したコマ ${pitchFmt(P.br.t, 2)}秒（動画の中の時刻）` });
   if (R.err) L.push({ t: R.err, s: 1 });
@@ -3121,7 +3125,7 @@ function renderPitch() {
     return;
   }
   const E = pitchEval(R), jd = (ev) => `<div class="evj">${ev ? esc(ev.t) : '評価できません'}</div>`;   // 第41版：一言の結論
-  const tile = (nm, v, u, k, ev) => `<div class="pt"><div class="pn">${nm}</div><div class="pv">${v === null || !isFinite(v) ? '—' : Math.round(v) + u}</div><div class="pr">目安 ${PITCH_REF[k][0]}〜${PITCH_REF[k][1]}${u}</div>${jd(ev)}</div>`;
+  const tile = (nm, v, u, k, ev) => `<div class="pt"><div class="pn">${nm}</div><div class="pv">${v === null || !isFinite(v) ? '—' : Math.round(v) + u}</div><div class="pr">目安 ${PITCH_REF[k][0]}〜${PITCH_REF[k][1]}${u}</div>${jd(ev)}<div class="evnote">${NOTE.pitch}</div></div>`;
   const ext = `<div class="pt"><div class="pn">前の膝の伸び（着→離）</div><div class="pv">${R.kneeExt === null || !isFinite(R.kneeExt) ? '—' : (R.kneeExt > 0 ? '+' : '') + Math.round(R.kneeExt) + '°'}</div><div class="pr">ページ独自の判定</div>${jd(E.kneeExt)}</div>`;
   const PL = pitchPlainLines(), rest = PL.filter(x => !x.it && !x.sum);
   document.getElementById('pitchText').innerHTML = `<div class="evsum">${esc(PL[0].t)}</div>` +
@@ -3129,7 +3133,7 @@ function renderPitch() {
     rest.map(x => x.s ? `<div class="note">${esc(x.t)}</div>` : x.b ? `<div><b>${esc(x.t)}</b></div>` : `<div>${esc(x.t)}</div>`).join('') +
     `<details class="note"><summary>くわしい内容</summary><div>${esc(fileName)}（動画：1秒${spd.fps || '—'}コマ・${R.hand === 'R' ? '右投げ' : '左投げ'}）</div>` +
     '<div>値は、選んだ3つのコマで読み取った体の点から出しています（ぶれ抑えなし）。点がずれているときは、「撮影」で止めて点を手で直してから選ぶこともできます。</div>' +
-    '<div>踏み出しの幅＝足を一番上げた時の軸足の足首から、着地した前足の足首までの横の距離÷身長（Lerch ら 2025）。身長の長さは、動画の最初のコマ（構えて立った姿勢）の頭のてっぺん〜かかとで測ります。目安 83±4%（Fleisig）。体幹の前傾＝骨盤の中央から肩の中央への線と垂直の角度、目安 36±7°。前の膝の曲がり＝太ももとすねの角度（伸び切り＝0°）、目安 35±13°（A Clinician’s Guide to Analysis of the Pitching Motion、表1）。</div>' +
+    '<div>踏み出しの幅＝足を一番上げた時の軸足の足首から、着地した前足の足首までの横の距離÷身長（Lerch ら 2025）。身長の長さは、動画の最初のコマ（構えて立った姿勢）の頭のてっぺん〜かかとで測ります。目安 83±4%（Fleisig、ISBS 2010。米国スポーツ医学研究所〔ASMI〕の上級投手のデータ）。体幹の前傾＝骨盤の中央から肩の中央への線と垂直の角度、目安 36±7°。前の膝の曲がり＝太ももとすねの角度（伸び切り＝0°）、目安 35±13°（A Clinician’s Guide to Analysis of the Pitching Motion、表1）。</div>' +
     '<div>1台のカメラ（横から・1秒120コマ）での誤差の研究：体幹の前傾 1.4°、前の膝 3.3°、踏み出しの幅 身長の5.2%（PitchLab）。肩の最大外旋（MER）・腕の速さ・膝が伸びる速さは正確さが確かめられていないため出していません。</div>' +
     '<div>評価の決め方：研究の平均±1標準偏差の中＝標準、1〜2標準偏差＝やや大きめ（小さめ・広め・狭め）、2標準偏差より外＝大きめ（小さめ・広め・狭め）。外れた量が上の誤差より小さいときは「やや」までにしています。足が着いた時の前の膝の曲がり：目安 45±9°（Fleisig、ISBS 2010）。着地で約45°・離す時に約30°が勧められています（Diffendaffer ら 2023、Sports Health）。誤差は離す時の膝の値（3.3°）を仮に使っています。</div>' +
     '<div>前の膝の伸び＝足が着いた時の膝の曲がり−離す時の膝の曲がり（伸びると＋）。標準偏差の分かる研究がないため、ページ独自の判定です：5°以上伸びた＝伸びている、±5°未満＝ほぼ変わらない、5°以上曲がった＝膝が折れている。離す時に前の膝がより伸びているほど球速が速いという研究があります（若い投手、PMC6026789）。</div></details>';
@@ -3174,6 +3178,12 @@ const GOLF_SB = { m: { D: { top: [-0.6, 1.1], imp: [4.5, 1.7] }, I: { top: [0.0,
 const GOLF_SB_IMP_SD_KNOWN = { mD: true };
 const GOLF_EV = [['ad', 'アドレス', 'AD'], ['top', 'トップ', 'TOP'], ['imp', 'インパクト', 'IMP'], ['fin', 'フィニッシュ', 'FIN']];
 const GOLF_SHANK = { m: 0.218, f: 0.213 };   // 第39版：すねの長さ÷身長
+// 第47版：骨盤の上下（トップ、アドレスから上が＋、cm）。Parker, Hellström, Olsson 2019 Sports Biomech（エリート選手・ドライバー・3D）[平均, 標準偏差]
+const GOLF_LIFT = { m: [-3.2, 1.6], f: [-3.3, 1.1] };
+// 第47版：足幅。肩幅＝身長×比率（AIST人体寸法データベース1991-92 青年群の肩峰幅÷身長 男性388/1690・女性348/1569）。
+//   USGTF（ツアー選手100人超の平均）：ドライバーは両足とも肩の外側へ約2インチ（合計 約10.2cm）、5番アイアンは肩幅。±5cm＝標準（Sinclair ら 2014 のドライバーの標準偏差 5cm）
+const GOLF_SHW = { m: 0.230, f: 0.222 }, GOLF_STANCE_ADD = { D: 10.2, I: 0 }, GOLF_STANCE_TOL = 5;
+const NOTE = { sb: '※PGA・LPGAなどのツアー選手のデータ基準', lift: '※エリート選手のデータ基準（研究・ドライバー）', stance: '※ツアー選手100人超の平均（業界データ）の基準', pitch: '※米国の上級投手のデータ基準（ASMI の研究）' };
 function golfSB() { const sx = document.getElementById('sexSel').value, cl = document.getElementById('golfClub').value; const g = GOLF_SB[sx]; return g ? Object.assign({ key: sx + cl }, g[cl] || g.D) : null; }
 function golfReset() { golf = { ad: null, top: null, imp: null, fin: null, busy: false }; }
 golfReset();
@@ -3195,6 +3205,10 @@ function golfRes() {
   const p0 = pel(G.ad).x, h0 = headX(G.ad);
   R.sway = { top: len((pel(G.top).x - p0) * dir), imp: len((pel(G.imp).x - p0) * dir), fin: len((pel(G.fin).x - p0) * dir) };
   R.head = { top: len((headX(G.top) - h0) * dir), imp: len((headX(G.imp) - h0) * dir) };
+  R.lift = { top: len(pel(G.ad).y - pel(G.top).y) };   // 第47版：骨盤の上下（上が＋）
+  R.stance = vis(G.ad, 27) && vis(G.ad, 28) ? len(Math.abs(X(G.ad, 27) - X(G.ad, 28))) : null;   // 第47版：足幅（左右のくるぶしの間）
+  const shwR = GOLF_SHW[document.getElementById('sexSel').value];
+  R.stanceRef = hc && shwR ? hc * shwR + GOLF_STANCE_ADD[document.getElementById('golfClub').value === 'D' ? 'D' : 'I'] : null;
   R.tilt = { ad: tilt(G.ad), imp: tilt(G.imp) };
   // 第41版：肩の傾き（後ろの肩が低いと＋）。MediaPipe の左右の名前が入れ替わることがあるため、画面上で目標側にある肩を前の肩とする
   const shT = (s) => { const [ld, tr] = (X(s, 11) - X(s, 12)) * dir >= 0 ? [11, 12] : [12, 11]; return gDeg(Math.atan2(Y(s, tr) - Y(s, ld), Math.abs(X(s, ld) - X(s, tr)))); };
@@ -3217,8 +3231,14 @@ function golfWarn() {   // 第45版
 function golfEval(R) {   // 第41版：評価（結論）。言葉は仮
   const sb = golfSB(), cm = 2.54, it = [];
   const sw = (k, nm, lo) => sb ? evalSD(R.sway[k], sb[k][0] * cm, sb[k][1] * cm, 0, '目標側寄り', lo, nm) : null;
-  it.push({ k: 'swayTop', nm: '骨盤の左右のずれ（トップ）', v: golfFmt(R.sway.top, 1, 'cm'), e: sw('top', '骨盤の左右のずれ（トップ）', '後ろ寄り') });
-  it.push({ k: 'swayImp', nm: '骨盤の左右のずれ（インパクト）', v: golfFmt(R.sway.imp, 1, 'cm'), e: sw('imp', '骨盤の左右のずれ（インパクト）', '後ろ寄り') });
+  it.push({ k: 'swayTop', nm: '骨盤の左右のずれ（トップ）', v: golfFmt(R.sway.top, 1, 'cm'), e: sw('top', '骨盤の左右のずれ（トップ）', '後ろ寄り'), note: NOTE.sb });
+  it.push({ k: 'swayImp', nm: '骨盤の左右のずれ（インパクト）', v: golfFmt(R.sway.imp, 1, 'cm'), e: sw('imp', '骨盤の左右のずれ（インパクト）', '後ろ寄り'), note: NOTE.sb });
+  const lf = GOLF_LIFT[document.getElementById('sexSel').value];   // 第47版
+  it.push({ k: 'liftTop', nm: '骨盤の上下（トップ）', v: golfFmt(R.lift.top, 1, 'cm'), e: R.club === 'D' && lf ? evalSD(R.lift.top, lf[0], lf[1], 0, '高め', '低め', '骨盤の上下（トップ）') : null,
+    none: R.club !== 'D' ? '評価なし（アイアンは基準なし）' : '', note: NOTE.lift });
+  const st = R.stance, sr = R.stanceRef, sd = st === null || sr === null || !isFinite(st) ? null : st - sr;   // 第47版：足幅
+  it.push({ k: 'stance', nm: '足幅（アドレス）', v: golfFmt(st, 1, 'cm').replace(/^\+/, '') + (sr === null ? '' : `（標準 ${(sr - GOLF_STANCE_TOL).toFixed(0)}〜${(sr + GOLF_STANCE_TOL).toFixed(0)}cm）`),
+    e: sd === null ? null : Math.abs(sd) <= GOLF_STANCE_TOL ? { lv: 0, sev: 0, t: '標準', s: '足幅が標準' } : { lv: 1, sev: Math.abs(sd) / GOLF_STANCE_TOL, t: sd > 0 ? '広め' : '狭め', s: `アドレスの足幅が${sd > 0 ? '広め' : '狭め'}` }, note: NOTE.stance });
   const fo = R.finOver;
   it.push({ k: 'fin', nm: '骨盤の左右のずれ（フィニッシュ）', v: golfFmt(R.sway.fin, 1, 'cm') + (fo === null ? '' : `（前の足のくるぶしから ${golfFmt(fo, 1, 'cm')}）`),
     e: fo === null ? null : fo >= -2 ? evalOwn(0, '前の足に乗れている') : evalOwn(1, '後ろに残っている', 'フィニッシュで骨盤が後ろに残っている') });
@@ -3242,7 +3262,7 @@ function golfPlainLines() {
   if (R.noH) { L.push({ t: '身長と性別を入れてください（cmで出すために必要です）', b: 1 }); return L; }   // 第39版：身長と性別は必須
   const E = golfEval(R);   // 第41版：総論と、項目ごとの一言の結論
   L.push({ t: E.sum, b: 1, sum: 1 });
-  E.items.forEach(x => L.push({ t: `${x.nm}：${x.v}：${x.e ? x.e.t : x.na ? EVAL_NA : x.none}`, b: 1, it: 1 }));
+  E.items.forEach(x => L.push({ t: `${x.nm}：${x.v}：${x.e ? x.e.t : x.na ? EVAL_NA : x.none}${x.note ? '　' + x.note : ''}`, b: 1, it: 1 }));
   L.push({ t: `（${R.club === 'D' ? 'ドライバー' : 'アイアン'}・アドレスから目標側が＋。肩・体幹の傾きは目標と反対側が＋）`, s: 1, it: 1 });
   L.push({ t: GOLF_EV.map(([k, nm], i) => `${'①②③④'[i]} ${nm} ${G[k].t.toFixed(2)}秒`).join('・') + '（動画の中の時刻）' });
   GOLF_EV.forEach(([k, n], i) => { const m = movedNote(`${'①②③④'[i]} ${n}`, G[k]); if (m) L.push({ t: m, b: 1 }); });
@@ -3277,11 +3297,15 @@ function renderGolf() {
   const refRow = `<tr class="pr"><td>目安（Sportsbox・${R.club === 'D' ? 'ドライバー' : 'アイアン'}）</td><td></td><td>${rg('top')}</td><td>${rg('imp')}</td><td></td></tr>`;
   const tbl = `<table class="gtbl"><tr><th></th><th>アドレス</th><th>トップ</th><th>インパクト</th><th>フィニッシュ</th></tr>` +
     `<tr><td>骨盤の左右のずれ（${u}・目標側＋）</td>${n}${c(R.sway.top, 1, '')}${c(R.sway.imp, 1, '')}${c(R.sway.fin, 1, '')}</tr>${refRow}` +
+    `<tr><td>骨盤の上下（${u}・上が＋）</td>${n}${c(R.lift.top, 1, '')}${n}${n}</tr>` +
+    (R.club === 'D' && GOLF_LIFT[document.getElementById('sexSel').value] ? (() => { const L2 = GOLF_LIFT[document.getElementById('sexSel').value]; return `<tr class="pr"><td>目安（研究・ドライバー）</td><td></td><td>${golfFmt(L2[0] - L2[1], 1, '')}〜${golfFmt(L2[0] + L2[1], 1, '')}cm</td><td></td><td></td></tr>`; })() : '') +
+    `<tr><td>足幅（${u}）</td><td>${R.stance === null || !isFinite(R.stance) ? '—' : R.stance.toFixed(1)}</td>${n}${n}${n}</tr>` +
+    (R.stanceRef === null ? '' : `<tr class="pr"><td>目安（業界データ）</td><td>${(R.stanceRef - GOLF_STANCE_TOL).toFixed(0)}〜${(R.stanceRef + GOLF_STANCE_TOL).toFixed(0)}cm</td><td></td><td></td><td></td></tr>`) +
     `<tr><td>頭の左右の動き（${u}・目標側＋）</td>${n}${c(R.head.top, 1, '')}${c(R.head.imp, 1, '')}${n}</tr>` +
     `<tr><td>体幹の横の傾き（°・目標と反対側＋）</td>${c(R.tilt.ad, 0, '°')}${n}${c(R.tilt.imp, 0, '°')}${n}</tr>` +
     `<tr><td>肩の傾き（°・後ろの肩が低いと＋）</td>${c(R.shoulder.ad, 0, '°')}${n}${n}${n}</tr></table>`;
   const E = golfEval(R), GL = golfPlainLines(), rest = GL.filter(x => !x.it && !x.sum);
-  const evl = '<div class="evlist">' + E.items.map(x => `<div>${esc(x.nm)}　${esc(x.v)}　<b>${esc(x.e ? x.e.t : x.na ? EVAL_NA : x.none)}</b></div>`).join('') + '</div>';
+  const evl = '<div class="evlist">' + E.items.map(x => `<div>${esc(x.nm)}　${esc(x.v)}　<b>${esc(x.e ? x.e.t : x.na ? EVAL_NA : x.none)}</b>${x.note ? `　<span class="evnote">${esc(x.note)}</span>` : ''}</div>`).join('') + '</div>';
   document.getElementById('golfText').innerHTML = `<div class="evsum">${esc(E.sum)}</div>` + tbl + evl +
     rest.map(x => x.s ? `<div class="note">${esc(x.t)}</div>` : x.b ? `<div><b>${esc(x.t)}</b></div>` : `<div>${esc(x.t)}</div>`).join('') +
     `<details class="note"><summary>くわしい内容</summary><div>${esc(fileName)}（動画：1秒${spd.fps || '—'}コマ・${R.right ? '右打ち（画面の右が目標側）' : '左打ち（画面の左が目標側）'}）</div>` +
@@ -3290,6 +3314,8 @@ function renderGolf() {
     '<div>評価の決め方：標準値（平均・標準偏差）がある項目は、平均±1標準偏差の中＝標準、1〜2標準偏差＝やや、2標準偏差より外＝外。標準値がない項目は、指導の考え方をもとにしたページ独自の判定です（下に項目ごとに書いています）。</div>' +
     `<div>骨盤の左右のずれ＝左右の股関節の中点の、アドレスからの横の動き。標準値は Sportsbox AI の3Dツアーデータベース（男性ドライバー・男性ミドルアイアン・女性ドライバー・女性ミドルアイアン各100人、PGA・LPGA・DPワールド・コーン・フェリーツアーの選手、MyGolfSpy 2026）の平均±1標準偏差で、性別とクラブで変わります。業界のデータで、査読論文ではありません（根拠の強さ：限定的）。トップの範囲は4つとも資料にありますが、インパクトの標準偏差は男性ドライバー（1.7インチ）しか分からないため、他にも仮に同じ値を使っています${GOLF_SB_IMP_SD_KNOWN[sb ? sb.key : ''] ? '' : '（今の性別・クラブはこの仮の値です）'}。GOLFTEC の値（トップで目標側へ3.9インチ）は尾てい骨を基準にした値で、回転の分が入るため使っていません。3Dの値をカメラ1台の2Dの値と比べています。</div>` +
     '<div>フィニッシュの骨盤（ページ独自の判定）：骨盤の中心が前の足のくるぶしの上か、それより目標側（2cmの幅を持たせています）なら「前の足に乗れている」。フィニッシュでは体重の約9割が前の足に乗るのが目安とされています（PGAの指導として紹介されている値、一次の出典は未確認）。</div>' +
+    `<div>骨盤の上下（トップ）＝左右の股関節の中点の、アドレスからの上下の動き（上が＋）。標準値はエリート選手（男女）のドライバーを3Dで測った研究の平均±1標準偏差（男性−3.2±1.6cm・女性−3.3±1.1cm、Parker・Hellström・Olsson 2019、Sports Biomechanics）です。アイアンの標準値は見つかっていないため、ドライバーのときだけ評価します。インパクトは、カメラ1台では骨盤の上下の値がコマごとに大きく揺れるため出していません。</div>` +
+    `<div>足幅（アドレス）＝左右のくるぶしの点の間の横の距離。入力された身長から肩幅を出し（男性×0.230・女性×0.222、AIST人体寸法データベース1991-92 の肩峰幅÷身長）、ツアー選手100人超の平均（ドライバーは両足とも肩の外側へ約2インチ、5番アイアンは肩幅、USGTF）を基準にしています。業界のデータで、査読論文ではありません。±5cmの中を標準としています（熟練した男性35人の研究で、ドライバーの足幅のばらつき〔標準偏差〕が5cm、Sinclair ら 2014）。資料は足のどこで測った幅かを書いていないため、くるぶしの間で測るこのページの値は少し狭めに出ることがあります。</div>` +
     '<div>頭の左右の動き＝両耳の中点（見えないときは鼻）の、アドレスからの横の動き。数値の標準値は見つかっていません（バックスイングの頭の動きは出典によって約1インチ〜3.6インチと大きく違います）。ページ独自の判定（ドライバーのみ）：インパクトで頭がアドレスの位置から目標側へ2cm以内なら「ボールの後ろに保てている」。ドライバーではインパクトで頭をボールの後ろに保つのが多くの指導で共通しています。上級者はインパクトにかけて頭をボールの後ろに保つ点で安定していたという研究もあります（Sanders & Owens 1992）。ボールは読み取らないため、アドレスの頭の位置で代わりにしています。アイアンでは頭がボールの位置か前に出てよいとする意見があるため、評価しません。</div>' +
     '<div>体幹の横の傾き＝骨盤の中央から肩の中央への線と垂直の角度。ページ独自の判定：インパクトの傾きがアドレスより2°より大きければ「傾きが増えている」、±2°以内なら「ほぼ変わらない」、2°より小さければ「起き上がっている」。加速期からインパクトにかけて体幹の傾きが平均8.6°から14.4°に増え、クラブの軌道を上向きにすると考えられています（ゴルフコーチの認識と研究を比べたレビュー）。2Dの値は3Dと違います（インパクトで 8.7±2.9° の違い、Smith ら 2016）。傾きが大きすぎると腰への負担が増えるという研究もあるため、大きいほど良いとはしていません。</div>' +
     '<div>肩の傾き（アドレス）＝前の肩と後ろの肩を結ぶ線と水平の角度（後ろの肩が低いと＋）。アドレスでは後ろの肩が少し低いのが、多くの指導で共通しています。ツアー平均は約8°（GOLFTEC の動画の中の値、出典として弱い）で、標準偏差がないため、ページ独自の判定です：2°以上なら「後ろの肩が低い（標準的）」。</div>' +
