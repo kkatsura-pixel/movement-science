@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500&family=Archivo+Black&display=swap" rel="stylesheet">
 <meta name="robots" content="noindex, nofollow">
 <title>姿勢角度テスト（試験用）</title>
 <!-- 試験用ページ 第35版：MediaPipe Pose Landmarker で関節角度をその場で表示する。Kinetica本体とは無関係。AIのAPIは使わない。
@@ -138,6 +141,11 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第60版での変更：ヘッダーを Kinetica 本体と同じ作り（ロゴ・Integrated Movement Science Platform・MOTION CAPTURE）にし、説明文を消した。
+                   上部を3行に並べ替え（カメラを開始・カメラ切替・読み込み・画質／撮影・タイマー・画像を保存・再開／画面に数字・グリッド・重心・3D角度・手測定・顔測定）。
+                   画質とタイマーは1つのボタンで押すたびに切り替える。「手も測る」→「手測定」、「顔も測る」→「顔測定」、「映像に数字」→「画面に数字」、「再開する」→「再開」。
+                   身長・体重・性別は使う測定のときだけ出す（身長：姿勢測定・フォースプレート・ゴルフ・フォームのスクワット正面とベンチ横、体重：フォースプレート、性別：身長と同じ＋重心が入のとき）。保存画像にも出している欄の値だけ載せる。
+                   参考最大・参考最小と「参考最大値をリセット」は ROM のときだけ出す。「床反力を解析」とその結果・おもりはフォースプレート測定のときだけ出す。
      第59版での変更：姿勢測定の横の前後のずれ（cm）と撮影後の縦の線を、外くるぶしの2cm前（ケンダルの重心線、Haas ら 2016）を基準にした。
                    膝の前後のずれは、膝の点より約1.5cm前の位置で測る（スポーティップの膝の点の置き方に合わせる）。
                    猫背がマイナス（首の後ろが髪や襟で隠れて読めない）のときは、C7 を体の点から置き（肩の点から胴の長さの0.10上・0.09背中側、スポーティップの C7 に合わせた割合）、
@@ -176,9 +184,11 @@
   :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system, "Hiragino Sans", sans-serif; }
-  header { background:#1e3a17; color:#fff; padding:12px 16px; }
-  header h1 { margin:0; font-size:18px; }
-  header p { margin:4px 0 0; font-size:12px; opacity:.8; }
+  /* 第60版：ヘッダーは Kinetica 本体（index.html）と同じ作り */
+  header.top { padding:26px 20px 16px; border-bottom:1px solid #1E3713; position:sticky; top:0; background:#1E3713; z-index:20; }
+  header.top .header-logo { position:absolute; top:4px; right:-9px; width:100px; height:auto; }
+  header.top .eyebrow { font-family:"Poppins", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif; font-size:13px; letter-spacing:.04em; color:#F2F0EA; text-transform:none; font-weight:500; opacity:.85; white-space:nowrap; padding-right:100px; }
+  header.top h1 { font-family:"Archivo Black", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif; font-size:21px; margin:8px 100px 0 0; font-weight:400; letter-spacing:.02em; text-transform:uppercase; color:#F2F0EA; white-space:nowrap; }
   main { padding:12px 16px 40px; max-width:1200px; margin:0 auto; }
   .controls { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center; }
   button, select { font-size:16px; padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); }
@@ -272,37 +282,45 @@
 </style>
 </head>
 <body>
-<header>
-  <h1>姿勢角度テスト（試験用）</h1>
-  <p>カメラの映像から関節の角度を表示します。映像は端末の外へ送りません。</p>
+<header class="top">
+  <img src="../Kinetica3.png" alt="Kinetica" class="header-logo">
+  <div class="eyebrow">Integrated Movement Science Platform</div>
+  <h1>Motion Capture</h1>
 </header>
 <main>
+  <!-- 第60版：上部の並び（1行目 カメラ・読み込み・画質／2行目 撮影・タイマー・保存・再開／3行目 表示の切り替え）。選べるものは1つのボタンで押すたびに切り替わる -->
   <div class="controls">
     <button id="startBtn" class="primary">カメラを開始</button>
     <button id="flipBtn">カメラ切替（前／後）</button>
     <span class="fileWrap"><button id="fileBtn" tabindex="-1">読み込み</button><input type="file" id="fileIn" accept="video/*,image/*" aria-label="読み込み"></span>
-    <select id="modelSel" aria-label="モデル">
+    <button id="modelBtn">画質：標準</button>
+    <select id="modelSel" aria-label="モデル" class="hidden">
       <option value="heavy" selected>標準</option>
       <option value="full">ライト</option>
     </select>
-    <button id="handBtn" class="toggle">手も測る：切</button>
-    <button id="faceBtn" class="toggle">顔も測る：切</button>
-    <select id="timerSel" aria-label="タイマー">
-      <option value="0">タイマーなし</option>
-      <option value="3">3秒後に撮影</option>
-      <option value="6">6秒後に撮影</option>
-      <option value="10">10秒後に撮影</option>
-    </select>
+  </div>
+  <div class="controls">
     <button id="shootBtn" class="shoot" disabled>撮影</button>
+    <button id="timerBtn">タイマー：なし</button>
+    <select id="timerSel" aria-label="タイマー" class="hidden">
+      <option value="0">なし</option>
+      <option value="3">3秒</option>
+      <option value="6">6秒</option>
+      <option value="10">10秒</option>
+    </select>
     <button id="saveBtn" class="hidden">画像を保存</button>
-    <button id="resumeBtn" class="hidden">再開する</button>
+    <button id="resumeBtn" class="hidden">再開</button>
     <button id="trfStand" class="hidden">①立った姿勢として使う</button>
     <button id="trfFlex" class="hidden">②前屈した姿勢として使う</button>
-    <button id="numBtn" class="toggle">映像に数字：切</button>
+  </div>
+  <div class="controls">
+    <button id="numBtn" class="toggle">画面に数字：切</button>
     <button id="gridBtn" class="toggle">グリッド：切</button>
     <button id="comBtn" class="toggle">重心：切</button>
     <button id="t3Btn" class="toggle">3D角度：切</button>
-    <button id="maxResetBtn">参考最大値をリセット</button>
+    <button id="handBtn" class="toggle">手測定：切</button>
+    <button id="faceBtn" class="toggle">顔測定：切</button>
+    <button id="maxResetBtn" class="hidden">参考最大値をリセット</button>
   </div>
   <div class="modeRow">
     <select id="modeSel" aria-label="測定の種類">
@@ -317,8 +335,8 @@
       <option value="golf">ゴルフスイング分析</option>
     </select>
     <select id="subSel" aria-label="測定" class="hidden"></select>
-    <label class="inlab">身長 <input type="number" id="heightIn" inputmode="decimal" min="100" max="230" step="0.1" placeholder="未入力"> cm</label>
-    <label class="inlab">体重 <input type="number" id="weightIn" inputmode="decimal" min="20" max="250" step="0.1" placeholder="未入力"> kg</label>
+    <label class="inlab" id="heightLab">身長 <input type="number" id="heightIn" inputmode="decimal" min="100" max="230" step="0.1" placeholder="未入力"> cm</label>
+    <label class="inlab" id="weightLab">体重 <input type="number" id="weightIn" inputmode="decimal" min="20" max="250" step="0.1" placeholder="未入力"> kg</label>
     <label class="inlab hidden" id="loadLab">おもり <input type="number" id="loadIn" inputmode="decimal" min="0" max="500" step="0.5" placeholder="0"> kg</label>
     <select id="sexSel" aria-label="性別">
       <option value="">性別：未選択</option>
@@ -341,7 +359,7 @@
     <span id="seekWrap"><input type="range" id="seek" min="0" max="1" step="0.001" value="0" aria-label="動画の位置"><span id="seekMarks"></span></span>
     <span id="vidTime">0.00秒</span>
     <span id="rateNote" class="hidden"></span>
-    <button id="grfBtn">床反力を解析</button>
+    <button id="grfBtn" class="hidden">床反力を解析</button>
     <button id="gaitBtn" class="hidden">歩行を解析</button>
     <button id="formBtn" class="hidden">動作を解析</button>
     <button id="recBtn" class="recb">録画開始</button>
@@ -436,7 +454,7 @@
         <tbody></tbody>
       </table>
       <table id="faceTable" class="hidden">
-        <thead><tr><th>頭の向き（顔も測る：入）</th><th>値</th></tr></thead>
+        <thead><tr><th>頭の向き（顔測定：入）</th><th>値</th></tr></thead>
         <tbody></tbody>
       </table>
       <table id="t3Table" class="hidden">
@@ -444,7 +462,7 @@
         <tbody></tbody>
       </table>
       <table id="handTable" class="hidden">
-        <thead><tr><th>手・指（手も測る：入）</th><th>左</th><th>右</th><th>左右差</th></tr></thead>
+        <thead><tr><th>手・指（手測定：入）</th><th>左</th><th>右</th><th>左右差</th></tr></thead>
         <tbody></tbody>
       </table>
       <div class="note">
@@ -490,8 +508,8 @@
 
         ・測定の種類：「自由測定」以外を選ぶと、その測定に必要な項目だけを表示し、映像の上に撮り方を案内します。横向きの測定は、カメラ側に見えている体の側を自動で選びます。正面か横かは、肩幅と胴の長さの比から推定します（外れることがあります）。<br>
         ・肩の挙上・下制（正面）：耳と肩の縦の距離を、肩幅に対する割合（％）で表示。すくめると小さく、下げると大きくなります。首の長さで人ごとに違うので、同じ人の楽な姿勢と比べて見てください。<br>
-        ・首の回旋・頭の上下の向き（「顔も測る：入」のとき）：顔の向きから推定した値。正面＝0°。首の回旋は＋が本人の右を向く側、頭の上下は＋が見上げる側（試験中のため、＋−の向きが逆の可能性があります）。<br>
-        ・手・指（「手も測る：入」のとき）：まっすぐ＝0°、曲がるほど大きい値。指の横（手の甲に対して横）から撮ると正確になります。手首は手の点で測った値です。<br>
+        ・首の回旋・頭の上下の向き（「顔測定：入」のとき）：顔の向きから推定した値。正面＝0°。首の回旋は＋が本人の右を向く側、頭の上下は＋が見上げる側（試験中のため、＋−の向きが逆の可能性があります）。<br>
+        ・手・指（「手測定：入」のとき）：まっすぐ＝0°、曲がるほど大きい値。指の横（手の甲に対して横）から撮ると正確になります。手首は手の点で測った値です。<br>
         ・参考最大値：表の数字の下の青い小さな数字は、「参考最大値をリセット」を押してから（または開始・再開してから）に、被験者の関節が到達した一番大きな角度です。＋−のある項目は「参考最大／参考最小」を出します。カメラからの推定値で、数度〜10度程度の誤差を含みます。<br>
         ・体の参考最大値は、計算に使う点がすべて「確か」（水色）のときだけ数えます（橙の点が関わる値は数えません）。手・指と頭の向きは、点ごとの確かさが出ないため、すべての値を数えます。<br>
         ・iPadの傾き：映像の左上に、iPadの左右の傾き（画面の回転）と前後の傾きを出します。両方が小さいと緑になります。体幹の傾き・頭の前方・肩や骨盤の高さなどは、iPadが傾くとずれるので、緑の状態で測ってください。<br>
@@ -889,7 +907,7 @@ let statBody = null, statHand = null, statFace = null, stat3D = null;
 function resetStats() { statBody = null; statHand = null; statFace = null; stat3D = null; }
 // 参考最大値の小さな表示。＋−のある項目は「参考最大／参考最小」
 function mxText(maxV, minV, signed) {
-  if (maxV === '—') return '';
+  if (maxV === '—' || modeSel.value !== 'rom') return '';   // 第60版：参考最大・参考最小は ROM のときだけ出す
   return signed ? `参考最大${maxV}／参考最小${minV}` : `参考最大${maxV}`;
 }
 const mx = (t) => t ? `<small class="mx">${t.replace('／', '<br>')}</small>` : '';   // 表では「参考最大」と「参考最小」を2行に分ける
@@ -965,7 +983,7 @@ function guideText(lm) {
   return msgs.join('／') || null;
 }
 
-// ===== ④ 映像に数字 =====
+// ===== ④ 画面に数字 =====
 let numOn = false;
 const NUM_POINTS = [['wrist', 15, 16], ['elbow', 13, 14], ['shoulder', 11, 12], ['hip', 23, 24], ['knee', 25, 26], ['ankle', 27, 28]];
 const NUM_AT = { wrist: [15, 16], elbow: [13, 14], shoulder: [11, 12], hip: [23, 24], knee: [25, 26], ankle: [27, 28],
@@ -995,7 +1013,7 @@ function drawNumbers(c, lm, r, w, h, mirror, list) {
 }
 
 // ===== ⑦ 測定の種類 =====
-// 項目の型：lr＝左右、vis＝見えている側だけ、one＝1つの値、face＝頭の向き（顔も測る）、hand＝手（手も測る）
+// 項目の型：lr＝左右、vis＝見えている側だけ、one＝1つの値、face＝頭の向き（顔測定）、hand＝手（手測定）
 const MODE_DEF = {
   free: { name: '自由測定' },
   front: { name: '姿勢測定：正面', facing: 'front', guide: '正面を向き、腕を体の横に下ろして、頭から足先まで全身が入るように立ってください',
@@ -1025,7 +1043,7 @@ const ROM_DEF = {
   anFlex: { name: '足首 背屈・底屈', facing: 'side', guide: '横向きで、カメラ側の足首を動かしてください', items: [['ankle', '足首 背屈（＋）・底屈（−）', 'vis']] },
   nkRot: { name: '首 回旋', facing: 'front', guide: '顔と両肩をカメラの方に向けて立ってください。肩は動かさずに、首だけを左右に回してください', needFace: true, items: [['yaw', '首 回旋（＋右／−左）', 'face']] },
   nkLat: { name: '首 側屈', facing: 'front', guide: '正面を向き、首を左右に倒してください', items: [['neckLat', '首 側屈（両肩の線に対する両耳の線、＋右／−左）', 'one']] },
-  trFlex: { name: '体幹 前屈', facing: 'side', guide: '横向きで立った姿勢を撮影し、「①立った姿勢として使う」を押してください。続けて「再開する」を押し、前屈した姿勢を撮影して、「②前屈した姿勢として使う」を押してください', items: [] },
+  trFlex: { name: '体幹 前屈', facing: 'side', guide: '横向きで立った姿勢を撮影し、「①立った姿勢として使う」を押してください。続けて「再開」を押し、前屈した姿勢を撮影して、「②前屈した姿勢として使う」を押してください', items: [] },
 };
 const FORM_DEF = {
   sqSide: { name: 'スクワット（横）', facing: 'side', guide: '横から、頭から足先まで全身が入るようにして、スクワットしてください',
@@ -1083,7 +1101,7 @@ function fpKind() {
   if (modeSel.value === 'form') return { sqSide: 'sq', sqFront: 'sq', dlSide: 'dl' }[subSel.value] || null;
   return null;
 }
-function loadKg() { if (!['sq', 'dl'].includes(fpKind())) return 0; const v = parseFloat(document.getElementById('loadIn').value); return v > 0 && v <= 500 ? v : 0; }
+function loadKg() { if (modeSel.value !== 'fp' || !['sq', 'dl'].includes(fpKind())) return 0; const v = parseFloat(document.getElementById('loadIn').value); return v > 0 && v <= 500 ? v : 0; }
 function currentMode() {
   const m = modeSel.value;
   if (m === 'fp') return FP_DEF[subSel.value] || null;
@@ -1244,7 +1262,7 @@ function romEvalRows(md, side) {
   if (out.length) out.push([ROM_NOTE, [''], [''], '']);
   return out;
 }
-// 映像に数字を出す項目（測定の種類ごと）
+// 画面に数字を出す項目（測定の種類ごと）
 function modeNumList(md, side) {
   const out = [];
   for (const [k, , type] of md.items) {
@@ -1273,8 +1291,8 @@ function renderMode(res, hr, f) {
   const mg = document.getElementById('modeGuide');
   if (free) { mg.classList.add('hidden'); return; }
   let g = md.guide + guideExtra(md);   // 第44版：読み取りが崩れにくくなる撮り方の注意
-  if (md.needHand && !handOn) g += '（「手も測る」を入にしてください）';
-  if (md.needFace && !faceOn) g += '（「顔も測る」を入にしてください）';
+  if (md.needHand && !handOn) g += '（「手測定」を入にしてください）';
+  if (md.needFace && !faceOn) g += '（「顔測定」を入にしてください）';
   mg.textContent = g; mg.classList.remove('hidden');
   document.getElementById('modeTitle').textContent = md.name;
   const rowsHtml = (rows) => rows.map(([n, vals, subs, d]) => {
@@ -1305,7 +1323,17 @@ function fillSub() {
   subSel.classList.toggle('hidden', !defs);
   if (defs) subSel.innerHTML = Object.entries(defs).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
 }
-function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
+// 第60版：使う測定のときだけ、身長・体重・性別・参考最大値のリセットを出す
+function bodyUiSync() {
+  const m = modeSel.value, sub = subSel.value, formH = m === 'form' && (sub === 'sqFront' || sub === 'bpSide');
+  const needH = m === 'posture' || m === 'fp' || m === 'golf' || formH;
+  const needS = needH || (comOn && m !== 'rom');   // 重心：入のときは性別で部位の重さの割合を変える
+  document.getElementById('heightLab').classList.toggle('hidden', !needH);
+  document.getElementById('weightLab').classList.toggle('hidden', m !== 'fp');
+  document.getElementById('sexSel').classList.toggle('hidden', !needS);
+  document.getElementById('maxResetBtn').classList.toggle('hidden', m !== 'rom');
+}
+function fpUiSync() { bodyUiSync(); document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
 modeSel.onchange = () => { trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); if (imgMode) imgAutoShoot(); };
 subSel.onchange = () => { trf = { stand: null, flex: null }; if (modeSel.value === 'posture') postViewChanged(); fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
 
@@ -1958,7 +1986,7 @@ function pickHintSync() {
 }
 canvas.addEventListener('click', (e) => {
   if (drag || rec || grfBusy || gaitBusy || formBusy) return;
-  if (frozen) return;   // 撮影後は点の修正に使う（人物の選び直しは「再開する」の後）
+  if (frozen) return;   // 撮影後は点の修正に使う（人物の選び直しは「再開」の後）
   if (!landmarker) return;
   const q = canvasPoint(e), x = q.x / canvas.width, y = q.y / canvas.height;
   let best = null, bd = Infinity;
@@ -1994,7 +2022,7 @@ function noteLines() {
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：S（L5の少し下）での背中の接線の傾き（体表。Ludwig ら 2024 の考え方。骨盤の前傾とは中くらいの関係で、レントゲンの値とは別）。');
   if (lmEdited) t.push('体の点を手で直しています（このコマの値。ぶれ抑えなし）。');
   if (spdOn() && spdResult()) { t.push('球速：距離÷時間の平均の速さ。レーダー等の球速（リリース直後の速さ）とは測り方が違い、小さめに出ます。'); t.push('　距離と、コマを選ぶ位置で変わります。'); }
-  if (grf && fileMode) { t.push('床反力：動画から推定した縦方向の床反力の合計（左右の内訳は出ません）。床反力計の測定値ではありません。'); t.push('　1台のカメラでの精度は確かめられていません。同じ人の比較の目安です（4Hzのフィルターのため、急な力の最大値は小さめ）。'); }
+  if (grf && fileMode && modeSel.value === 'fp') { t.push('床反力：動画から推定した縦方向の床反力の合計（左右の内訳は出ません）。床反力計の測定値ではありません。'); t.push('　1台のカメラでの精度は確かめられていません。同じ人の比較の目安です（4Hzのフィルターのため、急な力の最大値は小さめ）。'); }
   if (t3On) t.push('3Dの角度：MediaPipe の3Dの点（奥行きは1台のカメラからの推定）から出した参考値。奥行きの誤差が大きく、臨床の測定値ではありません。' + (lmEdited ? '体の点を手で直しても、3Dの角度は変わりません。' : ''));
   if (comOn) t.push('重心：体の点と部位の重さの割合（de Leva 1996、' + (sexLabel() || '性別未選択のため男女の平均') + '）からの推定。平均的な体型の割合のため、体型によってずれます。');
   if (pv() === 'side' && backPts && !backPts.ax) {
@@ -2006,12 +2034,13 @@ function noteLines() {
 }
 // 止めた映像・点と線・角度の表を、1枚の画像にする（左に映像、右に表。表が長いときは縦に伸ばす）
 function composeImage(when, reuse, reserve) {
+  const rsv = reserve && modeSel.value === 'rom';   // 第60版：参考値の2行分を空けるのは ROM のときだけ
   if (modeSel.value === 'posture' && !reuse && !reserve) return composePosture(when);   // 第56版：姿勢測定は正面・横をまとめた絵   // reuse：録画中に使い回す絵（第23版）／reserve：参考値の2行分を常に空ける（第25版・録画用）
   const vw = vidW() || 1280, vh = vidH() || 960;
   const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
   const jr = jointRows(lastRes), er = extraRows(lastRes, true), hr = handOn ? handRows(lastHandRes) : [], fr = faceOn ? faceRows(lastFaceRes) : [];
   const tr3 = t3On ? t3Rows(last3D) : [];   // 第20版：3Dの角度
-  const gOn = !!(grf && fileMode);           // 第21版：床反力のグラフ
+  const gOn = !!(grf && fileMode && modeSel.value === 'fp');           // 第21版：床反力のグラフ
   const sOn = spdOn();      // 第26版：球速測定
   const gtL = modeSel.value === 'gait' ? gaitImgLines() : modeSel.value === 'form' ? formImgLines() : modeSel.value === 'pitch' ? pitchImgLines() : modeSel.value === 'golf' ? golfImgLines() : [];   // 第38版：ゴルフ   // 第29版：歩行／第35版：投球
   const lines = (gtL.length ? 1.5 + gaitWrapCount(gtL, Math.round(vh / 34), Math.round(vh * 1.25)) * 1.0 : 0) + (sOn ? 2 + spdLines().length : 0) + (gOn ? 8 + grfLines().reduce((a, t) => a + Math.ceil(t.length / 44) * 0.95, 0) : 0) + 4 + 1 + jr.length + 1.4 + er.length + (fr.length ? 1.4 + 1 + fr.length : 0) + (hr.length ? 1.4 + 1 + hr.length : 0) + (tr3.length ? 1.4 + 1 + tr3.length : 0) + 1;
@@ -2042,7 +2071,8 @@ function composeImage(when, reuse, reserve) {
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, x0, y); y += lh;
   const tl = tiltLabel();
   c.fillText(fileMode ? `動画から測定　${video.currentTime.toFixed(2)}秒（${fileName}）` : imgMode ? `写真から測定（${fileName}）` : (tl ? tl.text : 'iPadの傾き：—'), x0, y); y += lh;
-  const who = [heightCm() ? `身長 ${heightCm()}cm` : '', weightKg() ? `体重 ${weightKg()}kg` : '', loadKg() ? `おもり ${loadKg()}kg` : '', sexLabel()].filter(Boolean).join('・');
+  const shown = (id) => !document.getElementById(id).classList.contains('hidden');   // 第60版：出している欄の値だけ載せる
+  const who = [shown('heightLab') && heightCm() ? `身長 ${heightCm()}cm` : '', shown('weightLab') && weightKg() ? `体重 ${weightKg()}kg` : '', loadKg() ? `おもり ${loadKg()}kg` : '', shown('sexSel') ? sexLabel() : ''].filter(Boolean).join('・');
   if (who) { c.fillText(who, x0, y); y += lh; }
   y += lh * 0.2;
   const header = (t, cols) => {
@@ -2059,8 +2089,8 @@ function composeImage(when, reuse, reserve) {
       c.font = F(fs * 0.62); c.fillStyle = '#1e5aa8';
       let extra = 0;
       subs.forEach((t, i) => { if (!t) return; t.split('／').forEach((line, j) => { c.fillText(line, [c1, c2, c3][i], y + fs * 0.62 * (j + 1)); extra = Math.max(extra, j + 1); }); });
-      y += fs * 0.62 * (reserve ? 2 : extra);
-    } else if (reserve && subs) y += fs * 0.62 * 2;   // 第25版：録画中は、参考値がまだなくても2行分を空けて、表の高さを変えない
+      y += fs * 0.62 * (rsv ? 2 : extra);
+    } else if (rsv && subs) y += fs * 0.62 * 2;   // 第25版：録画中は、参考値がまだなくても2行分を空けて、表の高さを変えない
     c.textAlign = 'left'; y += lh;
   };
   const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min');
@@ -2185,7 +2215,7 @@ async function freezeNow() {
   if (pv() === 'side' && lastLm) {   // 静的姿勢（横）：背中の点を置く
     statusEl.textContent = '撮影しました（背中の線を読み取り中…）';
     const r = await makeBackPoints();
-    if (!frozen || seq !== shotSeq) return;   // 読み取り中に「再開する」が押された（または撮り直した）ときは、点を出さない
+    if (!frozen || seq !== shotSeq) return;   // 読み取り中に「再開」が押された（または撮り直した）ときは、点を出さない
     setBack(r.bp); shotCm = r.cm; shotMask = r.mask; shotMsg = r.msg;
     drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes);
   }
@@ -2225,7 +2255,8 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   c.textAlign = 'left'; c.fillStyle = '#1d2a1a'; c.font = F(fs * 1.1, true); c.fillText('姿勢角度テスト（試験用）', x0, y); y += lh;
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, x0, y); y += lh;
   views.forEach(([v, nm]) => { if (POST[v]) { c.fillText(`${nm}：${POST[v].src}`, x0, y); y += lh; } });
-  const who = [heightCm() ? `身長 ${heightCm()}cm` : '', weightKg() ? `体重 ${weightKg()}kg` : '', sexLabel()].filter(Boolean).join('・');
+  const shown = (id) => !document.getElementById(id).classList.contains('hidden');   // 第60版：出している欄の値だけ載せる
+  const who = [shown('heightLab') && heightCm() ? `身長 ${heightCm()}cm` : '', shown('weightLab') && weightKg() ? `体重 ${weightKg()}kg` : '', shown('sexSel') ? sexLabel() : ''].filter(Boolean).join('・');
   if (who) { c.fillText(who, x0, y); y += lh; }
   y += lh * 0.2; c.font = F(fs, true); c.fillStyle = '#1e5aa8'; c.fillText('測定：姿勢測定（正面・横）', x0, y); y += lh * 1.1;
   const strip = (t) => String(t).replace(/<[^>]*>/g, '');
@@ -2338,13 +2369,13 @@ resumeBtn.onclick = () => {
 };
 handBtn.onclick = async () => {
   if (handOn) {
-    handOn = false; handBtn.textContent = '手も測る：切'; handBtn.classList.remove('on');
+    handOn = false; handBtn.textContent = '手測定：切'; handBtn.classList.remove('on');
     document.getElementById('handTable').classList.add('hidden');
     return;
   }
   try {
     await loadHandModel();
-    handOn = true; handBtn.textContent = '手も測る：入'; handBtn.classList.add('on');
+    handOn = true; handBtn.textContent = '手測定：入'; handBtn.classList.add('on');
     document.getElementById('handTable').classList.remove('hidden');
     statusEl.textContent = running ? '読み取り中（手も測っています）' : '「カメラを開始」を押してください。';
   } catch (e) {
@@ -2354,13 +2385,13 @@ handBtn.onclick = async () => {
 
 faceBtn.onclick = async () => {
   if (faceOn) {
-    faceOn = false; faceBtn.textContent = '顔も測る：切'; faceBtn.classList.remove('on');
+    faceOn = false; faceBtn.textContent = '顔測定：切'; faceBtn.classList.remove('on');
     document.getElementById('faceTable').classList.add('hidden');
     return;
   }
   try {
     await loadFaceModel();
-    faceOn = true; faceBtn.textContent = '顔も測る：入'; faceBtn.classList.add('on');
+    faceOn = true; faceBtn.textContent = '顔測定：入'; faceBtn.classList.add('on');
     document.getElementById('faceTable').classList.remove('hidden');
     statusEl.textContent = running ? '読み取り中（顔も測っています）' : '「カメラを開始」を押してください。';
   } catch (e) {
@@ -2370,7 +2401,7 @@ faceBtn.onclick = async () => {
 
 document.getElementById('numBtn').onclick = () => {
   numOn = !numOn; const b = document.getElementById('numBtn');
-  b.textContent = numOn ? '映像に数字：入' : '映像に数字：切'; b.classList.toggle('on', numOn);
+  b.textContent = numOn ? '画面に数字：入' : '画面に数字：切'; b.classList.toggle('on', numOn);
 };
 // 第17.1版：ページのどこかでエラーが起きたら、内容を赤い案内に出す（iPadだけで起きる問題を調べるため）
 window.addEventListener('error', (e) => { try { notify('エラー：' + (e && e.message ? e.message : '不明') + (e && e.lineno ? `（${e.lineno}行目）` : '')); } catch (err) {} });
@@ -2380,9 +2411,17 @@ document.getElementById('gridBtn').onclick = () => {
   b.textContent = gridOn ? 'グリッド：入' : 'グリッド：切'; b.classList.toggle('on', gridOn);
   if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); }
 };
+// 第60版：画質・タイマーは1つのボタンで、押すたびに次の選択肢へ切り替える（中の選択部品はそのまま使う）
+function cycleSel(selId, btnId, label) {
+  const sel = document.getElementById(selId), b = document.getElementById(btnId);
+  b.onclick = () => { sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length; sel.dispatchEvent(new Event('change')); b.textContent = label + '：' + sel.options[sel.selectedIndex].text; };
+  b.textContent = label + '：' + sel.options[sel.selectedIndex].text;
+}
+cycleSel('modelSel', 'modelBtn', '画質'); cycleSel('timerSel', 'timerBtn', 'タイマー');
+bodyUiSync();
 document.getElementById('comBtn').onclick = () => {   // 第19版：重心の入／切
   comOn = !comOn; const b = document.getElementById('comBtn');
-  b.textContent = comOn ? '重心：入' : '重心：切'; b.classList.toggle('on', comOn);
+  b.textContent = comOn ? '重心：入' : '重心：切'; b.classList.toggle('on', comOn); bodyUiSync();
   if (lastLm) drawPose(lastLm, lastHands, lastFace);
   renderAllNow(); if (frozen) makeShot();
 };
@@ -2653,7 +2692,7 @@ async function frameMask() {   // 今のコマの人の形の切り抜き（第1
   } catch (e) { return null; }
 }
 const GRF_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'fileIn', 'shootBtn', 'startBtn', 'flipBtn', 'recBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdRel', 'spdPlate', 'spdClear', 'gaitBtn', 'gaitClear', 'formBtn', 'formClear', 'trfStand', 'trfFlex', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand', 'golfClub'];
+                  'modelSel', 'modelBtn', 'handBtn', 'faceBtn', 'timerSel', 'timerBtn', 'modeSel', 'subSel', 'heightIn', 'weightIn', 'loadIn', 'sexSel', 'vidSaveBtn', 'spdRel', 'spdPlate', 'spdClear', 'gaitBtn', 'gaitClear', 'formBtn', 'formClear', 'trfStand', 'trfFlex', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand', 'golfClub'];
 function setGrfUI(on) {
   GRF_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   const b = document.getElementById('grfBtn'); b.textContent = on ? '解析をやめる' : '床反力を解析'; b.classList.toggle('on', on);
@@ -2662,7 +2701,7 @@ function seekWait(t) { const sk = waitEvent(video, 'seeked', 10000); video.curre
 async function runGrf() {
   if (grfBusy) { grfStop = true; return; }
   if (!fileMode || !landmarker) return;
-  if (frozen) { notify('床反力：「再開する」を押してから解析してください'); return; }
+  if (frozen) { notify('床反力：「再開」を押してから解析してください'); return; }
   if (rec) return;
   if (!heightCm() || !weightKg()) { notify('床反力：身長と体重を入れてから解析してください'); return; }
   grfBusy = true; grfStop = false; grf = null; setGrfUI(true); pauseVid(); renderGrf(); pickPrev = null;
@@ -2898,7 +2937,7 @@ function drawGrfGraph(c, x0, y0, W, H, fs) {
 }
 let grfDrawnAt = null;
 function renderGrf() {
-  const box = document.getElementById('grfBox'), show = !!(grf && fileMode);
+  const box = document.getElementById('grfBox'), show = !!(grf && fileMode && modeSel.value === 'fp');   // 第60版：床反力はフォースプレート測定のときだけ
   box.classList.toggle('hidden', !show); if (!show) { grfDrawnAt = null; return; }
   const key = video.currentTime + '|' + weightKg() + '|' + heightCm() + '|' + loadKg() + '|' + modeSel.value + '|' + subSel.value + '|' + document.getElementById('sexSel').value;
   if (key === grfDrawnAt) return; grfDrawnAt = key;
@@ -2950,7 +2989,7 @@ function setGaitUI(on) {
 async function runGait() {
   if (gaitBusy) { gaitStop = true; return; }
   if (!fileMode || !landmarker || rec || grfBusy) return;
-  if (frozen) { notify('歩行：「再開する」を押してから解析してください'); return; }
+  if (frozen) { notify('歩行：「再開」を押してから解析してください'); return; }
   const view = { gaitSide: 'side', gaitFront: 'front', gaitTandem: 'tandem' }[subSel.value]; if (!view) return;
   gaitBusy = true; gaitStop = false; setGaitUI(true); pauseVid(); pickPrev = null;
   const keepT = video.currentTime;
@@ -3309,7 +3348,7 @@ function fAng(a, b, c) { if (!a || !b || !c) return null; const v1 = [a.x - b.x,
 async function runForm() {
   if (formBusy) { formStop = true; return; }
   if (!fileMode || !landmarker || rec || grfBusy || gaitBusy) return;
-  if (frozen) { notify('フォーム：「再開する」を押してから解析してください'); return; }
+  if (frozen) { notify('フォーム：「再開」を押してから解析してください'); return; }
   const sub = subSel.value; if (!FORM_DEF[sub]) return;
   const needH = sub === 'sqFront' || sub === 'bpSide';
   if (needH && !(heightCm() && GOLF_SHANK[document.getElementById('sexSel').value])) { notify('フォーム：身長と性別を入れてください（cmで出すために必要です）'); renderForm(); return; }
@@ -4262,7 +4301,7 @@ function spdReset() { pitchReset(); if (typeof renderPitch === 'function') rende
 const recBtn = document.getElementById('recBtn'), vidSaveBtn = document.getElementById('vidSaveBtn');
 let rec = null, recBlob = null, recName = '', recMsgHold = false;   // recMsgHold：録画後の案内を、次の操作まで消さない
 const REC_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'fileIn', 'shootBtn', 'startBtn', 'flipBtn',
-                  'modelSel', 'handBtn', 'faceBtn', 'timerSel', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdRel', 'spdPlate', 'spdClear', 'spdDist', 'gaitBtn', 'gaitClear', 'formBtn', 'formClear', 'trfStand', 'trfFlex', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand', 'golfClub'];
+                  'modelSel', 'modelBtn', 'handBtn', 'faceBtn', 'timerSel', 'timerBtn', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdRel', 'spdPlate', 'spdClear', 'spdDist', 'gaitBtn', 'gaitClear', 'formBtn', 'formClear', 'trfStand', 'trfFlex', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand', 'golfClub'];
 function setRecUI(on) {   // 録画のあいだは、表の形や再生位置が変わる操作をできなくする
   REC_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   recBtn.textContent = on ? '録画停止' : '録画開始'; recBtn.classList.toggle('on', on);
