@@ -138,6 +138,8 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第53版での変更：撮影した状態（結果の表示中）では、撮り方の案内（青い枠）を出さない（「再開する」でまた出る）。
+                   3Dの体：最初と「向きを戻す」で全身が枠に収まる大きさにする。2本の指を広げる・つまむで拡大・縮小（全身が入る大きさの0.5〜4倍）、2本の指で動かすと体が画面の中で動く。「向きを戻す」で向き・大きさ・位置を最初に戻す。
      第52版での変更：「動画を読み込む」を「読み込み」にし、写真（画像）も読み込めるようにした。写真は、自由測定・静的姿勢（正面・横）・ROM で使え、読み込むと自動で撮影した状態になる。
                    動きを見る測定（フォームチェック・フォースプレート・歩行・球速・投球・ゴルフ）は動画が必要なので、写真では「動画を読み込んでください」と案内する。写真の長い辺が1920を超えるときは1920に縮めて読む。
      第51版での変更：静的姿勢（横）で、映像の横に3Dの体（BodyParts3D の骨と筋肉）を出す。体の点に合わせて部位ごとに前後に回し、撮影後は背骨の曲がり（猫背・腰の反り）と骨盤の傾きも反映。
@@ -233,6 +235,7 @@
   td small.mx { display:block; font-size:11px; color:#1e5aa8; font-weight:500; white-space:nowrap; }
   #tilt { position:absolute; left:8px; top:8px; padding:4px 8px; border-radius:6px; font-size:13px; background:rgba(0,0,0,.55); color:#fff; pointer-events:none; }
   #tilt.ok { background:rgba(30,120,40,.75); }
+  #stage.frozen #modeGuide { display:none; }   /* 第53版：撮影した状態では撮り方の案内を出さない */
   #modeGuide { position:absolute; left:50%; top:8px; transform:translateX(-50%); max-width:70%; padding:6px 12px; border-radius:8px; font-size:14px; background:rgba(30,90,168,.85); color:#fff; pointer-events:none; text-align:center; }
   #modeTable td.big { font-size:20px; font-weight:700; text-align:right; font-variant-numeric: tabular-nums; }
   .modeRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
@@ -3217,7 +3220,7 @@ function renderForm() {
 function R0(sub) { const R = form[sub]; return R ? `${R.file}（動画：1秒${R.fps}コマ・${R.n}コマ、読み取れなかったコマ ${R.miss}${R.nBack ? `、背中の輪郭を読めたコマ ${R.nBack}` : ''}）` : ''; }
 // ===== 第51版：3Dの体（BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International） =====
 // 骨と筋肉の3Dデータ（bp3d/bp3d_v1.*）を、読み取った体の点に合わせて部位ごとに回して表示する。静的姿勢（横）から
-const B3 = { st: 'off', T: null, man: null, scene: null, cam: null, ren: null, root: null, G: {}, meshes: [], yaw: -Math.PI / 2, pitch: 0.12, mus: true, dirty: true, last: 0, info: null };
+const B3 = { st: 'off', T: null, man: null, scene: null, cam: null, ren: null, root: null, G: {}, meshes: [], yaw: -Math.PI / 2, pitch: 0.12, zoom: 1, panX: 0, panY: 0, mus: true, dirty: true, last: 0, info: null };
 const B3_SRC = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International';
 const B3_TREE = [   // [部位, 親, 回る中心の関節]
   ['PEL', null, 'S1'], ['L5', 'PEL', 'L5'], ['L4', 'L5', 'L4'], ['L3', 'L4', 'L3'], ['L2', 'L3', 'L2'], ['L1', 'L2', 'L1'],
@@ -3280,12 +3283,41 @@ async function b3Load() {
     B3.st = 'ready'; B3.dirty = true; b3Update(true);
   } catch (e) { B3.st = 'err'; B3.err = e && e.message ? e.message : String(e); b3Text(); }
 }
-function b3Drag(can) {   // 指でなぞると回る（横＝体の向き、縦＝見下ろす角度）
-  let p = null;
-  can.addEventListener('pointerdown', (e) => { p = { x: e.clientX, y: e.clientY, yaw: B3.yaw, pitch: B3.pitch }; can.setPointerCapture(e.pointerId); });
-  can.addEventListener('pointermove', (e) => { if (!p) return; B3.yaw = p.yaw + (e.clientX - p.x) * 0.01; B3.pitch = Math.max(-0.6, Math.min(1.2, p.pitch + (e.clientY - p.y) * 0.01)); B3.dirty = true; b3Draw(); });
-  const end = () => { p = null; }; can.addEventListener('pointerup', end); can.addEventListener('pointercancel', end);
+function b3Drag(can) {   // 1本の指でなぞると回る（横＝体の向き、縦＝見下ろす角度）／第53版：2本の指で拡大・縮小と移動
+  const pts = new Map(); let p = null, two = null;
+  const mid = () => { const a = [...pts.values()]; return { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) }; };
+  const begin = () => {
+    p = null; two = null;
+    if (pts.size === 1) { const a = [...pts.values()][0]; p = { x: a.x, y: a.y, yaw: B3.yaw, pitch: B3.pitch }; }
+    else if (pts.size >= 2) { const m = mid(); two = { ...m, zoom: B3.zoom, panX: B3.panX, panY: B3.panY }; }
+  };
+  can.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { can.setPointerCapture(e.pointerId); } catch (er) {} begin(); });
+  can.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (two && pts.size >= 2) {
+      const m = mid();
+      B3.zoom = Math.max(0.5, Math.min(4, two.zoom * (m.d / Math.max(1, two.d))));
+      const k = b3WorldPerPx();   // 今の大きさでの、画面1点あたりの長さ（mm）
+      B3.panX = two.panX - (m.x - two.x) * k; B3.panY = two.panY + (m.y - two.y) * k;
+      b3Draw(); return;
+    }
+    if (!p) return;
+    B3.yaw = p.yaw + (e.clientX - p.x) * 0.01; B3.pitch = Math.max(-0.6, Math.min(1.2, p.pitch + (e.clientY - p.y) * 0.01)); B3.dirty = true; b3Draw();
+  });
+  const end = (e) => { pts.delete(e.pointerId); begin(); };
+  can.addEventListener('pointerup', end); can.addEventListener('pointercancel', end);
   can.style.touchAction = 'none';
+}
+function b3Fit() {   // 第53版：全身が枠に収まるカメラの距離と、見る中心（体の箱の中心）
+  const T = B3.T, can = document.getElementById('b3Can'), w = can.clientWidth || 1, h = can.clientHeight || 1;
+  const bx = new T.Box3().setFromObject(B3.root), sz = bx.getSize(new T.Vector3()), ct = bx.getCenter(new T.Vector3());
+  const vf = B3.cam.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * w / h), across = Math.max(sz.x, sz.z);
+  const dist = Math.max((sz.y / 2) / Math.tan(vf), (across / 2) / Math.tan(hf)) * 1.08 + across / 2;
+  return { dist, ct };
+}
+function b3WorldPerPx() {
+  const can = document.getElementById('b3Can'), h = can.clientHeight || 1, f = B3.fit || b3Fit();
+  return 2 * (f.dist / B3.zoom) * Math.tan(B3.cam.fov * Math.PI / 360) / h;
 }
 // 横から見た角度：線の向き（下の点→上の点など）を、垂直から前に倒れた角度（度、前が＋）にする
 function b3Phi(a, b, dir) { return Math.atan2((b.x - a.x) * dir, -(b.y - a.y)) * 180 / Math.PI; }
@@ -3355,10 +3387,14 @@ function b3Draw() {
   const can = document.getElementById('b3Can'), w = can.clientWidth, h = can.clientHeight;
   if (!w || !h) return;
   if (can.width !== Math.round(w * B3.ren.getPixelRatio())) B3.ren.setSize(w, h, false);
-  const c = B3.cam, R = 2600, tz = 900;
+  const c = B3.cam, T = B3.T;
   c.aspect = w / h; c.updateProjectionMatrix();
-  c.position.set(Math.sin(B3.yaw) * Math.cos(B3.pitch) * R, tz + Math.sin(B3.pitch) * R, Math.cos(B3.yaw) * Math.cos(B3.pitch) * R);
-  c.lookAt(0, tz, 0);
+  const f = B3.fit = b3Fit(), R = f.dist / B3.zoom;   // 第53版：全身が収まる距離÷拡大の倍率
+  const fwd = new T.Vector3(Math.sin(B3.yaw) * Math.cos(B3.pitch), Math.sin(B3.pitch), Math.cos(B3.yaw) * Math.cos(B3.pitch));
+  const right = new T.Vector3(0, 1, 0).cross(fwd).normalize(), up = fwd.clone().cross(right).normalize();
+  const tg = f.ct.clone().addScaledVector(right, B3.panX).addScaledVector(up, B3.panY);
+  c.position.copy(tg).addScaledVector(fwd, R);
+  c.lookAt(tg);
   B3.ren.render(B3.scene, c);
 }
 function b3Show() { return modeSel.value === 'side'; }
@@ -3389,7 +3425,7 @@ function b3Text() {
   el.innerHTML = s;
 }
 document.getElementById('b3Mus').onclick = () => { B3.mus = !B3.mus; document.getElementById('b3Mus').textContent = '筋肉：' + (B3.mus ? '入' : '切'); document.getElementById('b3Mus').classList.toggle('on', B3.mus); b3Update(true); };
-document.getElementById('b3Reset').onclick = () => { B3.yaw = -Math.PI / 2; B3.pitch = 0.12; b3Draw(); };
+document.getElementById('b3Reset').onclick = () => { B3.yaw = -Math.PI / 2; B3.pitch = 0.12; B3.zoom = 1; B3.panX = 0; B3.panY = 0; b3Draw(); };
 window.addEventListener('resize', () => b3Draw());
 
 document.getElementById('formBtn').onclick = () => { runForm(); };
