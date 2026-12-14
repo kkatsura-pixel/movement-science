@@ -141,6 +141,8 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第61版での変更：画面の大きさ・並び・文字とボタンの大きさを Kinetica 本体に合わせた（最大640pxの1列で真ん中、背景・文字・枠線の色、ボタンと選択は文字13px、表は14px）。
+                   iPad の横でも映像の下に表が並ぶ。身長などの入力欄の文字は16pxのまま（iPhone で押したときに画面が拡大されないように）。
      第60版での変更：ヘッダーを Kinetica 本体と同じ作り（ロゴ・Integrated Movement Science Platform・MOTION CAPTURE）にし、説明文を消した。
                    上部を3行に並べ替え（カメラを開始・カメラ切替・読み込み・画質／撮影・タイマー・画像を保存・再開／画面に数字・グリッド・重心・3D角度・手測定・顔測定）。
                    画質とタイマーは1つのボタンで押すたびに切り替える。「手も測る」→「手測定」、「顔も測る」→「顔測定」、「映像に数字」→「画面に数字」、「再開する」→「再開」。
@@ -181,23 +183,24 @@
                    フォームに「動作を解析」（動画全体から自動で判定）を追加：スクワット（横・正面）・デッドリフト（横）・ベンチプレス（横・上から〔新規〕）。
 -->
 <style>
-  :root { --bg:#f4f2ec; --ink:#1d2a1a; --sub:#5b6658; --line:#d8d3c4; --accent:#2f5a2a; --warn:#a33; }
+  :root { --bg:#F2F0EA; --ink:#1c2521; --sub:#5b6658; --line:#d8d2c2; --accent:#1E3713; --warn:#a33; }   /* 第61版：色は Kinetica 本体に合わせる */
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system, "Hiragino Sans", sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif; -webkit-font-smoothing:antialiased; letter-spacing:.01em; }
+  #app { max-width:640px; margin:0 auto; }   /* 第61版：本体と同じく最大640pxの1列（スマホが前提） */
   /* 第60版：ヘッダーは Kinetica 本体（index.html）と同じ作り */
   header.top { padding:26px 20px 16px; border-bottom:1px solid #1E3713; position:sticky; top:0; background:#1E3713; z-index:20; }
   header.top .header-logo { position:absolute; top:4px; right:-9px; width:100px; height:auto; }
   header.top .eyebrow { font-family:"Poppins", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif; font-size:13px; letter-spacing:.04em; color:#F2F0EA; text-transform:none; font-weight:500; opacity:.85; white-space:nowrap; padding-right:100px; }
   header.top h1 { font-family:"Archivo Black", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif; font-size:21px; margin:8px 100px 0 0; font-weight:400; letter-spacing:.02em; text-transform:uppercase; color:#F2F0EA; white-space:nowrap; }
-  main { padding:12px 16px 40px; max-width:1200px; margin:0 auto; }
+  main { padding:22px 20px 40px; }
   .controls { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center; }
-  button, select { font-size:16px; padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); }
+  button, select { font-size:13px; padding:9px 10px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); font-family:inherit; }   /* 第61版：本体の選択と同じ大きさ */
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   button.shoot { background:var(--warn); color:#fff; border-color:var(--warn); }
-  .inlab { display:inline-flex; align-items:center; gap:6px; font-size:15px; }
+  .inlab { display:inline-flex; align-items:center; gap:6px; font-size:13px; }
   #spdBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
   #spdBox .spdRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
-  #spdBox button, #spdBox select { font-size:15px; padding:8px 10px; }
+  #spdBox button, #spdBox select { font-size:13px; padding:9px 10px; }
   #spdDist { width:5.5em; font-size:16px; padding:8px; border:1px solid #c9cfc4; border-radius:8px; }
   #spdText { font-size:14px; line-height:1.6; font-variant-numeric: tabular-nums; }
   #grfBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
@@ -209,10 +212,10 @@
   #gaitText .gr { font-weight:700; }
   #pitchBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
   #pitchBox .spdRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
-  #pitchBox select, #pitchBox button { font-size:15px; padding:8px 10px; }
+  #pitchBox select, #pitchBox button { font-size:13px; padding:9px 10px; }
   #golfBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
   #golfBox .spdRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
-  #golfBox select, #golfBox button { font-size:15px; padding:8px 10px; }
+  #golfBox select, #golfBox button { font-size:13px; padding:9px 10px; }
   #golfBox .gtbl { border-collapse:collapse; width:100%; margin:6px 0; font-size:14px; }
   #golfBox .gtbl th, #golfBox .gtbl td { border-bottom:1px solid #e3e6df; padding:5px 4px; text-align:right; }
   #golfBox .gtbl th:first-child, #golfBox .gtbl td:first-child { text-align:left; }
@@ -248,14 +251,13 @@
   .b3ctl { display:flex; gap:8px; margin:6px 0; }
   .b3sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
   .layout { display:grid; grid-template-columns: 1fr; gap:12px; }
-  @media (min-width: 900px) { .layout { grid-template-columns: 3fr 2fr; } }
   .stage { position:relative; background:#000; border-radius:10px; overflow:hidden; aspect-ratio: 4 / 3; }
   .stage video, .stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
   .mirror { transform: scaleX(-1); }
   #count { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:160px; font-weight:800; color:#fff; text-shadow:0 0 24px rgba(0,0,0,.7); pointer-events:none; }
-  table { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; font-size:15px; margin-bottom:10px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; font-size:14px; margin-bottom:10px; }
   th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:left; }
-  th { background:#ebe7da; font-size:13px; color:var(--sub); }
+  th { background:#ebe7da; font-size:12px; color:var(--sub); }
   td.num { text-align:right; font-variant-numeric: tabular-nums; font-weight:600; width:62px; }
   td.diff { color:var(--sub); font-weight:500; }
   td small { color:var(--sub); font-size:11px; display:block; }
@@ -282,6 +284,7 @@
 </style>
 </head>
 <body>
+<div id="app">
 <header class="top">
   <img src="../Kinetica3.png" alt="Kinetica" class="header-logo">
   <div class="eyebrow">Integrated Movement Science Platform</div>
@@ -523,6 +526,7 @@
     </div>
   </div>
 </main>
+</div>
 
 <script>
 // ===== 角度の計算（カメラなしでも確かめられるよう、ここだけ独立させる） =====
