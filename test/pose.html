@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第62版での変更：「カメラ切替（前／後）」を「カメラ切替」に。ロゴが右へ少しはみ出してページが横に動き、右に余白が出ていたのを、本体と同じく横にはみ出さない設定にして直した。
      第61版での変更：画面の大きさ・並び・文字とボタンの大きさを Kinetica 本体に合わせた（最大640pxの1列で真ん中、背景・文字・枠線の色、ボタンと選択は文字13px、表は14px）。
                    iPad の横でも映像の下に表が並ぶ。身長などの入力欄の文字は16pxのまま（iPhone で押したときに画面が拡大されないように）。
      第60版での変更：ヘッダーを Kinetica 本体と同じ作り（ロゴ・Integrated Movement Science Platform・MOTION CAPTURE）にし、説明文を消した。
@@ -186,6 +187,7 @@
   :root { --bg:#F2F0EA; --ink:#1c2521; --sub:#5b6658; --line:#d8d2c2; --accent:#1E3713; --warn:#a33; }   /* 第61版：色は Kinetica 本体に合わせる */
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif; -webkit-font-smoothing:antialiased; letter-spacing:.01em; }
+  html, body { overflow-x:hidden; }   /* 第62版：本体と同じく横にはみ出した分（ロゴ）で横に動かないように */
   #app { max-width:640px; margin:0 auto; }   /* 第61版：本体と同じく最大640pxの1列（スマホが前提） */
   /* 第60版：ヘッダーは Kinetica 本体（index.html）と同じ作り */
   header.top { padding:26px 20px 16px; border-bottom:1px solid #1E3713; position:sticky; top:0; background:#1E3713; z-index:20; }
@@ -294,7 +296,7 @@
   <!-- 第60版：上部の並び（1行目 カメラ・読み込み・画質／2行目 撮影・タイマー・保存・再開／3行目 表示の切り替え）。選べるものは1つのボタンで押すたびに切り替わる -->
   <div class="controls">
     <button id="startBtn" class="primary">カメラを開始</button>
-    <button id="flipBtn">カメラ切替（前／後）</button>
+    <button id="flipBtn">カメラ切替</button>
     <span class="fileWrap"><button id="fileBtn" tabindex="-1">読み込み</button><input type="file" id="fileIn" accept="video/*,image/*" aria-label="読み込み"></span>
     <button id="modelBtn">画質：標準</button>
     <select id="modelSel" aria-label="モデル" class="hidden">
