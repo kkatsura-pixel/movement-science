@@ -138,6 +138,9 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第57版での変更：姿勢測定で撮影すると、3Dの体を撮影した画像と同じ向きにする（横は顔が向いている側、正面は正面から。「向きを戻す」もこの向き）。
+                   保存画像の3Dの体は、横の筋肉＝横の画像の向き、正面の筋肉＝正面から描く。
+                   姿勢タイプ：スウェイバックを「スウェイの角度15.7°超（健康な大人11.1±2.3°の平均＋2SD、Shin & Yoo 2024）かつ腰の反り・仙骨が大きくない」に直し、体幹の角度−3°の条件を外した。猫背がマイナスのときは判定しない。
      第56版での変更：「静的姿勢（正面）」「静的姿勢（横）」を「姿勢測定（正面・横）」にまとめ、正面・横をそれぞれ撮影して1つの表と保存画像にまとめる（「姿勢の記録を消す」で消す）。
                    3Dの体に、正面の左右の傾き（骨盤・体幹・肩・頭・脚・腕）も入れる。「横の筋肉」「正面の筋肉」で色分けを切り替える。
                    正面の筋肉：骨盤の左右差が5.6°を超えたら、ケンダルの右利き・左利きの姿勢の筋肉を、高い側・低い側に分けて色分け。3Dのデータに内転筋・腓骨筋・後脛骨筋・長母趾屈筋・長趾屈筋・小殿筋を加えた（bp3d_v2）。
@@ -449,7 +452,7 @@
         ・体幹の傾き・頭の前方：線と「垂直」との角度。頭の前方は横から撮ったときの目安です。<br>
         ・肩・骨盤の高さ、首の横の傾き（両耳の線）、頭の傾き（両目の線）：「水平」との角度（＋は右が下がる）。正面から撮ったときだけ意味があります。<br>
         ・肩の前後位置（横）：くるぶしを通る垂直の線から、肩がどれだけ前（＋）または後ろ（−）にあるか。くるぶしから耳までの高さに対する割合（％）です。前後の向きは、つま先の向き（見えないときは鼻の向き）で決めます。<br>
-        ・姿勢タイプ（姿勢測定の横で撮影したとき）：ケンダルの分類（Kendall『Muscles: Testing and Function with Posture and Pain』）の5つ（理想・後弯前弯・前弯・平背・スウェイバック）に分けます。原典には数値の区切りがないため、次の当ページの基準を使います。猫背 37〜55°、腰の反り 男性25〜41°・女性35〜54°（どちらも若い大人124人の平均±標準偏差）、仙骨の傾き 男性7〜18°・女性8〜17°（Ludwig ら 2024 の平均±標準偏差）。上から順に当てはめます：①スウェイバック＝C7が大転子より後ろ（体幹の角度が−3°以下）かつ大転子がC7〜外くるぶしの線より前（スウェイの角度が+3°以上）、かつ仙骨の前傾が強くない ②後弯前弯＝猫背が強く、腰の反りも強い ③前弯＝腰の反りが強く、仙骨の前傾も強く、猫背は普通 ④平背＝腰の反りが少なく、仙骨の前傾は普通か少ない ⑤理想＝猫背・腰の反り・仙骨がすべて普通で、スウェイバックでもない。どれにも当てはまらないときは「どのタイプにも当てはまらない」と出ます。「目立つ点」は、タイプに関係なく、頭が前に出ている（頭蓋脊椎角50°未満）・膝の伸びすぎ（−5°以下）を出します。腰の反りと仙骨の基準は男女で違うため、性別を選ぶと判定します。値は体の表面の形からの目安で、診断ではありません。猫背・腰の反りの平均値は専用カメラと目印を使った研究、仙骨は傾斜計の研究のもので、このページの写真の測り方とは違うため、値がずれる可能性があります。<br>
+        ・姿勢タイプ（姿勢測定の横で撮影したとき）：ケンダルの分類（Kendall『Muscles: Testing and Function with Posture and Pain』）の5つ（理想・後弯前弯・前弯・平背・スウェイバック）に分けます。原典には数値の区切りがないため、次の当ページの基準を使います。猫背 37〜55°、腰の反り 男性25〜41°・女性35〜54°（どちらも若い大人124人の平均±標準偏差）、仙骨の傾き 男性7〜18°・女性8〜17°（Ludwig ら 2024 の平均±標準偏差）。上から順に当てはめます：①スウェイバック＝大転子がC7〜外くるぶしの線より大きく前（スウェイの角度が15.7°超。健康な大人の11.1±2.3°〔Shin & Yoo 2024〕の平均＋2標準偏差）、かつ腰の反りが強くない、かつ仙骨の前傾が強くない。猫背がマイナスのときは、背中の点がずれている可能性があるため判定しません ②後弯前弯＝猫背が強く、腰の反りも強い ③前弯＝腰の反りが強く、仙骨の前傾も強く、猫背は普通 ④平背＝腰の反りが少なく、仙骨の前傾は普通か少ない ⑤理想＝猫背・腰の反り・仙骨がすべて普通で、スウェイバックでもない。どれにも当てはまらないときは「どのタイプにも当てはまらない」と出ます。「目立つ点」は、タイプに関係なく、頭が前に出ている（頭蓋脊椎角50°未満）・膝の伸びすぎ（−5°以下）を出します。腰の反りと仙骨の基準は男女で違うため、性別を選ぶと判定します。値は体の表面の形からの目安で、診断ではありません。猫背・腰の反りの平均値は専用カメラと目印を使った研究、仙骨は傾斜計の研究のもので、このページの写真の測り方とは違うため、値がずれる可能性があります。<br>
         ・身長・性別：身長は、姿勢測定の横で撮影したときの「前後のずれ（cm）」に使います（頭のてっぺんからかかとまでの長さを身長として、画面の長さをcmに直します。カメラの距離や角度で誤差が出ます）。性別は、姿勢タイプの判定（腰の反りと仙骨の基準）で使います。入力した値は、このページを閉じると消えます。<br>
         ・グリッド：映像に方眼を重ねます（保存画像・録画にも入ります）。<br>
         ・垂直の基準線（姿勢測定のとき）：正面は左右のくるぶしの真ん中、横は見えている側のくるぶし（外くるぶし）を通る縦の線です。<br>
@@ -1270,7 +1273,7 @@ function fillSub() {
   if (defs) subSel.innerHTML = Object.entries(defs).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
 }
 function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
-modeSel.onchange = () => { trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = subSel.value === 'front' ? 0 : -Math.PI / 2; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); if (imgMode) imgAutoShoot(); };
+modeSel.onchange = () => { trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); if (imgMode) imgAutoShoot(); };
 subSel.onchange = () => { trf = { stand: null, flex: null }; if (modeSel.value === 'posture') postViewChanged(); fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
 
 // ===== 第16版：身長・性別、グリッド、垂直の基準線、前後のずれ（cm） =====
@@ -1447,24 +1450,28 @@ function classifyPosture() {
   const notes = [];   // 目立つ点（タイプに関係なく出す）
   if (v.cva !== null && v.cva < 50) notes.push(`頭が前に出ている（頭蓋脊椎角 ${v.cva}°、50°未満）`);
   if (knee !== null && knee <= -5) notes.push(`膝の伸びすぎ（${knee}°）`);
-  const miss = ['kyph', 'lord', 'sac', 'trunkA', 'sway'].filter(k => v[k] === null);
+  const miss = ['kyph', 'lord', 'sac', 'sway'].filter(k => v[k] === null);
   if (!sex) return { type: '性別を選ぶと判定します', reasons: ['腰の反りと仙骨の基準が男女で違うため'], notes };
   if (miss.length) return { type: '判定できません', reasons: ['測れていない項目があります（' + miss.map(k => ({ kyph: '猫背', lord: '腰の反り', sac: '仙骨の傾き', trunkA: '体幹の角度', sway: 'スウェイの角度' })[k]).join('・') + '）'], notes };
   const lv = (k) => { const [lo, hi] = PT_RANGE[k][sex]; return v[k] > hi ? 'hi' : v[k] < lo ? 'lo' : 'n'; };
   const K = lv('kyph'), L = lv('lord'), Sc = lv('sac');
   const txt = (k, label) => { const [lo, hi] = PT_RANGE[k][sex], st = lv(k); return `${label} ${v[k]}°（普通 ${lo}〜${hi}°）${st === 'hi' ? '↑' : st === 'lo' ? '↓' : ''}`; };
   const base = [txt('kyph', '猫背'), txt('lord', '腰の反り'), txt('sac', '仙骨')];
-  const SWAY_MARGIN = 3;   // 過剰判定を防ぐ余裕（当ページ独自の値。点のぶれで判定が変わらないように）
-  const swayCond = v.trunkA <= -SWAY_MARGIN && v.sway >= SWAY_MARGIN;   // C7が大転子より3°以上後ろ、かつ大転子がC7〜外くるぶしの線より3°以上前
-  const swayTxt = `体幹の角度 ${v.trunkA}°・スウェイの角度 ${v.sway > 0 ? '+' : ''}${v.sway}°`;
+  // 第57版：猫背がマイナス（胸が反っている）は、ふつうの大人ではまずないので、背中の点のずれとしてタイプを出さない
+  if (v.kyph < 0) return { type: '判定できません', reasons: [`猫背が ${v.kyph}°で、ふつうはあり得ない値です。背中の点（C7・T12・L5・S）がずれている可能性があります。点を確かめてください`], notes };
+  // 第57版：スウェイバック＝骨盤が前（スウェイの角度が健康な大人の平均＋2標準偏差を超える：11.1±2.3°、Shin & Yoo 2024）、
+  // かつ腰の反りが大きくない、かつ仙骨が前に傾きすぎていない（ケンダルの図：骨盤が前・上半身が後ろ、骨盤の後傾、腰の平坦化）
+  const SWAY_CUT = 15.7;
+  const swayCond = v.sway > SWAY_CUT && L !== 'hi' && Sc !== 'hi';
+  const swayTxt = `スウェイの角度 ${v.sway > 0 ? '+' : ''}${v.sway}°（健康な大人の目安 ${SWAY_CUT}°以下）`;
   let type;
-  if (swayCond && Sc !== 'hi') type = 'スウェイバック';
+  if (swayCond) type = 'スウェイバック';
   else if (K === 'hi' && L === 'hi') type = '後弯前弯';
   else if (L === 'hi' && Sc === 'hi' && K === 'n') type = '前弯';
   else if (L === 'lo' && Sc !== 'hi') type = '平背';
   else if (K === 'n' && L === 'n' && Sc === 'n' && !swayCond) type = '理想';
   else type = 'どのタイプにも当てはまらない';
-  const reasons = base.concat([swayTxt + (swayCond ? '（上半身が後ろ・骨盤が前）' : '')]);
+  const reasons = base.concat([swayTxt + (v.sway > SWAY_CUT ? '↑（骨盤が前）' : '')]);
   return { type, reasons, notes };
 }
 // C7を使う3項目（Hazar 2015）：頭蓋脊椎角・体幹の角度・スウェイの角度
@@ -1941,7 +1948,7 @@ function noteLines() {
   if (comOn) t.push('重心：体の点と部位の重さの割合（de Leva 1996、' + (sexLabel() || '性別未選択のため男女の平均') + '）からの推定。平均的な体型の割合のため、体型によってずれます。');
   if (pv() === 'side' && backPts && !backPts.ax) {
     t.push('姿勢タイプ：Kendall の分類（理想・後弯前弯・前弯・平背・スウェイバック）。区切りは当ページの基準：猫背・腰の反り＝若い大人の平均±標準偏差、');
-    t.push('　仙骨の傾き＝Ludwig ら 2024 の平均±標準偏差、スウェイバック＝体幹の角度−3°以下かつスウェイの角度+3°以上、');
+    t.push('　仙骨の傾き＝Ludwig ら 2024 の平均±標準偏差、スウェイバック＝スウェイの角度が15.7°超（健康な大人11.1±2.3°の平均＋2標準偏差、Shin & Yoo 2024）で腰の反りと仙骨が大きくない、');
     t.push('　頭蓋脊椎角50°未満＝頭が前、膝−5°以下＝伸びすぎ。体の表面からの目安で、診断ではありません。');
   }
   return t;
@@ -2109,6 +2116,7 @@ async function freezeNow() {
   recMsgHold = false;
   frozen = true; video.pause();
   grabFrame();   // 第54版：撮影した瞬間の映像を絵に写し取る
+  if (modeSel.value === 'posture') b3FaceShot();   // 第57版：3Dの体を、撮影した画像と同じ向きにする
   document.getElementById('stage').classList.add('frozen');
   shootBtn.classList.add('hidden'); resumeBtn.classList.remove('hidden');
   saveBtn.classList.remove('hidden'); saveBtn.disabled = true;
@@ -2198,12 +2206,12 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   const by = Math.max(Hp, Math.ceil(y + fs));
   c.fillStyle = '#f4f6f8'; c.fillRect(0, by, leftW, out.height - by);
   c.fillStyle = '#d8d4c8'; c.fillRect(0, by, leftW + panelW, Math.max(1, Math.round(fs * 0.08)));
-  const keep = B3.colView;
-  if (b3ok) [['side', 0], ['front', b3W]].forEach(([cv, bx]) => {
-    try { B3.colView = cv; b3Colors(); b3Draw(); c.drawImage(B3.ren.domElement, bx, by, b3W, b3H); } catch (e) {}
+  const keep = { cv: B3.colView, yaw: B3.yaw, pitch: B3.pitch, zoom: B3.zoom, panX: B3.panX, panY: B3.panY };
+  if (b3ok) [['side', 0], ['front', b3W]].forEach(([cv, bx]) => {   // 第57版：横の筋肉は横の画像の向き、正面の筋肉は正面から描く
+    try { Object.assign(B3, { colView: cv, yaw: B3.home[cv] || 0, pitch: 0.12, zoom: 1, panX: 0, panY: 0 }); b3Colors(); b3Draw(); c.drawImage(B3.ren.domElement, bx, by, b3W, b3H); } catch (e) {}
     c.fillStyle = '#1e5aa8'; c.font = F(fs * 0.9, true); c.textAlign = 'left'; c.fillText(cv === 'side' ? '横の筋肉' : '正面の筋肉', bx + fs * 0.6, by + fs * 1.4);
   });
-  B3.colView = keep; if (b3ok) { b3Colors(); b3Draw(); }
+  Object.assign(B3, { colView: keep.cv, yaw: keep.yaw, pitch: keep.pitch, zoom: keep.zoom, panX: keep.panX, panY: keep.panY }); if (b3ok) { b3Colors(); b3Draw(); }
   y = by + lh * 1.1;
   const wrap = (t, sz, col, bold, sw) => { c.font = F(sz, bold); c.fillStyle = col; c.textAlign = 'left'; let line = '', first = true;
     const put = (tx) => { const ix = first && sw ? x0 + sz * 1.3 : x0; if (first && sw) { c.fillStyle = sw; c.fillRect(x0, y - sz * 0.8, sz * 0.9, sz * 0.9); c.fillStyle = col; } c.fillText(tx, ix, y); y += sz * 1.4; first = false; };
@@ -3384,7 +3392,7 @@ function renderForm() {
 function R0(sub) { const R = form[sub]; return R ? `${R.file}（動画：1秒${R.fps}コマ・${R.n}コマ、読み取れなかったコマ ${R.miss}${R.nBack ? `、背中の輪郭を読めたコマ ${R.nBack}` : ''}）` : ''; }
 // ===== 第51版：3Dの体（BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International） =====
 // 骨と筋肉の3Dデータ（bp3d/bp3d_v2.*）を、読み取った体の点に合わせて部位ごとに回して表示する。静的姿勢（横）から
-const B3 = { st: 'off', T: null, man: null, scene: null, cam: null, ren: null, root: null, G: {}, meshes: [], yaw: -Math.PI / 2, pitch: 0.12, zoom: 1, panX: 0, panY: 0, mus: true, dirty: true, last: 0, info: null };
+const B3 = { st: 'off', T: null, man: null, scene: null, cam: null, ren: null, root: null, G: {}, meshes: [], yaw: -Math.PI / 2, home: { front: 0, side: -Math.PI / 2 }, pitch: 0.12, zoom: 1, panX: 0, panY: 0, mus: true, dirty: true, last: 0, info: null };
 const B3_SRC = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International';
 const B3_TREE = [   // [部位, 親, 回る中心の関節]
   ['PEL', null, 'S1'], ['L5', 'PEL', 'L5'], ['L4', 'L5', 'L4'], ['L3', 'L4', 'L3'], ['L2', 'L3', 'L2'], ['L1', 'L2', 'L1'],
@@ -3649,13 +3657,21 @@ function postSnap() {   // 撮影したら（点を直したら）、その向�
     type: v === 'side' ? classifyPosture() : null, tilt: v === 'front' ? frontTilt() : null,
     src: fileMode ? `動画（${fileName}・${video.currentTime.toFixed(2)}秒）` : imgMode ? `写真（${fileName}）` : 'カメラ' };
 }
+function b3FaceShot() {   // 第57版：横＝画面で顔が向いている側（右向きなら右向き）、正面＝正面から。大きさ・位置も最初に戻す
+  const v = pv(), lm = lastLm;
+  if (v === 'side' && lm) {
+    const s = lastSide || visibleSide(lm), ear = lm[s === 'L' ? 7 : 8], nose = lm[0];
+    if (ear && nose) { let right = nose.x > ear.x; if (mirrored()) right = !right; B3.home.side = right ? -Math.PI / 2 : Math.PI / 2; }
+  }
+  B3.colView = v; B3.yaw = B3.home[v] || 0; B3.pitch = 0.12; B3.zoom = 1; B3.panX = 0; B3.panY = 0;
+}
 function postViewChanged() {   // 正面と横を切り替えたとき：撮影した状態・写真をやめて、選んだ向きの撮影に戻る
   if (frozen) resumeBtn.onclick();
   if (imgMode) {
     exitImage(); try { video.pause(); } catch (e) {} video.srcObject = null; lastLm = null; drawPose(null, null, null);
     statusEl.textContent = `${POSTURE_DEF[subSel.value].name}の写真を「読み込み」で選ぶか、「カメラを開始」を押してください`; recMsgHold = true;
   }
-  B3.colView = subSel.value; B3.yaw = subSel.value === 'front' ? 0 : -Math.PI / 2; B3.pitch = 0.12; B3.zoom = 1; B3.panX = 0; B3.panY = 0;
+  B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; B3.pitch = 0.12; B3.zoom = 1; B3.panX = 0; B3.panY = 0;
 }
 function b3Update(force) {   // renderMode のたびに呼ばれる（ライブでは1秒に約8回まで）
   const box = document.getElementById('b3Box'); if (!box) return;
@@ -3714,7 +3730,7 @@ document.getElementById('b3ViewS').onclick = () => { B3.colView = 'side'; b3Upda
 document.getElementById('b3ViewF').onclick = () => { B3.colView = 'front'; b3Update(true); b3Reshot(); };
 document.getElementById('postClear').onclick = () => { if (frozen) resumeBtn.onclick(); POST.front = POST.side = null; renderMode(lastRes, lastHandRes, lastFaceRes); b3Update(true); };   // 撮影した状態もやめて、撮影前に戻る
 document.getElementById('b3Mus').onclick = () => { B3.mus = !B3.mus; document.getElementById('b3Mus').textContent = '筋肉：' + (B3.mus ? '入' : '切'); document.getElementById('b3Mus').classList.toggle('on', B3.mus); b3Update(true); b3Reshot(); };
-document.getElementById('b3Reset').onclick = () => { B3.yaw = B3.colView === 'front' ? 0 : -Math.PI / 2; B3.pitch = 0.12; B3.zoom = 1; B3.panX = 0; B3.panY = 0; b3Draw(); b3Reshot(); };
+document.getElementById('b3Reset').onclick = () => { B3.yaw = B3.home[B3.colView === 'front' ? 'front' : 'side'] || 0; B3.pitch = 0.12; B3.zoom = 1; B3.panX = 0; B3.panY = 0; b3Draw(); b3Reshot(); };
 window.addEventListener('resize', () => b3Draw());
 
 document.getElementById('formBtn').onclick = () => { runForm(); };
