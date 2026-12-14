@@ -138,6 +138,9 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第51版での変更：静的姿勢（横）で、映像の横に3Dの体（BodyParts3D の骨と筋肉）を出す。体の点に合わせて部位ごとに前後に回し、撮影後は背骨の曲がり（猫背・腰の反り）と骨盤の傾きも反映。
+                   姿勢タイプごとに、伸ばされて弱くなりやすい筋肉（青）と短く強くなりやすい筋肉（赤）を色分け（Kendall ら 1993）。指でなぞると回せる。
+                   BodyParts3D にない腹直筋・内腹斜筋・腹横筋・腰方形筋・多裂筋・広背筋は Z-Anatomy（CC BY-SA 4.0）から取り出して位置を合わせた（bp3d/bp3d_za_v1.*、このデータは CC BY-SA 4.0）。
      第50版での変更：「くわしい内容」から、出していない項目・使っていない値・仮の値の理由の文、見つかっていない・確かめていない・出典が弱いことを書いた文、「ページ独自の判定」という書き方を消す（投球・ゴルフ）。
      第49版での変更：歩行（正面）の足先の外向きの角度で、つま先がかかとよりカメラに近いため大きく写る分を、かかととつま先の写る高さの比で打ち消す（カメラを水平に置く前提）。
                    投球の「足が着いた時の前の膝の曲がり」と、それを使う「前の膝の伸び（着いた時→離す時）」を外す（着地の膝の1台のカメラでの誤差19.2°、PitchLab）。
@@ -208,6 +211,9 @@
   .fileWrap input:disabled { cursor:default; }
   .hidden { display:none !important; }
   #status { font-size:13px; color:var(--sub); margin:6px 0 10px; min-height:1.2em; }
+  #b3Can { width:100%; height:380px; display:block; background:#f4f6f8; border-radius:8px; }
+  .b3ctl { display:flex; gap:8px; margin:6px 0; }
+  .b3sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
   .layout { display:grid; grid-template-columns: 1fr; gap:12px; }
   @media (min-width: 900px) { .layout { grid-template-columns: 3fr 2fr; } }
   .stage { position:relative; background:#000; border-radius:10px; overflow:hidden; aspect-ratio: 4 / 3; }
@@ -328,6 +334,13 @@
       <div id="modeGuide" class="hidden"></div>
     </div>
     <div>
+      <div id="b3Box" class="hidden">
+        <div class="grfHead">3Dの体</div>
+        <canvas id="b3Can"></canvas>
+        <div class="b3ctl"><button id="b3Mus" class="toggle on">筋肉：入</button><button id="b3Reset">向きを戻す</button></div>
+        <div id="b3Text"></div>
+        <div class="note">3Dの体のデータ：BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International／腹直筋・内腹斜筋・腹横筋・腰方形筋・多裂筋・広背筋：Z-Anatomy - The libre 3D atlas of anatomy（BodyParts3D を元にした模型）, CC BY-SA 4.0</div>
+      </div>
       <div id="spdBox" class="hidden">
         <div class="grfHead">球速測定</div>
         <div class="spdRow">
@@ -1192,6 +1205,7 @@ function guideExtra(md) {   // 第44版：測定の種類ごとの撮り方の�
   return '';
 }
 function renderMode(res, hr, f) {
+  if (typeof b3Update === 'function') b3Update();   // 第51版：3Dの体
   const md = currentMode(), free = !md;
   document.getElementById('modeTable').classList.toggle('hidden', free || !!md.noTable);   // 第40版：ゴルフは表なし
   document.getElementById('angleTable').classList.toggle('hidden', !free);
@@ -3139,6 +3153,183 @@ function renderForm() {
       `<div>${esc(R0(sub))}</div></details>`);
 }
 function R0(sub) { const R = form[sub]; return R ? `${R.file}（動画：1秒${R.fps}コマ・${R.n}コマ、読み取れなかったコマ ${R.miss}${R.nBack ? `、背中の輪郭を読めたコマ ${R.nBack}` : ''}）` : ''; }
+// ===== 第51版：3Dの体（BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International） =====
+// 骨と筋肉の3Dデータ（bp3d/bp3d_v1.*）を、読み取った体の点に合わせて部位ごとに回して表示する。静的姿勢（横）から
+const B3 = { st: 'off', T: null, man: null, scene: null, cam: null, ren: null, root: null, G: {}, meshes: [], yaw: -Math.PI / 2, pitch: 0.12, mus: true, dirty: true, last: 0, info: null };
+const B3_SRC = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International';
+const B3_TREE = [   // [部位, 親, 回る中心の関節]
+  ['PEL', null, 'S1'], ['L5', 'PEL', 'L5'], ['L4', 'L5', 'L4'], ['L3', 'L4', 'L3'], ['L2', 'L3', 'L2'], ['L1', 'L2', 'L1'],
+  ['T12', 'L1', 'T12'], ['T11', 'T12', 'T11'], ['T10', 'T11', 'T10'], ['T9', 'T10', 'T9'], ['T8', 'T9', 'T8'], ['T7', 'T8', 'T7'], ['T6', 'T7', 'T6'],
+  ['T5', 'T6', 'T5'], ['T4', 'T5', 'T4'], ['T3', 'T4', 'T3'], ['T2', 'T3', 'T2'], ['T1', 'T2', 'T1'],
+  ['C7', 'T1', 'C7'], ['C6', 'C7', 'C6'], ['C5', 'C6', 'C5'], ['C4', 'C5', 'C4'], ['C3', 'C4', 'C3'], ['C2', 'C3', 'C2'], ['C1', 'C2', 'C1'], ['HEAD', 'C1', 'C1'],
+  ['SHGR', 'T2', 'scR'], ['SHGL', 'T2', 'scL'], ['UARR', 'SHGR', 'shoulderR'], ['UARL', 'SHGL', 'shoulderL'], ['FARR', 'UARR', 'elbowR'], ['FARL', 'UARL', 'elbowL'],
+  ['HANR', 'FARR', 'wristR'], ['HANL', 'FARL', 'wristL'],
+  ['THIR', 'PEL', 'hipR'], ['THIL', 'PEL', 'hipL'], ['SHAR', 'THIR', 'kneeR'], ['SHAL', 'THIL', 'kneeL'], ['FOOR', 'SHAR', 'ankleR'], ['FOOL', 'SHAL', 'ankleL']];
+// ケンダルの姿勢タイプごとの筋肉（Kendall ら 1993。伸ばされて弱い＝青、短く強い＝赤、但し書きのある筋肉は薄い色）
+const B3_KENDALL = {
+  '後弯前弯': { weak: ['neck_flex', 'upback_ext', 'ext_obl'], weakL: ['hamstr'], strong: ['neck_ext', 'hipflex1', 'hipflex2'], strongL: ['lowback'],
+    txt: ['伸ばされて弱くなりやすい：首の前の筋肉、背中の上部の脊柱起立筋、外腹斜筋（ハムストリングは少し伸ばされるが、弱いとは限らない）', '短く強くなりやすい：首の後ろの筋肉、股関節の屈筋（腰の筋肉は強いが、短いとは限らない）'] },
+  '前弯': { weak: ['ext_obl', 'rect_abd', 'int_obl'], weakL: ['hamstr'], strong: ['lowback', 'hipflex1', 'hipflex2'], strongL: [],
+    txt: ['伸ばされて弱くなりやすい：お腹の前の筋肉（ハムストリングは少し伸ばされるが、弱いとは限らない）', '短く強くなりやすい：腰の筋肉、股関節の屈筋'] },
+  '平背': { weak: ['hipflex1'], weakL: ['upback_ext', 'lowback'], strong: ['hamstr'], strongL: ['ext_obl', 'rect_abd', 'int_obl'],
+    txt: ['伸ばされて弱くなりやすい：1関節の股関節屈筋（背中の筋肉は少し伸ばされるが、弱くない）', '短く強くなりやすい：ハムストリング（腹筋はしばしば強い）'] },
+  'スウェイバック': { weak: ['hipflex1', 'ext_obl', 'upback_ext', 'neck_flex'], weakL: [], strong: ['hamstr', 'int_obl'], strongL: [],
+    txt: ['伸ばされて弱くなりやすい：1関節の股関節屈筋、外腹斜筋、背中の上部の伸筋、首の前の筋肉', '短く強くなりやすい：ハムストリング、内腹斜筋の上部（腰の筋肉は短くない）'] },
+};
+const B3_COL = { bone: 0xe9e2cf, weak: 0x2f6fd6, weakL: 0x9cc2f2, strong: 0xd23c3c, strongL: 0xf2a6a6, mus: 0xc98a7a };
+async function b3Load() {
+  if (B3.st !== 'off') return;
+  B3.st = 'loading'; b3Text();
+  try {
+    const T = B3.T = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+    const [man, buf, manZ, bufZ] = await Promise.all([fetch('bp3d/bp3d_v1.json').then(r => r.json()), fetch('bp3d/bp3d_v1.bin').then(r => r.arrayBuffer()),
+      fetch('bp3d/bp3d_za_v1.json').then(r => r.json()), fetch('bp3d/bp3d_za_v1.bin').then(r => r.arrayBuffer())]);   // 第51版：BodyParts3D にない筋肉（腹直筋など）は Z-Anatomy（CC BY-SA 4.0）から
+    B3.man = man;
+    const can = document.getElementById('b3Can');
+    const ren = B3.ren = new T.WebGLRenderer({ canvas: can, antialias: true, alpha: true });
+    ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    const scene = B3.scene = new T.Scene();
+    scene.add(new T.HemisphereLight(0xffffff, 0x445566, 1.1));
+    const dl = new T.DirectionalLight(0xffffff, 1.4); dl.position.set(1, 2, 2); scene.add(dl);
+    B3.cam = new T.PerspectiveCamera(30, 1, 10, 20000);
+    const J = man.joints, V = (k) => new T.Vector3(J[k][0], J[k][2], -J[k][1]);   // 3Dデータ（x左＋・y後ろ＋・z上）→ 画面（x・y上・z前）
+    B3.V = V;
+    const root = B3.root = new T.Group(); scene.add(root);
+    const G = B3.G = {};
+    for (const [seg, par, j] of B3_TREE) {
+      const g = new T.Group(), p = V(j); g.userData.pivot = p;
+      g.position.copy(par ? p.clone().sub(G[par].userData.pivot) : p);
+      (par ? G[par] : root).add(g); G[seg] = g;
+    }
+    const matB = new T.MeshLambertMaterial({ color: B3_COL.bone });
+    for (const [pt, bf] of man.parts.map(p => [p, buf]).concat(manZ.parts.map(p => [p, bufZ]))) {
+      const [vo, vn] = pt.v, [io, inn, isz] = pt.i;
+      const q = new Int16Array(bf, vo, vn * 3), pos = new Float32Array(vn * 3);
+      for (let k = 0; k < vn; k++) { pos[k * 3] = q[k * 3]; pos[k * 3 + 1] = q[k * 3 + 2]; pos[k * 3 + 2] = -q[k * 3 + 1]; }
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+      geo.setIndex(new T.BufferAttribute(isz === 2 ? new Uint16Array(bf, io, inn) : new Uint32Array(bf, io, inn), 1));
+      geo.computeVertexNormals();
+      const mat = pt.group === 'bone' ? matB : new T.MeshLambertMaterial({ color: B3_COL.mus, transparent: true, opacity: 0.85 });
+      const m = new T.Mesh(geo, mat); m.userData = { group: pt.group, name: pt.name };
+      const g = G[pt.seg] || G.PEL; m.position.copy(g.userData.pivot).multiplyScalar(-1);
+      g.add(m); B3.meshes.push(m);
+    }
+    b3Drag(can);
+    B3.st = 'ready'; B3.dirty = true; b3Update(true);
+  } catch (e) { B3.st = 'err'; B3.err = e && e.message ? e.message : String(e); b3Text(); }
+}
+function b3Drag(can) {   // 指でなぞると回る（横＝体の向き、縦＝見下ろす角度）
+  let p = null;
+  can.addEventListener('pointerdown', (e) => { p = { x: e.clientX, y: e.clientY, yaw: B3.yaw, pitch: B3.pitch }; can.setPointerCapture(e.pointerId); });
+  can.addEventListener('pointermove', (e) => { if (!p) return; B3.yaw = p.yaw + (e.clientX - p.x) * 0.01; B3.pitch = Math.max(-0.6, Math.min(1.2, p.pitch + (e.clientY - p.y) * 0.01)); B3.dirty = true; b3Draw(); });
+  const end = () => { p = null; }; can.addEventListener('pointerup', end); can.addEventListener('pointercancel', end);
+  can.style.touchAction = 'none';
+}
+// 横から見た角度：線の向き（下の点→上の点など）を、垂直から前に倒れた角度（度、前が＋）にする
+function b3Phi(a, b, dir) { return Math.atan2((b.x - a.x) * dir, -(b.y - a.y)) * 180 / Math.PI; }
+function b3Wrap(d) { return ((d + 540) % 360) - 180; }
+function b3PhiM(a, b) { return Math.atan2(b.z - a.z, b.y - a.y) * 180 / Math.PI; }   // 3Dデータ側（画面の座標：前＝z、上＝y）
+function b3SidePose() {   // 静的姿勢（横）：体の点（＋撮影後は背中の点）から、部位ごとの前後の回転を決める
+  const lm = lastLm; if (!lm) return null;
+  const w = canvas.width, h = canvas.height, side = lastSide || visibleSide(lm), S = GAIT_SIDE[side];
+  const g = (i) => lm[i] && (lm[i].visibility || 0) >= 0.5 ? { x: lm[i].x * w, y: lm[i].y * h } : null;
+  const dir = (backPts && !backPts.ax && backPts.dir) || fwdDir(g(S.he), g(S.to), g(side === 'L' ? 7 : 8), g(0));
+  if (!dir) return null;
+  const V = B3.V, sR = side === 'L' ? 'L' : 'R', D = {};
+  const seg = (a, b, ja, jb) => { const A = g(a), B = g(b); if (!A || !B) return null; return b3Wrap(b3Phi(A, B, dir) - b3PhiM(V(ja), V(jb))); };   // 測った線と3Dデータの線の差
+  D.THI = seg(S.hip, S.kn, 'hip' + sR, 'knee' + sR);
+  D.SHA = seg(S.kn, S.an, 'knee' + sR, 'ankle' + sR);
+  D.UAR = seg(S.sh, S.el, 'shoulder' + sR, 'elbow' + sR);
+  D.FAR = seg(S.el, S.wr, 'elbow' + sR, 'wrist' + sR);
+  const sex = document.getElementById('sexSel').value === 'f' ? 'f' : 'm';
+  const mid = (k) => (PT_RANGE[k][sex][0] + PT_RANGE[k][sex][1]) / 2;   // 若い大人・Ludwig の平均（3Dデータは平均的な姿勢とみなす）
+  const ba = backPts && !backPts.ax ? backAngles(backPts) : null;
+  D.PEL = ba && isNum(ba.sac) ? ba.sac - mid('sac') : 0;
+  D.lumb = ba && isNum(ba.lord) ? ba.lord - mid('lord') : 0;
+  D.thor = ba && isNum(ba.kyph) ? ba.kyph - mid('kyph') : 0;
+  if (ba) { const c7 = backPts.pts[0], ear = g(side === 'L' ? 7 : 8); D.neck = ear ? b3Wrap(b3Phi(c7, ear, dir) - b3PhiM(V('C7sp'), V('ear'))) : null; }
+  else D.neck = null;
+  return D;
+}
+function b3Apply(D) {   // 前後の回転（度）を部位に入れる。親の回転を引いて、子は自分の向きになるようにする
+  const G = B3.G, r = (d) => (isNum(d) ? d : 0) * Math.PI / 180;
+  Object.values(G).forEach(g => g.rotation.set(0, 0, 0));
+  let acc = r(D.PEL); G.PEL.rotation.x = acc;
+  const lum = ['L5', 'L4', 'L3', 'L2', 'L1'], tho = ['T12', 'T11', 'T10', 'T9', 'T8', 'T7', 'T6', 'T5', 'T4', 'T3', 'T2', 'T1'], cer = ['C7', 'C6', 'C5', 'C4', 'C3', 'C2', 'C1'];
+  lum.forEach(k => { G[k].rotation.x = -r(D.lumb) / lum.length; acc += G[k].rotation.x; });   // 腰の反りが強いほど、上へ行くほど後ろへ
+  let accT2 = acc;
+  tho.forEach(k => { G[k].rotation.x = r(D.thor) / tho.length; acc += G[k].rotation.x; if (k === 'T2') accT2 = acc; });    // 猫背が強いほど、上へ行くほど前へ
+  if (isNum(D.neck)) { const need = r(D.neck) - acc; cer.forEach(k => { G[k].rotation.x = need / cer.length; }); }
+  const leg = isNum(D.THI) ? r(D.THI) : 0, shank = isNum(D.SHA) ? r(D.SHA) : leg;
+  ['R', 'L'].forEach(s => { G['THI' + s].rotation.x = leg - r(D.PEL); G['SHA' + s].rotation.x = shank - leg; G['FOO' + s].rotation.x = -shank;
+    const ua = isNum(D.UAR) ? r(D.UAR) : 0, fa = isNum(D.FAR) ? r(D.FAR) : ua, up = accT2; G['UAR' + s].rotation.x = ua - up; G['FAR' + s].rotation.x = fa - ua; });
+  // 足の裏を床に：全体の一番下を0に
+  B3.root.position.set(0, 0, 0); B3.root.updateMatrixWorld(true);
+  const T = B3.T, box = new T.Box3();
+  ['FOOR', 'FOOL'].forEach(k => box.expandByObject(B3.G[k]));
+  B3.root.position.y = -box.min.y;
+}
+const B3_OVER = { ext_obl: ['int_obl', 'trans_abd'], int_obl: ['trans_abd'] };   // 上に重なる筋肉 → その下にある筋肉
+function b3Colors(type) {   // ケンダルの筋肉の色分け
+  const K = B3_KENDALL[type] || null;
+  for (const m of B3.meshes) {
+    const gr = m.userData.group; if (gr === 'bone') continue;
+    let c = null;
+    if (K) for (const k of ['weak', 'weakL', 'strong', 'strongL']) if (K[k].includes(gr)) c = B3_COL[k];
+    m.visible = B3.mus && !!c;
+    if (c) m.material.color.setHex(c);
+    m.userData.col = c;
+  }
+  // 色の違う筋肉が上に重なって見えない場合は、上の筋肉を透かす（例：スウェイバックの内腹斜筋の上の外腹斜筋）
+  const colOf = (g) => { const m = B3.meshes.find(x => x.userData.group === g); return m ? m.userData.col : null; };
+  for (const m of B3.meshes) {
+    const gr = m.userData.group; if (gr === 'bone') continue;
+    const see = B3_OVER[gr] && B3_OVER[gr].some(u => colOf(u) && m.userData.col && colOf(u) !== m.userData.col);
+    m.material.opacity = see ? 0.35 : 0.85; m.material.depthWrite = !see;
+  }
+}
+function b3Draw() {
+  if (B3.st !== 'ready') return;
+  const can = document.getElementById('b3Can'), w = can.clientWidth, h = can.clientHeight;
+  if (!w || !h) return;
+  if (can.width !== Math.round(w * B3.ren.getPixelRatio())) B3.ren.setSize(w, h, false);
+  const c = B3.cam, R = 2600, tz = 900;
+  c.aspect = w / h; c.updateProjectionMatrix();
+  c.position.set(Math.sin(B3.yaw) * Math.cos(B3.pitch) * R, tz + Math.sin(B3.pitch) * R, Math.cos(B3.yaw) * Math.cos(B3.pitch) * R);
+  c.lookAt(0, tz, 0);
+  B3.ren.render(B3.scene, c);
+}
+function b3Show() { return modeSel.value === 'side'; }
+function b3Update(force) {   // renderMode のたびに呼ばれる（ライブでは1秒に約8回まで）
+  const box = document.getElementById('b3Box'); if (!box) return;
+  const show = b3Show(); box.classList.toggle('hidden', !show);
+  if (!show) return;
+  if (B3.st === 'off') { b3Load(); return; }
+  if (B3.st !== 'ready') return;
+  const now = performance.now(); if (!force && !frozen && now - B3.last < 120) return; B3.last = now;
+  const D = b3SidePose();
+  if (D) b3Apply(D);
+  const pt = modeSel.value === 'side' && backPts && !backPts.ax ? classifyPosture() : null;
+  B3.info = pt; b3Colors(pt ? pt.type : null); b3Text(); b3Draw();
+}
+function b3Text() {
+  const el = document.getElementById('b3Text'); if (!el) return;
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  if (B3.st === 'loading') { el.innerHTML = '<div>3Dの体を読み込んでいます…</div>'; return; }
+  if (B3.st === 'err') { el.innerHTML = `<div>3Dの体を読み込めませんでした（${esc(B3.err)}）</div>`; return; }
+  const pt = B3.info, K = pt && B3_KENDALL[pt.type];
+  let s = '';
+  if (K) s += `<div class="gr">姿勢タイプ：${esc(pt.type)}</div><div>この姿勢タイプで起こりやすいとされる筋肉（ケンダルの分類による）</div>` +
+    `<div><span class="b3sw" style="background:#2f6fd6"></span>${esc(K.txt[0])}</div><div><span class="b3sw" style="background:#d23c3c"></span>${esc(K.txt[1])}</div>` +
+    '<div class="note">薄い色は、但し書きのある筋肉です。本人の筋力を測ったものではありません。</div>';
+  else if (pt) s += `<div class="gr">姿勢タイプ：${esc(pt.type)}</div>`;
+  else s += '<div>横向きで撮影すると、背骨の曲がりと、姿勢タイプの筋肉が出ます。</div>';
+  el.innerHTML = s;
+}
+document.getElementById('b3Mus').onclick = () => { B3.mus = !B3.mus; document.getElementById('b3Mus').textContent = '筋肉：' + (B3.mus ? '入' : '切'); document.getElementById('b3Mus').classList.toggle('on', B3.mus); b3Update(true); };
+document.getElementById('b3Reset').onclick = () => { B3.yaw = -Math.PI / 2; B3.pitch = 0.12; b3Draw(); };
+window.addEventListener('resize', () => b3Draw());
+
 document.getElementById('formBtn').onclick = () => { runForm(); };
 document.getElementById('trfStand').onclick = () => trfUse('stand');
 document.getElementById('trfFlex').onclick = () => trfUse('flex');
