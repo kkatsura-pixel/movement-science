@@ -138,6 +138,8 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第52版での変更：「動画を読み込む」を「読み込み」にし、写真（画像）も読み込めるようにした。写真は、自由測定・静的姿勢（正面・横）・ROM で使え、読み込むと自動で撮影した状態になる。
+                   動きを見る測定（フォームチェック・フォースプレート・歩行・球速・投球・ゴルフ）は動画が必要なので、写真では「動画を読み込んでください」と案内する。写真の長い辺が1920を超えるときは1920に縮めて読む。
      第51版での変更：静的姿勢（横）で、映像の横に3Dの体（BodyParts3D の骨と筋肉）を出す。体の点に合わせて部位ごとに前後に回し、撮影後は背骨の曲がり（猫背・腰の反り）と骨盤の傾きも反映。
                    姿勢タイプごとに、伸ばされて弱くなりやすい筋肉（青）と短く強くなりやすい筋肉（赤）を色分け（Kendall ら 1993）。指でなぞると回せる。
                    BodyParts3D にない腹直筋・内腹斜筋・腹横筋・腰方形筋・多裂筋・広背筋は Z-Anatomy（CC BY-SA 4.0）から取り出して位置を合わせた（bp3d/bp3d_za_v1.*、このデータは CC BY-SA 4.0）。
@@ -253,7 +255,7 @@
   <div class="controls">
     <button id="startBtn" class="primary">カメラを開始</button>
     <button id="flipBtn">カメラ切替（前／後）</button>
-    <span class="fileWrap"><button id="fileBtn" tabindex="-1">動画を読み込む</button><input type="file" id="fileIn" accept="video/*" aria-label="動画を読み込む"></span>
+    <span class="fileWrap"><button id="fileBtn" tabindex="-1">読み込み</button><input type="file" id="fileIn" accept="video/*,image/*" aria-label="読み込み"></span>
     <select id="modelSel" aria-label="モデル">
       <option value="heavy" selected>標準</option>
       <option value="full">ライト</option>
@@ -465,7 +467,8 @@
         ・点の色：水色＝読み取りが確か、橙＝読み取りが不確か（その点を使う数字は参考程度に）。<br>
         ・ぶれ抑え：数字は、直近15コマの平均です（大きく外れた値は除きます）。数字が揺れにくくなるかわりに、動いたときに少し遅れて追いつきます。撮影した数字も同じです。点と線は、その瞬間の位置です。<br>
         ・前後（屈曲か伸展か）の向きは区別しません。点が見えにくいときは「—」になります。<br>
-        ・動画を読み込む：写真アプリなどの動画を選ぶと、カメラの代わりにその動画で測ります。「速度」で再生の速さ（1倍・0.75倍・0.5倍・0.25倍・0.1倍・0.0625倍）を選べます。ブラウザがその遅さを受け付けないときは、受け付ける範囲で一番遅い速さに自動で落とし、そのことを案内に出します。「録画開始」を押すと、今の位置から選んだ速度で再生しながら、保存画像と同じ形（左に映像と点と線、右に表）で録画します。動画の最後まで行くか「録画停止」を押すと止まり、「ビデオを保存」で保存できます。録画にかかる時間は再生と同じです（0.25倍なら元の4倍）。録画のあいだは、他の操作はできません。読み取りが再生に追いつかないと、点と線が少し遅れることがあります。「1コマ ▶」「◀ 1コマ」は約1/30秒ずつ動かします（動画のコマの間隔によっては、同じコマが続いたり、1コマ飛んだりします）。止めているときは、ぶれ抑えをせず、そのコマだけの値を出します。再生中は、カメラと同じく直近15コマの平均です。参考最大値は、再生やコマ送りで通ったコマから数えます。動画では、iPadの傾きの表示は出ません（撮った時の傾きは分からないため）。「撮影」を押すと、そのコマで止めて画像を保存できます。<br>
+        ・読み込み（写真）：写真アプリなどの写真を選ぶと、カメラの代わりにその写真で測り、自動で撮影した状態になります（自由測定・静的姿勢・ROM）。フォームチェック・フォースプレート測定・歩行・球速・投球・ゴルフは、動画を読み込んでください。<br>
+        ・読み込み（動画）：写真アプリなどの動画を選ぶと、カメラの代わりにその動画で測ります。「速度」で再生の速さ（1倍・0.75倍・0.5倍・0.25倍・0.1倍・0.0625倍）を選べます。ブラウザがその遅さを受け付けないときは、受け付ける範囲で一番遅い速さに自動で落とし、そのことを案内に出します。「録画開始」を押すと、今の位置から選んだ速度で再生しながら、保存画像と同じ形（左に映像と点と線、右に表）で録画します。動画の最後まで行くか「録画停止」を押すと止まり、「ビデオを保存」で保存できます。録画にかかる時間は再生と同じです（0.25倍なら元の4倍）。録画のあいだは、他の操作はできません。読み取りが再生に追いつかないと、点と線が少し遅れることがあります。「1コマ ▶」「◀ 1コマ」は約1/30秒ずつ動かします（動画のコマの間隔によっては、同じコマが続いたり、1コマ飛んだりします）。止めているときは、ぶれ抑えをせず、そのコマだけの値を出します。再生中は、カメラと同じく直近15コマの平均です。参考最大値は、再生やコマ送りで通ったコマから数えます。動画では、iPadの傾きの表示は出ません（撮った時の傾きは分からないため）。「撮影」を押すと、そのコマで止めて画像を保存できます。<br>
         ・「撮影」：タイマーの秒数の後に、映像・点と線・角度がその場で止まります。「画像を保存」で、止めた画面を1枚の画像にして保存できます。
       </div>
     </div>
@@ -900,7 +903,7 @@ function onMotion(e) {
   const g = e.accelerationIncludingGravity; if (!g) return;
   const t = tiltFromGravity(g.x, g.y, g.z); if (!t) return;
   tiltRoll = t.roll; tiltPitch = t.pitch;
-  if (fileMode) return;   // 動画のときは、今のiPadの傾きは関係ないので出さない
+  if (fileMode || imgMode) return;   // 動画・写真のときは、今のiPadの傾きは関係ないので出さない
   const el = document.getElementById('tilt'), lb = tiltLabel();
   el.textContent = lb.text; el.classList.toggle('ok', lb.ok); el.classList.remove('hidden');
 }
@@ -1235,7 +1238,7 @@ function fillSub() {
   if (defs) subSel.innerHTML = Object.entries(defs).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
 }
 function fpUiSync() { document.getElementById('loadLab').classList.toggle('hidden', !['sq', 'dl'].includes(fpKind())); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
-modeSel.onchange = () => { trf = { stand: null, flex: null }; fillSub(); fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); };
+modeSel.onchange = () => { trf = { stand: null, flex: null }; fillSub(); fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); if (imgMode) imgAutoShoot(); };
 subSel.onchange = () => { trf = { stand: null, flex: null }; fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
 
 // ===== 第16版：身長・性別、グリッド、垂直の基準線、前後のずれ（cm） =====
@@ -1600,9 +1603,10 @@ let faceLandmarker = null, faceOn = false, lastFace = null, lastFaceRes = null;
 const smBody = makeSmoother(), smHand = makeSmoother(), smFace = makeSmoother(), smBodySure = makeSmoother(), sm3D = makeSmoother(), sm3DSure = makeSmoother();
 const SMOOTH_N = 15;   // ぶれ抑え：強で固定
 let fileMode = false, fileUrl = null, fileName = '';   // 第13版：動画を読み込んだとき
+let imgMode = false, imgStream = null, imgTimer = null, imgShootT = null;   // 第52版：写真を読み込んだとき（写真を描いた絵を、カメラの映像の代わりに流す）
 const vidPlaying = () => !video.paused;
 const smoothN = () => (fileMode && !vidPlaying()) ? 1 : SMOOTH_N;   // 動画を止めているときは、そのコマだけの値
-const mirrored = () => !fileMode && facing === 'user';
+const mirrored = () => !fileMode && !imgMode && facing === 'user';
 function clearSmoothing() { smBody.clear(); smHand.clear(); smFace.clear(); smBodySure.clear(); sm3D.clear(); sm3DSure.clear(); }
 let vision = null, landmarker = null, handLandmarker = null, handOn = false, stream = null, facing = 'environment', running = false, frozen = false, lastTime = -1;
 let lastLm = null, lastRes = null, lastHands = null, lastHandRes = null, counting = null, shotBlob = null, shotName = '';
@@ -1645,6 +1649,7 @@ async function loadFaceModel() {
 
 async function startCamera() {
   if (fileMode) exitFile();
+  if (imgMode) exitImage();
   recMsgHold = false;
   if (stream) stream.getTracks().forEach(t => t.stop());
   let late = false;   // 第24版：10秒待っても始まらないときは理由を出す（あとから始まったカメラは止める）
@@ -1757,7 +1762,7 @@ function loop() {
     const gt = [guideText(lastLm), lastLm ? facingWarning(lastLm) : null].filter(Boolean).join('／'), ge = document.getElementById('guide');
     if (!(recMsgHold && ge.classList.contains('note'))) { ge.classList.remove('note'); ge.textContent = gt || ''; ge.classList.toggle('hidden', !gt); }   // 第21版：床反力の解析後の案内は、次の操作まで残す
     if (rec) statusEl.textContent = '録画中…（最後まで行くか「録画停止」で止まります）' + (lm ? '' : '　体が映っていません');
-    else if (!counting && !recMsgHold) statusEl.textContent = (fileMode ? '動画：' : '') + (lm ? '読み取り中' : '体が映っていません');
+    else if (!counting && !recMsgHold) statusEl.textContent = (fileMode ? '動画：' : imgMode ? '写真：' : '') + (lm ? '読み取り中' : '体が映っていません');
   }
   if (fileMode) { updVidBar(); if (grf) renderGrf(); }
   pickHintSync();
@@ -1943,7 +1948,7 @@ function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回
   c.textAlign = 'left'; c.fillStyle = '#1d2a1a'; c.font = F(fs * 1.1, true); c.fillText('姿勢角度テスト（試験用）', x0, y); y += lh;
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, x0, y); y += lh;
   const tl = tiltLabel();
-  c.fillText(fileMode ? `動画から測定　${video.currentTime.toFixed(2)}秒（${fileName}）` : (tl ? tl.text : 'iPadの傾き：—'), x0, y); y += lh;
+  c.fillText(fileMode ? `動画から測定　${video.currentTime.toFixed(2)}秒（${fileName}）` : imgMode ? `写真から測定（${fileName}）` : (tl ? tl.text : 'iPadの傾き：—'), x0, y); y += lh;
   const who = [heightCm() ? `身長 ${heightCm()}cm` : '', weightKg() ? `体重 ${weightKg()}kg` : '', loadKg() ? `おもり ${loadKg()}kg` : '', sexLabel()].filter(Boolean).join('・');
   if (who) { c.fillText(who, x0, y); y += lh; }
   y += lh * 0.2;
@@ -2191,7 +2196,7 @@ document.getElementById('startBtn').onclick = async () => {
 };
 document.getElementById('flipBtn').onclick = async () => {
   facing = facing === 'user' ? 'environment' : 'user';
-  if (fileMode) { statusEl.textContent = '次にカメラに戻ったとき、' + (facing === 'user' ? '前' : '後ろ') + 'のカメラになります'; return; }
+  if (fileMode || imgMode) { statusEl.textContent = '次にカメラに戻ったとき、' + (facing === 'user' ? '前' : '後ろ') + 'のカメラになります'; return; }
   if (running) { try { await startCamera(); } catch (e) { statusEl.textContent = 'カメラを切り替えられませんでした'; } }
 };
 document.getElementById('modelSel').onchange = async (e) => {
@@ -2250,9 +2255,66 @@ function waitEvent(el, ok, ms) {
   });
 }
 fileIn.addEventListener('click', askMotion);   // 第46版：ボタンの上に重ねた選択部品を直接押す形にした（iPhoneでプログラムから開く命令が間に合わず、画面が開かないことがあったため）
+const IMG_MODES = ['free', 'front', 'side', 'rom'];   // 第52版：写真で測れる測定（動きを見る測定は動画が必要）
+function exitImage() {   // 写真をやめる
+  imgMode = false;
+  if (imgTimer) { clearInterval(imgTimer); imgTimer = null; }
+  if (imgShootT) { clearTimeout(imgShootT); imgShootT = null; }
+  if (imgStream) { imgStream.getTracks().forEach(t => t.stop()); imgStream = null; }
+}
+function imgAutoShoot() {   // 写真を読み込んだら（測定を変えたら）、少し読み取ってから自動で撮影する
+  if (imgShootT) { clearTimeout(imgShootT); imgShootT = null; }
+  if (!imgMode) return;
+  if (!IMG_MODES.includes(modeSel.value)) {
+    if (frozen) resumeBtn.onclick();
+    statusEl.textContent = 'この測定は動画が必要です。動画を読み込んでください。'; recMsgHold = true; return;
+  }
+  recMsgHold = false;
+  if (frozen) resumeBtn.onclick();
+  clearSmoothing(); resetStats();
+  statusEl.textContent = '写真を読み取り中…';
+  imgShootT = setTimeout(() => { imgShootT = null; if (imgMode && !frozen && IMG_MODES.includes(modeSel.value)) freezeNow(); }, 1200);   // 約1秒（ぶれ抑えの15コマ分）読み取ってから
+}
+async function loadImageFile(f) {
+  statusEl.textContent = '写真を準備中…（初回は数秒かかります）';
+  try {
+    if (!landmarker) await loadModel(document.getElementById('modelSel').value);
+    if (counting) { clearInterval(counting); counting = null; countEl.classList.add('hidden'); shootBtn.disabled = false; }
+    if (frozen) { frozen = false; shotSeq++; clearShotExtras(); shotBlob = null; document.getElementById('stage').classList.remove('frozen');
+                  resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden'); }
+    const url = URL.createObjectURL(f), img = new Image();
+    try {
+      await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('この写真は読み込めませんでした')); img.src = url; });
+    } finally { URL.revokeObjectURL(url); }
+    const k = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
+    const ic = document.createElement('canvas'); ic.width = Math.round(img.naturalWidth * k); ic.height = Math.round(img.naturalHeight * k);
+    const icx = ic.getContext('2d'), paint = () => icx.drawImage(img, 0, 0, ic.width, ic.height);
+    paint();
+    if (!ic.captureStream) throw new Error('このブラウザでは写真を読み込めません');
+    if (fileMode) exitFile();
+    exitImage();
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    imgStream = ic.captureStream(30); imgTimer = setInterval(paint, 100);   // 同じ写真を描き直して、映像を流し続ける
+    video.removeAttribute('src'); video.srcObject = imgStream;
+    await video.play();
+    imgMode = true; fileName = f.name || '写真';
+    video.classList.remove('mirror'); canvas.classList.remove('mirror');
+    document.getElementById('tilt').classList.add('hidden');
+    document.getElementById('vidBar').classList.add('hidden');
+    lastTime = -1; clearSmoothing(); resetStats();
+    shootBtn.disabled = false;
+    if (!running) { running = true; loop(); }
+    imgAutoShoot();
+  } catch (e) {
+    exitImage();
+    statusEl.textContent = '写真を読み込めませんでした：' + (e && e.message ? e.message : e) + '（「カメラを開始」でカメラに戻れます）';
+  }
+}
 fileIn.onchange = async () => {
   const f = fileIn.files && fileIn.files[0]; fileIn.value = '';
   if (!f) return;
+  if ((f.type || '').startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(f.name || '')) { await loadImageFile(f); return; }   // 第52版：写真
+  if (imgMode) exitImage();
   statusEl.textContent = '動画を準備中…（初回は数秒かかります）';
   try {
     if (!landmarker) await loadModel(document.getElementById('modelSel').value);
