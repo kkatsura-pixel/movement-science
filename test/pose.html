@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第63版での変更：「カメラを開始」を「カメラ開始」に（スマホで1行目にボタン4つが入るように）。案内文の中の名前も合わせた。
      第62版での変更：「カメラ切替（前／後）」を「カメラ切替」に。ロゴが右へ少しはみ出してページが横に動き、右に余白が出ていたのを、本体と同じく横にはみ出さない設定にして直した。
      第61版での変更：画面の大きさ・並び・文字とボタンの大きさを Kinetica 本体に合わせた（最大640pxの1列で真ん中、背景・文字・枠線の色、ボタンと選択は文字13px、表は14px）。
                    iPad の横でも映像の下に表が並ぶ。身長などの入力欄の文字は16pxのまま（iPhone で押したときに画面が拡大されないように）。
@@ -295,7 +296,7 @@
 <main>
   <!-- 第60版：上部の並び（1行目 カメラ・読み込み・画質／2行目 撮影・タイマー・保存・再開／3行目 表示の切り替え）。選べるものは1つのボタンで押すたびに切り替わる -->
   <div class="controls">
-    <button id="startBtn" class="primary">カメラを開始</button>
+    <button id="startBtn" class="primary">カメラ開始</button>
     <button id="flipBtn">カメラ切替</button>
     <span class="fileWrap"><button id="fileBtn" tabindex="-1">読み込み</button><input type="file" id="fileIn" accept="video/*,image/*" aria-label="読み込み"></span>
     <button id="modelBtn">画質：標準</button>
@@ -371,7 +372,7 @@
     <button id="vidSaveBtn" class="hidden">ビデオを保存</button>
     <button id="camBackBtn">カメラに戻る</button>
   </div>
-  <div id="status">「カメラを開始」を押してください。</div>
+  <div id="status">「カメラ開始」を押してください。</div>
   <div id="pickHint" class="hidden">測りたい人とは別のもの（ほかの人や機械など）に骨格の線が出ているときは、測りたい人をタップすると切り替わります</div>
   <div class="layout">
     <div class="stage" id="stage">
@@ -2383,7 +2384,7 @@ handBtn.onclick = async () => {
     await loadHandModel();
     handOn = true; handBtn.textContent = '手測定：入'; handBtn.classList.add('on');
     document.getElementById('handTable').classList.remove('hidden');
-    statusEl.textContent = running ? '読み取り中（手も測っています）' : '「カメラを開始」を押してください。';
+    statusEl.textContent = running ? '読み取り中（手も測っています）' : '「カメラ開始」を押してください。';
   } catch (e) {
     statusEl.textContent = '手の読み取りを準備できませんでした：' + (e && e.message ? e.message : e);
   }
@@ -2399,7 +2400,7 @@ faceBtn.onclick = async () => {
     await loadFaceModel();
     faceOn = true; faceBtn.textContent = '顔測定：入'; faceBtn.classList.add('on');
     document.getElementById('faceTable').classList.remove('hidden');
-    statusEl.textContent = running ? '読み取り中（顔も測っています）' : '「カメラを開始」を押してください。';
+    statusEl.textContent = running ? '読み取り中（顔も測っています）' : '「カメラ開始」を押してください。';
   } catch (e) {
     statusEl.textContent = '顔の読み取りを準備できませんでした：' + (e && e.message ? e.message : e);
   }
@@ -2578,7 +2579,7 @@ async function loadImageFile(f) {
     imgAutoShoot();
   } catch (e) {
     exitImage();
-    statusEl.textContent = '写真を読み込めませんでした：' + (e && e.message ? e.message : e) + '（「カメラを開始」でカメラに戻れます）';
+    statusEl.textContent = '写真を読み込めませんでした：' + (e && e.message ? e.message : e) + '（「カメラ開始」でカメラに戻れます）';
   }
 }
 fileIn.onchange = async () => {
@@ -2615,7 +2616,7 @@ fileIn.onchange = async () => {
     renderSpd(); renderPitch(); renderGolf(); spdEnsureFps();   // 第36版：球速・投球では、1コマ送りをその動画の1コマにする
   } catch (e) {
     fileMode = false; document.getElementById('vidBar').classList.add('hidden');
-    statusEl.textContent = '動画を読み込めませんでした：' + (e && e.message ? e.message : e) + '（「カメラを開始」でカメラに戻れます）';
+    statusEl.textContent = '動画を読み込めませんでした：' + (e && e.message ? e.message : e) + '（「カメラ開始」でカメラに戻れます）';
   }
 };
 playBtn.onclick = () => {
@@ -3768,7 +3769,7 @@ function postViewChanged() {   // 正面と横を切り替えたとき：撮影�
   if (frozen) resumeBtn.onclick();
   if (imgMode) {
     exitImage(); try { video.pause(); } catch (e) {} video.srcObject = null; lastLm = null; drawPose(null, null, null);
-    statusEl.textContent = `${POSTURE_DEF[subSel.value].name}の写真を「読み込み」で選ぶか、「カメラを開始」を押してください`; recMsgHold = true;
+    statusEl.textContent = `${POSTURE_DEF[subSel.value].name}の写真を「読み込み」で選ぶか、「カメラ開始」を押してください`; recMsgHold = true;
   }
   B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; B3.pitch = 0.12; B3.zoom = 1; B3.panX = 0; B3.panY = 0;
 }
