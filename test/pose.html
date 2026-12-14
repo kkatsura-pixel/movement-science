@@ -138,6 +138,8 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第55版での変更：点・線・印・背中の線の文字の大きさを、映像の横幅ではなく長い辺に合わせて決める（縦長の写真・動画で細く小さくならないように。横長は今と同じ）。
+                   撮影した状態で3Dの体を回す・拡大する・動かすのを終えたとき、「向きを戻す」「筋肉：入／切」を押したときに、保存画像を作り直す（保存画像の3Dを画面と同じ向き・大きさにする）。
      第54版での変更：撮影した瞬間の映像を1枚の絵に写し取り、撮影した状態ではその絵を見せる（別のタブやアプリから戻ったときに黒くならないように）。保存画像もその絵から作る。
                    静的姿勢（横）の保存画像に、3Dの体（保存した時に画面で見ている向き・大きさ）、姿勢タイプと筋肉の説明、3Dの体のデータの出典を加えた。
      第53版での変更：撮影した状態（結果の表示中）では、撮り方の案内（青い枠）を出さない（「再開する」でまた出る）。
@@ -1271,7 +1273,7 @@ function plumbX(lm, w, mode, side) {
 function drawPlumb(c, lm, w, h) {
   const m = modeSel.value; if (m !== 'front' && m !== 'side') return;
   const x = plumbX(lm, w, m, lastSide); if (x === null) return;
-  c.save(); c.strokeStyle = 'rgba(64,160,255,.95)'; c.lineWidth = Math.max(2, w / 400); c.setLineDash([w / 80, w / 160]);
+  c.save(); c.strokeStyle = 'rgba(64,160,255,.95)'; c.lineWidth = Math.max(2, Math.max(w, h) / 400); c.setLineDash([Math.max(w, h) / 80, Math.max(w, h) / 160]);
   c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); c.restore();
 }
 // 撮影後：頭のてっぺん（人の形の切り抜き）〜かかとを身長として、耳・肩・股関節・膝の前後のずれを出す
@@ -1467,7 +1469,7 @@ async function loadSegModel() {   // 人の形の切り抜き用（撮影した1
   segKind = kind;
 }
 async function makeBackPoints(kind) {   // kind：'axis' のときは胴の線に沿って輪郭を取る（静的姿勢（横）以外）
-  const w = video.videoWidth, h = video.videoHeight, side = lastSide || visibleSide(lastLm);
+  const w = vidW(), h = vidH(), side = lastSide || visibleSide(lastLm);
   let mask = null;
   try {
     await loadSegModel();
@@ -1502,12 +1504,12 @@ function drawDot(c, p, r, color, label, mirror) {
   if (label) drawLabel(c, label, p.x, p.y, Math.max(10, Math.round(r * 1.1)), mirror, null);
 }
 function drawBack(c, bp, w, h, mirror) {
-  const r = Math.max(8, w / 70), ba = backAngles(bp), fs = Math.max(12, Math.round(r * 1.3));
+  const r = Math.max(8, Math.max(w, h) / 70), ba = backAngles(bp), fs = Math.max(12, Math.round(r * 1.3));
   const names = ['C7', 'T12', 'L5', 'S'];
   c.save();
   // 背中の輪郭（細い線）
   if (bp.prof) {
-    c.strokeStyle = 'rgba(255,79,163,.55)'; c.lineWidth = Math.max(1, w / 700); c.beginPath(); let st = false;
+    c.strokeStyle = 'rgba(255,79,163,.55)'; c.lineWidth = Math.max(1, Math.max(w, h) / 700); c.beginPath(); let st = false;
     const arr = bp.ax ? bp.prof.ds : bp.prof.xs, top = bp.ax ? bp.prof.sTop : bp.prof.yTop;
     arr.forEach((v, i) => { if (v === null) { st = false; return; } const q = pointAt(bp, top + i); if (!q) { st = false; return; } if (!st) { c.moveTo(q.x, q.y); st = true; } else c.lineTo(q.x, q.y); });
     c.stroke();
@@ -1520,7 +1522,7 @@ function drawBack(c, bp, w, h, mirror) {
     let vx, vy;   // 接線の向き（下向き）
     if (bp.ax) { vx = bp.ax.a.x + bp.ax.n.x * t; vy = bp.ax.a.y + bp.ax.n.y * t; } else { vx = t * bp.back; vy = 1; }   // 下向き1あたり背中側へ t 動く
     const n = Math.hypot(vx, vy);
-    c.strokeStyle = PINK; c.lineWidth = Math.max(2, w / 350);
+    c.strokeStyle = PINK; c.lineWidth = Math.max(2, Math.max(w, h) / 350);
     c.beginPath(); c.moveTo(p.x - vx / n * L, p.y - vy / n * L); c.lineTo(p.x + vx / n * L, p.y + vy / n * L); c.stroke();
   });
   c.restore();
@@ -1673,7 +1675,7 @@ async function startCamera() {
 function drawSkeleton(c, lm, w, h) {
   if (!lm) return;
   const C = window.__mp && window.__mp.PoseLandmarker ? window.__mp.PoseLandmarker.POSE_CONNECTIONS : [];
-  c.lineWidth = Math.max(2, w / 320);
+  c.lineWidth = Math.max(2, Math.max(w, h) / 320);
   for (const k of C) {
     const a = lm[k.start], b = lm[k.end];
     if (!a || !b || a.visibility < MIN_VIS || b.visibility < MIN_VIS) continue;
@@ -1689,7 +1691,7 @@ function drawSkeleton(c, lm, w, h) {
 function drawHands(c, hands, w, h) {
   if (!hands) return;
   const C = window.__mp && window.__mp.HandLandmarker ? window.__mp.HandLandmarker.HAND_CONNECTIONS : [];
-  c.lineWidth = Math.max(1.5, w / 480); c.strokeStyle = '#ffd34f'; c.fillStyle = '#ff8a3d';
+  c.lineWidth = Math.max(1.5, Math.max(w, h) / 480); c.strokeStyle = '#ffd34f'; c.fillStyle = '#ff8a3d';
   for (const hd of hands) {
     for (const k of C) {
       const a = hd[k.start], b = hd[k.end]; if (!a || !b) continue;
@@ -1701,7 +1703,7 @@ function drawHands(c, hands, w, h) {
 function drawFace(c, face, w, h) {
   if (!face) return;
   const C = window.__mp && window.__mp.FaceLandmarker ? window.__mp.FaceLandmarker.FACE_LANDMARKS_FACE_OVAL : [];
-  c.lineWidth = Math.max(1.5, w / 480); c.strokeStyle = '#b388ff';
+  c.lineWidth = Math.max(1.5, Math.max(w, h) / 480); c.strokeStyle = '#b388ff';
   for (const k of C) {
     const a = face[k.start], b = face[k.end]; if (!a || !b) continue;
     c.beginPath(); c.moveTo(a.x * w, a.y * h); c.lineTo(b.x * w, b.y * h); c.stroke();
@@ -1710,22 +1712,22 @@ function drawFace(c, face, w, h) {
 // 第19版：重心の印（白黒の円）と、そこから下ろした縦の線（足の高さまで）
 function drawCom(c, lm, w, h, mirror) {
   const p = comPoint(lm, w, h); if (!p) return;
-  const r = Math.max(9, w / 70);
+  const r = Math.max(9, Math.max(w, h) / 70);
   const feet = [27, 28, 29, 30, 31, 32].map(i => lm[i] ? lm[i].y * h : 0), floor = Math.min(h, Math.max(...feet));
   c.save();
-  c.strokeStyle = 'rgba(230,40,40,.95)'; c.lineWidth = Math.max(2, w / 400); c.setLineDash([w / 120, w / 200]);
+  c.strokeStyle = 'rgba(230,40,40,.95)'; c.lineWidth = Math.max(2, Math.max(w, h) / 400); c.setLineDash([Math.max(w, h) / 120, Math.max(w, h) / 200]);
   if (floor > p.y + r) { c.beginPath(); c.moveTo(p.x, p.y + r); c.lineTo(p.x, floor); c.stroke(); }
   c.setLineDash([]);
   for (let q = 0; q < 4; q++) {   // 4つに分けて白と黒を交互に塗る（重心の印）
     c.fillStyle = q % 2 ? '#000000' : '#ffffff';
     c.beginPath(); c.moveTo(p.x, p.y); c.arc(p.x, p.y, r, q * Math.PI / 2 - Math.PI / 2, (q + 1) * Math.PI / 2 - Math.PI / 2); c.closePath(); c.fill();
   }
-  c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.strokeStyle = 'rgba(230,40,40,.95)'; c.lineWidth = Math.max(2, w / 450); c.stroke();
+  c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.strokeStyle = 'rgba(230,40,40,.95)'; c.lineWidth = Math.max(2, Math.max(w, h) / 450); c.stroke();
   c.restore();
   drawLabel(c, '重心', p.x + r * 2.6, p.y, Math.max(12, Math.round(r * 1.1)), mirror, 'rgba(180,30,30,.85)');
 }
 function drawPose(lm, hands, face) {
-  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  canvas.width = vidW(); canvas.height = vidH();   // 第55版：撮影した状態では写し取った絵の大きさ
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (gridOn) drawGrid(ctx, canvas.width, canvas.height);
   drawPlumb(ctx, lm, canvas.width, canvas.height);
@@ -1923,7 +1925,7 @@ function noteLines() {
 }
 // 止めた映像・点と線・角度の表を、1枚の画像にする（左に映像、右に表。表が長いときは縦に伸ばす）
 function composeImage(when, reuse, reserve) {   // reuse：録画中に使い回す絵（第23版）／reserve：参考値の2行分を常に空ける（第25版・録画用）
-  const vw = video.videoWidth || 1280, vh = video.videoHeight || 960;
+  const vw = vidW() || 1280, vh = vidH() || 960;
   const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
   const jr = jointRows(lastRes), er = extraRows(lastRes, true), hr = handOn ? handRows(lastHandRes) : [], fr = faceOn ? faceRows(lastFaceRes) : [];
   const tr3 = t3On ? t3Rows(last3D) : [];   // 第20版：3Dの角度
@@ -2075,7 +2077,9 @@ function grabFrame() {   // 第54版：今の映像を1枚の絵に写す（別�
   try { frozenCan.getContext('2d').drawImage(video, 0, 0, w, h); } catch (e) {}
   frozenCan.classList.toggle('mirror', video.classList.contains('mirror'));
 }
-const frameSrc = () => (frozen && frozenCan.width ? frozenCan : video);   // 撮影した状態では写し取った絵を使う
+const frameSrc = () => (frozen && frozenCan.width ? frozenCan : video);
+function vidW() { const f = document.getElementById('frozenCan'); return frozen && f && f.width ? f.width : video.videoWidth; }
+function vidH() { const f = document.getElementById('frozenCan'); return frozen && f && f.width ? f.height : video.videoHeight; }   // 第55版：別のタブから戻ると映像の大きさが0になるため   // 撮影した状態では写し取った絵を使う
 async function freezeNow() {
   const seq = ++shotSeq;
   recMsgHold = false;
@@ -3345,10 +3349,11 @@ function b3Drag(can) {   // 1本の指でなぞると回る（横＝体の向き
     if (!p) return;
     B3.yaw = p.yaw + (e.clientX - p.x) * 0.01; B3.pitch = Math.max(-0.6, Math.min(1.2, p.pitch + (e.clientY - p.y) * 0.01)); B3.dirty = true; b3Draw();
   });
-  const end = (e) => { pts.delete(e.pointerId); begin(); };
+  const end = (e) => { pts.delete(e.pointerId); begin(); if (!pts.size) b3Reshot(); };   // 第55版：指を離したら保存画像を作り直す
   can.addEventListener('pointerup', end); can.addEventListener('pointercancel', end);
   can.style.touchAction = 'none';
 }
+function b3Reshot() { if (frozen && typeof makeShot === 'function') makeShot(); }   // 第55版：撮影した状態なら、今の3Dの向き・大きさで保存画像を作り直す
 function b3Fit() {   // 第53版：全身が枠に収まるカメラの距離と、見る中心（体の箱の中心）
   const T = B3.T, can = document.getElementById('b3Can'), w = can.clientWidth || 1, h = can.clientHeight || 1;
   const bx = new T.Box3().setFromObject(B3.root), sz = bx.getSize(new T.Vector3()), ct = bx.getCenter(new T.Vector3());
@@ -3465,8 +3470,8 @@ function b3Text() {
   else s += '<div>横向きで撮影すると、背骨の曲がりと、姿勢タイプの筋肉が出ます。</div>';
   el.innerHTML = s;
 }
-document.getElementById('b3Mus').onclick = () => { B3.mus = !B3.mus; document.getElementById('b3Mus').textContent = '筋肉：' + (B3.mus ? '入' : '切'); document.getElementById('b3Mus').classList.toggle('on', B3.mus); b3Update(true); };
-document.getElementById('b3Reset').onclick = () => { B3.yaw = -Math.PI / 2; B3.pitch = 0.12; B3.zoom = 1; B3.panX = 0; B3.panY = 0; b3Draw(); };
+document.getElementById('b3Mus').onclick = () => { B3.mus = !B3.mus; document.getElementById('b3Mus').textContent = '筋肉：' + (B3.mus ? '入' : '切'); document.getElementById('b3Mus').classList.toggle('on', B3.mus); b3Update(true); b3Reshot(); };
+document.getElementById('b3Reset').onclick = () => { B3.yaw = -Math.PI / 2; B3.pitch = 0.12; B3.zoom = 1; B3.panX = 0; B3.panY = 0; b3Draw(); b3Reshot(); };
 window.addEventListener('resize', () => b3Draw());
 
 document.getElementById('formBtn').onclick = () => { runForm(); };
