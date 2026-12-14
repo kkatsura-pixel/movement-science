@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第64版での変更：撮り方の案内（青い枠）を横長にして画面の真ん中に置き、カメラ開始・読み込み・測定の切り替え・再開のたびに4秒だけ出す。最初の案内文を「「カメラ開始」か「読み込み」を押してください」に。姿勢測定で3Dの体につられてカメラ画面が画面の幅より広がることがあったのを直した。
      第63版での変更：「カメラを開始」を「カメラ開始」に（スマホで1行目にボタン4つが入るように）。案内文の中の名前も合わせた。
      第62版での変更：「カメラ切替（前／後）」を「カメラ切替」に。ロゴが右へ少しはみ出してページが横に動き、右に余白が出ていたのを、本体と同じく横にはみ出さない設定にして直した。
      第61版での変更：画面の大きさ・並び・文字とボタンの大きさを Kinetica 本体に合わせた（最大640pxの1列で真ん中、背景・文字・枠線の色、ボタンと選択は文字13px、表は14px）。
@@ -254,6 +255,7 @@
   .b3ctl { display:flex; gap:8px; margin:6px 0; }
   .b3sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
   .layout { display:grid; grid-template-columns: 1fr; gap:12px; }
+  .layout > * { min-width:0; }   /* 第64版：3Dの体の絵の大きさにつられて列が画面より広がらないように */
   .stage { position:relative; background:#000; border-radius:10px; overflow:hidden; aspect-ratio: 4 / 3; }
   .stage video, .stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
   .mirror { transform: scaleX(-1); }
@@ -273,7 +275,7 @@
   #modeTable tr.psec td { background:#e6ede3; font-weight:700; color:#1e5aa8; padding-top:8px; }   /* 第56版：姿勢測定の正面・横の見出し */
   #modeTable td.pnone { color:#8a8f86; }
   #frozenCan { display:none; } #stage.frozen #frozenCan { display:block; }   /* 第54版：撮影した瞬間の絵 */   /* 第53版：撮影した状態では撮り方の案内を出さない */
-  #modeGuide { position:absolute; left:50%; top:8px; transform:translateX(-50%); max-width:70%; padding:6px 12px; border-radius:8px; font-size:14px; background:rgba(30,90,168,.85); color:#fff; pointer-events:none; text-align:center; }
+  #modeGuide { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:90%; padding:10px 16px; border-radius:8px; font-size:14px; line-height:1.6; background:rgba(30,90,168,.85); color:#fff; pointer-events:none; text-align:center; }   /* 第64版：横長にして画面の真ん中に */
   #modeTable td.big { font-size:20px; font-weight:700; text-align:right; font-variant-numeric: tabular-nums; }
   .modeRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
   #canvas.editable { cursor:grab; }
@@ -372,7 +374,7 @@
     <button id="vidSaveBtn" class="hidden">ビデオを保存</button>
     <button id="camBackBtn">カメラに戻る</button>
   </div>
-  <div id="status">「カメラ開始」を押してください。</div>
+  <div id="status">「カメラ開始」か「読み込み」を押してください</div>
   <div id="pickHint" class="hidden">測りたい人とは別のもの（ほかの人や機械など）に骨格の線が出ているときは、測りたい人をタップすると切り替わります</div>
   <div class="layout">
     <div class="stage" id="stage">
@@ -1289,6 +1291,13 @@ function guideExtra(md) {   // 第44版：測定の種類ごとの撮り方の�
   if (inD(GAIT_DEF) || inD(FP_DEF)) return '。明るい場所で、足首が見える服と靴で撮ってください';
   return '';
 }
+// 第64版：撮り方の案内は、カメラ開始・読み込み・測定の切り替え・再開のたびに4秒だけ出す（中身はその測定に合わせる）
+let guideUntil = 0, guideT = null;
+function guideShow4() {
+  guideUntil = Date.now() + 4000; clearTimeout(guideT);
+  guideT = setTimeout(() => renderMode(lastRes, lastHandRes, lastFaceRes), 4050);
+  renderMode(lastRes, lastHandRes, lastFaceRes);
+}
 function renderMode(res, hr, f) {
   if (typeof b3Update === 'function') b3Update();   // 第51版：3Dの体
   const md = currentMode(), free = !md;
@@ -1300,7 +1309,7 @@ function renderMode(res, hr, f) {
   let g = md.guide + guideExtra(md);   // 第44版：読み取りが崩れにくくなる撮り方の注意
   if (md.needHand && !handOn) g += '（「手測定」を入にしてください）';
   if (md.needFace && !faceOn) g += '（「顔測定」を入にしてください）';
-  mg.textContent = g; mg.classList.remove('hidden');
+  mg.textContent = g; mg.classList.toggle('hidden', running && Date.now() >= guideUntil);   // 第64版：カメラ・動画が動き出してから4秒で消す
   document.getElementById('modeTitle').textContent = md.name;
   const rowsHtml = (rows) => rows.map(([n, vals, subs, d]) => {
     if (vals.length === 2) return `<tr><td>${n}</td><td class="big">${vals[0]}${mx(subs[0])}</td><td class="big">${vals[1]}${mx(subs[1])}</td><td class="num diff">${d}</td></tr>`;
@@ -1341,8 +1350,8 @@ function bodyUiSync() {
   document.getElementById('maxResetBtn').classList.toggle('hidden', m !== 'rom');
 }
 function fpUiSync() { bodyUiSync(); document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
-modeSel.onchange = () => { trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); if (imgMode) imgAutoShoot(); };
-subSel.onchange = () => { trf = { stand: null, flex: null }; if (modeSel.value === 'posture') postViewChanged(); fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); };
+modeSel.onchange = () => { trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); if (imgMode) imgAutoShoot(); };
+subSel.onchange = () => { trf = { stand: null, flex: null }; if (modeSel.value === 'posture') postViewChanged(); fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); };
 
 // ===== 第16版：身長・性別、グリッド、垂直の基準線、前後のずれ（cm） =====
 const KENDALL_LINE_CM = 2;
@@ -2373,6 +2382,7 @@ resumeBtn.onclick = () => {
   frozen = false; clearShotExtras(); shotBlob = null; if (!fileMode) video.play(); else { lastTime = -1; }
   document.getElementById('stage').classList.remove('frozen');
   resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden');
+  guideShow4();
 };
 handBtn.onclick = async () => {
   if (handOn) {
@@ -2384,7 +2394,7 @@ handBtn.onclick = async () => {
     await loadHandModel();
     handOn = true; handBtn.textContent = '手測定：入'; handBtn.classList.add('on');
     document.getElementById('handTable').classList.remove('hidden');
-    statusEl.textContent = running ? '読み取り中（手も測っています）' : '「カメラ開始」を押してください。';
+    statusEl.textContent = running ? '読み取り中（手も測っています）' : '「カメラ開始」か「読み込み」を押してください';
   } catch (e) {
     statusEl.textContent = '手の読み取りを準備できませんでした：' + (e && e.message ? e.message : e);
   }
@@ -2400,7 +2410,7 @@ faceBtn.onclick = async () => {
     await loadFaceModel();
     faceOn = true; faceBtn.textContent = '顔測定：入'; faceBtn.classList.add('on');
     document.getElementById('faceTable').classList.remove('hidden');
-    statusEl.textContent = running ? '読み取り中（顔も測っています）' : '「カメラ開始」を押してください。';
+    statusEl.textContent = running ? '読み取り中（顔も測っています）' : '「カメラ開始」か「読み込み」を押してください';
   } catch (e) {
     statusEl.textContent = '顔の読み取りを準備できませんでした：' + (e && e.message ? e.message : e);
   }
@@ -2461,6 +2471,7 @@ document.getElementById('startBtn').onclick = async () => {
     if (frozen) resumeBtn.onclick();
     shootBtn.disabled = false;
     if (!running) { running = true; loop(); }
+    guideShow4();
     document.getElementById('startBtn').textContent = '再開始';
   } catch (e) {
     statusEl.textContent = '開始できませんでした：' + (e && e.message ? e.message : e);
@@ -2576,6 +2587,7 @@ async function loadImageFile(f) {
     lastTime = -1; clearSmoothing(); resetStats();
     shootBtn.disabled = false;
     if (!running) { running = true; loop(); }
+    guideShow4();
     imgAutoShoot();
   } catch (e) {
     exitImage();
@@ -2611,6 +2623,7 @@ fileIn.onchange = async () => {
     document.getElementById('vidBar').classList.remove('hidden');
     shootBtn.disabled = false;
     if (!running) { running = true; loop(); }
+    guideShow4();
     updVidBar();
     statusEl.textContent = '動画を読み込みました。「再生」または「1コマ ▶」で進めてください。';
     renderSpd(); renderPitch(); renderGolf(); spdEnsureFps();   // 第36版：球速・投球では、1コマ送りをその動画の1コマにする
