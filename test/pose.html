@@ -141,6 +141,9 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第68版での変更：自由測定は、動きの中のどのコマでも意味が変わらない角度だけにした（姿勢測定・ROM と重なるものを外した）。
+                   残した項目：手首・肘・肩・股関節・膝・足首・膝の内外反・つま先の向き・体幹の前傾（追加）／猫背・腰の反り・仙骨の傾き（横から撮って止めたコマ、数値のみ）・体幹の傾き・肩と骨盤の高さの左右差／頭の上下の向き（顔測定）。
+                   外した項目：肩と股関節の外旋・内旋、肩の挙上・下制、肩の前後位置、肩の垂直のずれ、体幹の垂直の並び、股関節の角度、膝の角度（＋曲がり／−伸びすぎ）、頭の前方、膝の高さの左右差、首の横の傾き、頭の傾き、首の回旋（顔測定）。
      第67版での変更：画面の拡大の設定を Kinetica 本体と同じ（最大の倍率＝1）にした（iPad で本体より右にずれて見える件の対策）。
      第66版での変更：ゴルフの名前を「ゴルフスイング解析（正面）」に。フォームの見出しを「フォームチェック結果」に。解析後の案内の「右の」を「下の」に。投球・ゴルフ・球速では2つ目の選択（中の種類が1つだけ）を出さない。球速の撮り方の案内を「投げる方向の真横か背後から」に（計算は選んだ2コマの時間と入力した距離だけで、向きに関係しないため）。
      第65版での変更：測定の種類の並びと名前を変更（自由測定・姿勢測定（正面・横）・歩行解析（異常歩行チェック）・ROM・フォームチェック・フォースプレート測定・球速測定・投球動作解析（横）・ゴルフスイング解析（正面））。結果の欄の見出し（画面・保存画像・案内文）も新しい名前に合わせた。
@@ -820,14 +823,9 @@ function assignHands(hands, poseLm, w, h) {
 let backPts = null;   // { pts:[C7/T1, T12/L1, L5/S1], auto:[輪郭の上か×3], back:背中側の向き(+1/−1), dir:お腹側の向き, side, Lt:胴の長さ(px), prof:{yTop, xs}, moved }
 let shotMask = null, lmEdited = false;   // 撮影時の切り抜き、体の点を手で直したか
 // ===== 表示 =====
-const JOINTS = [
+const JOINTS = [   // 第68版：自由測定は、動きの中のどのコマでも意味が変わらない角度だけ（姿勢測定・ROM と重なるものは外した）
   ['wrist','手首','横'], ['elbow','肘','横'], ['shoulder','肩','横・正面'], ['hip','股関節','横・正面'], ['knee','膝','横'], ['ankle','足首','横'],
-  ['kneeVV','膝の内外反','正面'], ['toe','つま先の向き','正面'], ['shRot','肩の外旋・内旋','横・専用の姿勢'], ['hipRot','股関節の外旋・内旋','正面・専用の姿勢'],
-  ['shElev','肩の挙上・下制（耳〜肩÷肩幅）','正面・％'],
-  ['shFwd','肩の前後位置（くるぶしの垂線から）','横・％'],
-  ['bodyVA','肩の垂直のずれ（肩峰〜外くるぶし）','横・＋前'],
-  ['trunkVA','体幹の垂直の並び（肩峰〜大転子）','横・＋前'], ['hipSapo','股関節の角度（肩峰・大転子・外くるぶし）','横・−股関節が前'],
-  ['kneeS','膝の角度（＋曲がり／−伸びすぎ）','横'],
+  ['kneeVV','膝の内外反','正面'], ['toe','つま先の向き','正面'], ['trunkS','体幹の前傾','横'],
 ];
 const SIGNED = new Set(['trunkVA', 'hipSapo', 'neckLat', 'comML', 'ankle', 'kneeVV', 'toe', 'shRot', 'hipRot', 'shFwd', 'shoulderTilt', 'pelvisTilt', 'kneeTilt', 'neckTilt', 'headTilt', 'yaw', 'pitch', 'bodyVA', 'kneeS']);
 const isNum = (v) => v !== null && v !== undefined && !Number.isNaN(v);
@@ -839,7 +837,7 @@ function jointRows(r) {
     return [name, how, fmt(r ? r.L[k] : null, SIGNED.has(k), u), fmt(r ? r.R[k] : null, SIGNED.has(k), u), diff(r ? r.L[k] : null, r ? r.R[k] : null, u), SIGNED.has(k)]; });
 }
 function faceRows(f) {
-  return [['首の回旋（＋右／−左）', fmt(f ? f.yaw : null, true), true], ['頭の上下の向き（＋見上げ／−うつむき）', fmt(f ? f.pitch : null, true), true]];
+  return [['頭の上下の向き（＋見上げ／−うつむき）', fmt(f ? f.pitch : null, true), true]];
 }
 function extraRows(r, cur) {
   const ba = cur && backPts && backPts.ax ? backAngles(backPts) : null;   // 第17.3版：横向きで撮影したときの背中の値（参考最大値の表では出さない）
@@ -848,13 +846,8 @@ function extraRows(r, cur) {
     ['腰の反り（接線法、＋反り／−丸まり。横向きで撮影したとき）', ba ? fmt(ba.lord, true, '°') : '—', true],
     ['仙骨の傾き（体表、垂直から、＋前傾。横向きで撮影したとき）', ba ? fmt(ba.sac, true, '°') : '—', true],
     ['体幹の傾き', fmt(r ? r.trunk : null), false],
-    ['頭の前方（左側から）', fmt(r ? r.headL : null), false],
-    ['頭の前方（右側から）', fmt(r ? r.headR : null), false],
     ['肩の高さの左右差', fmt(r ? r.shoulderTilt : null, true), true],
     ['骨盤の高さの左右差', fmt(r ? r.pelvisTilt : null, true), true],
-    ['膝の高さの左右差', fmt(r ? r.kneeTilt : null, true), true],
-    ['首の横の傾き（両耳）', fmt(r ? r.neckTilt : null, true), true],
-    ['頭の傾き（両目）', fmt(r ? r.headTilt : null, true), true],
   ].concat(comOn ? [   // 第19版：重心（入のときだけ）
     [`重心の前後の位置（横から、かかと0％〜つま先100％${lastSide ? '、' + (lastSide === 'L' ? '左' : '右') + '足' : ''}）`, fmt(r && lastSide && r[lastSide] ? r[lastSide].comAP : null, false, '%'), false],
     ['重心の左右の位置（正面から、両くるぶしの真ん中0、＋右）', fmt(r ? r.comML : null, true, '%'), true],
