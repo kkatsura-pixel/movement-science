@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第80版での変更：上の段のボタン・測定項目・身長などの欄・性別の高さを38pxにそろえ、欄の文字を13pxに。選択欄は自前の形（上下の矢印）にし、測定項目はモスグリーンの背景・白の太字にした。
      第79版での変更：自由測定をメニューから外した（仕組みは残す）。最初に選ばれている測定は姿勢測定（正面・横）になる。
      第78版での変更：出典「体の点：Bazarevsky ら 2020」を全ての測定で常に、画面の下と保存画像に出す。
      第77版での変更：3D角度のボタンと表を全ての測定から外した（カメラ1台の3Dの推定は、まっすぐな肘・膝を20〜37°曲がっていると出すなど精度が不十分なため）。
@@ -265,6 +266,15 @@
   #loadIn { width:5.5em; font-size:16px; padding:8px; border:1px solid #c9cfc4; border-radius:8px; }
   #weightIn { width:6.5em; font-size:16px; padding:8px; border:1px solid #c9cfc4; border-radius:8px; }
   #heightIn { width:6.5em; font-size:16px; padding:8px; border:1px solid #c9cfc4; border-radius:8px; }
+  /* 第80版：上の段のボタンと、測定項目・身長などの欄・性別の高さと文字の大きさをそろえる（iPad の Safari は選択欄を小さく描くため、自前の形にして高さを決める） */
+  .controls button, .modeRow select, .modeRow .inlab input { height:38px; box-sizing:border-box; }
+  .modeRow #heightIn, .modeRow #weightIn, .modeRow #loadIn { font-size:13px; padding:0 10px; background:#fff; color:var(--ink); }
+  .modeRow select { -webkit-appearance:none; appearance:none; padding:0 30px 0 10px; line-height:36px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1 5l4-4 4 4M1 9l4 4 4-4' fill='none' stroke='%232b3326' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 10px center; background-size:10px 14px; }
+  #modeSel { background-color:#5b6e4f; color:#fff; font-weight:700; border-color:#5b6e4f;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1 5l4-4 4 4M1 9l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  #modeSel option { color:#1d2a1a; background:#fff; font-weight:400; }
   button.toggle.on { background:#1e5aa8; color:#fff; border-color:#1e5aa8; }
   button:disabled { opacity:.4; }
   .fileWrap { position:relative; display:inline-block; }   /* 第46版：透明の選択部品をボタンに重ね、押すと端末自身が動画を選ぶ画面を開く */
