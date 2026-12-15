@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第69版での変更：表の見出しの行を、本体のモスの緑（#5b6e4f）の地に白い文字にした。歩行・ゴルフ・投球・フォームの結果の欄の、結果が出る前の操作の説明文を消した（青い案内と重なるため）。球速・投球・ゴルフのコマ選びのボタンの番号を本体の番号の丸（モスの緑）に。投球・ゴルフの評価の言葉の色を本体の分岐の3色（標準＝青、やや＝黄土、外れ＝赤、評価できない＝灰色）に。
      第68版での変更：自由測定は、動きの中のどのコマでも意味が変わらない角度だけにした（姿勢測定・ROM と重なるものを外した）。
                    残した項目：手首・肘・肩・股関節・膝・足首・膝の内外反・つま先の向き・体幹の前傾（追加）／猫背・腰の反り・仙骨の傾き（横から撮って止めたコマ、数値のみ）・体幹の傾き・肩と骨盤の高さの左右差／頭の上下の向き（顔測定）。
                    外した項目：肩と股関節の外旋・内旋、肩の挙上・下制、肩の前後位置、肩の垂直のずれ、体幹の垂直の並び、股関節の角度、膝の角度（＋曲がり／−伸びすぎ）、頭の前方、膝の高さの左右差、首の横の傾き、頭の傾き、首の回旋（顔測定）。
@@ -236,6 +237,8 @@
   #pitchText .pt { min-width:30%; }
   .evsum { font-size:17px; font-weight:700; margin:6px 0 8px; line-height:1.5; }
   .evj { font-size:15px; font-weight:700; margin-top:2px; }
+  .numc { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; background:#5b6e4f; color:#fff; font-weight:700; font-size:13px; margin-right:6px; vertical-align:middle; }   /* 第69版：本体の番号の丸 */
+  .ev0 { color:#185FA5; } .ev1 { color:#BA7517; } .ev2 { color:#A32D2D; } .evna { color:#8a8f86; }   /* 第69版：評価の色は本体の分岐の3色（良好・エラーあり・できない） */
   .evlist div { margin:2px 0; }
   #pitchText .pt { flex:1; background:#f1f4ee; border-radius:8px; padding:6px 4px; text-align:center; }
   #pitchText .pt .pn { font-size:13px; color:var(--sub); }
@@ -268,7 +271,7 @@
   #count { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:160px; font-weight:800; color:#fff; text-shadow:0 0 24px rgba(0,0,0,.7); pointer-events:none; }
   table { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; font-size:14px; margin-bottom:10px; }
   th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:left; }
-  th { background:#ebe7da; font-size:12px; color:var(--sub); }
+  th { background:#5b6e4f; font-size:12px; color:#fff; }   /* 第69版：表の見出しの行は本体の「プログラムを生成する」ボタンと同じモスの緑 */
   td.num { text-align:right; font-variant-numeric: tabular-nums; font-weight:600; width:62px; }
   td.diff { color:var(--sub); font-weight:500; }
   td small { color:var(--sub); font-size:11px; display:block; }
@@ -406,8 +409,8 @@
           <label class="inlab">距離 <input type="number" id="spdDist" inputmode="decimal" min="1" max="40" step="0.01" value="18.44"> m</label>
         </div>
         <div class="spdRow">
-          <button id="spdRel">① リリースのコマ</button>
-          <button id="spdPlate">② ホームベースを通ったコマ</button>
+          <button id="spdRel"><span class="numc">1</span>リリースのコマ</button>
+          <button id="spdPlate"><span class="numc">2</span>ホームベースを通ったコマ</button>
           <button id="spdClear">やり直し</button>
         </div>
         <div id="spdText"></div>
@@ -428,9 +431,9 @@
           <select id="pitchHand" aria-label="投げる腕"><option value="R">右投げ</option><option value="L">左投げ</option></select>
         </div>
         <div class="spdRow">
-          <button id="pitchPk">① 足を一番上げたコマ</button>
-          <button id="pitchFp">② 足が着いたコマ</button>
-          <button id="pitchBr">③ ボールを離したコマ</button>
+          <button id="pitchPk"><span class="numc">1</span>足を一番上げたコマ</button>
+          <button id="pitchFp"><span class="numc">2</span>足が着いたコマ</button>
+          <button id="pitchBr"><span class="numc">3</span>ボールを離したコマ</button>
           <button id="pitchClr">やり直し</button>
         </div>
         <div id="pitchText"></div>
@@ -442,10 +445,10 @@
           <select id="golfClub" aria-label="クラブ"><option value="D">ドライバー</option><option value="I">アイアン</option></select>
         </div>
         <div class="spdRow">
-          <button id="golf_ad">① アドレス</button>
-          <button id="golf_top">② トップ</button>
-          <button id="golf_imp">③ インパクト</button>
-          <button id="golf_fin">④ フィニッシュ</button>
+          <button id="golf_ad"><span class="numc">1</span>アドレス</button>
+          <button id="golf_top"><span class="numc">2</span>トップ</button>
+          <button id="golf_imp"><span class="numc">3</span>インパクト</button>
+          <button id="golf_fin"><span class="numc">4</span>フィニッシュ</button>
           <button id="golfClr">やり直し</button>
         </div>
         <div id="golfText"></div>
@@ -3336,7 +3339,7 @@ function renderGait() {
   box.classList.toggle('hidden', !show); if (!show) return;
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const plain = gaitPlainLines().map(x => x.b ? `<div class="gr">${esc(x.t)}</div>` : x.s ? `<div class="note">${esc(x.t)}</div>` : `<div>${esc(x.t)}</div>`).join('');
-  document.getElementById('gaitText').innerHTML = !gaitAny() ? '<div>動画を読み込み、「測定」で撮り方（横から／正面から）を選んで「歩行を解析」を押してください。横からと正面（または後ろ）からの2本で、12種類すべてを確認できます。</div>'
+  document.getElementById('gaitText').innerHTML = !gaitAny() ? ''
     : plain + '<details class="note"><summary>くわしい数値と基準</summary>' + gaitSrcLines().map(t => `<div>${esc(t)}</div>`).join('') +
       gaitItems().map((it, i) => `<div class="gi"><div class="gr">${i + 1}. ${it.name}</div><div>${esc(it.res)}</div><div class="note">${esc(it.crit)}</div></div>`).join('') +
       `<div class="note">${GAIT_NOTE}</div></details>`;
@@ -3485,7 +3488,7 @@ function renderForm() {
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'), sub = subSel.value;
   const needH = (sub === 'sqFront' || sub === 'bpSide') && !(heightCm() && GOLF_SHANK[document.getElementById('sexSel').value]) ? '<div class="gneedh">身長と性別を入れてください（cmで出すために必要です）</div>' : '';
   const L = formPlainLines();
-  document.getElementById('formText').innerHTML = needH + (!L.length ? '<div>動画を読み込み、「動作を解析」を押してください。動画全体から自動で判定します。</div>'
+  document.getElementById('formText').innerHTML = needH + (!L.length ? ''
     : L.map(x => x.b ? `<div class="gr">${esc(x.t)}</div>` : x.s ? `<div class="note">${esc(x.t)}</div>` : `<div>${esc(x.t)}</div>`).join('') +
       '<details class="note"><summary>くわしい内容</summary>' + ({
         sqSide: '<div>基準：Myer ら 2014（NSCA の学会誌 Strength and Conditioning Journal、バックスクワットの評価）。体幹がすねと平行（体幹とすねの傾きの差±10°以内、Straub ら 2024）、太ももが地面と平行まで下がる（膝の曲がり110°以上＝内側の角度70°以下、Stone ら 2024）。</div>',
@@ -4039,11 +4042,11 @@ function renderPitch() {
   [['pitchPk', P.pk], ['pitchFp', P.fp], ['pitchBr', P.br]].forEach(([id, s]) => document.getElementById(id).classList.toggle('on', !!s));
   if (!R) {
     const at = (s) => s ? `${pitchFmt(s.t, 2)}秒` : '未選択';
-    document.getElementById('pitchText').innerHTML = !fileMode ? '<div>投げる腕を選び、腕の側の真横から通常の速さで撮った投球の動画を読み込んでください。</div>'
+    document.getElementById('pitchText').innerHTML = !fileMode ? ''
       : `<div>低速再生（速度 0.25倍など）や「1コマ」送りでコマを合わせ、①〜③のボタンを押してください。</div><div>① 足を一番上げたコマ（前足の膝が一番高いコマ）：${at(P.pk)}</div><div>② 足が着いたコマ（前足が地面に着いたコマ）：${at(P.fp)}</div><div>③ ボールを離したコマ（ボールが手から離れたコマ）：${at(P.br)}</div>`;
     return;
   }
-  const E = pitchEval(R), jd = (ev) => `<div class="evj">${ev ? esc(ev.t) : '評価できません'}</div>`;   // 第41版：一言の結論
+  const E = pitchEval(R), jd = (ev) => `<div class="evj ${ev ? 'ev' + Math.min(2, ev.lv) : 'evna'}">${ev ? esc(ev.t) : '評価できません'}</div>`;   // 第41版：一言の結論
   const tile = (nm, v, u, k, ev) => `<div class="pt"><div class="pn">${nm}</div><div class="pv">${v === null || !isFinite(v) ? '—' : Math.round(v) + u}</div><div class="pr">目安 ${PITCH_REF[k][0]}〜${PITCH_REF[k][1]}${u}</div>${jd(ev)}<div class="evnote">${NOTE.pitch}</div></div>`;
   const PL = pitchPlainLines(), rest = PL.filter(x => !x.it && !x.sum);
   document.getElementById('pitchText').innerHTML = `<div class="evsum">${esc(PL[0].t)}</div>` +
@@ -4206,7 +4209,7 @@ function renderGolf() {
   const needH = heightCm() && GOLF_SHANK[document.getElementById('sexSel').value] ? '' : '<div class="gneedh">身長と性別を入れてください（cmで出すために必要です）</div>';   // 第39版：結果の欄の一番上に大きく
   if (!R || R.noH) {
     const at = (s) => s ? `${s.t.toFixed(2)}秒` : '未選択';
-    document.getElementById('golfText').innerHTML = needH + (!fileMode ? '<div>右打ち・左打ちを選び、ゴルファーの正面から通常の速さで撮ったスイングの動画を読み込んでください。</div>'
+    document.getElementById('golfText').innerHTML = needH + (!fileMode ? ''
       : '<div>低速再生（速度 0.25倍など）や「1コマ」送りでコマを合わせ、①〜④のボタンを押してください。</div>' +
         GOLF_EV.map(([k, nm], i) => `<div>${'①②③④'[i]} ${nm}：${at(G[k])}</div>`).join(''));
     return;
@@ -4223,7 +4226,7 @@ function renderGolf() {
     `<tr><td>体幹の横の傾き（°・目標と反対側＋）</td>${c(R.tilt.ad, 0, '°')}${n}${c(R.tilt.imp, 0, '°')}${n}</tr>` +
     `<tr><td>肩の傾き（°・後ろの肩が低いと＋）</td>${c(R.shoulder.ad, 0, '°')}${n}${n}${n}</tr></table>`;
   const E = golfEval(R), GL = golfPlainLines(), rest = GL.filter(x => !x.it && !x.sum);
-  const evl = '<div class="evlist">' + E.items.map(x => `<div>${esc(x.nm)}　${esc(x.v)}　<b>${esc(x.e ? x.e.t : x.na ? EVAL_NA : x.none)}</b>${x.note ? `　<span class="evnote">${esc(x.note)}</span>` : ''}</div>`).join('') + '</div>';
+  const evl = '<div class="evlist">' + E.items.map(x => `<div>${esc(x.nm)}　${esc(x.v)}　<b class="${x.e ? 'ev' + Math.min(2, x.e.lv) : 'evna'}">${esc(x.e ? x.e.t : x.na ? EVAL_NA : x.none)}</b>${x.note ? `　<span class="evnote">${esc(x.note)}</span>` : ''}</div>`).join('') + '</div>';
   document.getElementById('golfText').innerHTML = `<div class="evsum">${esc(E.sum)}</div>` + tbl + evl +
     rest.map(x => x.s ? `<div class="note">${esc(x.t)}</div>` : x.b ? `<div><b>${esc(x.t)}</b></div>` : `<div>${esc(x.t)}</div>`).join('') +
     `<details class="note"><summary>くわしい内容</summary><div>${esc(fileName)}（動画：1秒${spd.fps || '—'}コマ・${R.right ? '右打ち（画面の右が目標側）' : '左打ち（画面の左が目標側）'}）</div>` +
