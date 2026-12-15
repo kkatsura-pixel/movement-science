@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第77版での変更：3D角度のボタンと表を全ての測定から外した（カメラ1台の3Dの推定は、まっすぐな肘・膝を20〜37°曲がっていると出すなど精度が不十分なため）。
      第76版での変更：3Dの角度を出しているときは、出典「3Dの角度：Grishchenko ら 2022」を画面の下と保存画像に出す。
      第75版での変更：（追加2）自由測定は体の向きを厳格に判定し、横向きのときは横の項目（足首・体幹の前傾・重心の前後）、正面のときは正面の項目（膝の内外反・つま先の向き・体幹の傾き・肩と骨盤の高さの左右差・重心の左右）だけ値を出す。猫背がマイナスのときは出さない。（追加）重心の前後の位置は、地面についている足を物差しにし、足が横向きに写っていないときや値が−50〜150％から外れるときは出さない。出典は端的な表記に。保存画像とページの題名を「統合運動科学リファレンス」に。自由測定の横向きの判定を厳しく（肩幅・骨盤の幅が胴の15％以下、3Dで75°以上）。自由測定の背中の線は横向きと判定したときだけ出す。手が測れていないときは手・指の表を出さない。保存画像の説明は出典の行だけにし、同じ出典を画面の下にも出す。保存画像に「診断ではありません」の行を足す。
      第74版での変更：iPhone で「読み込み」を押しても選ぶ画面が開かないことがある件の対策。傾きの表示は、カメラを開始した後だけ出し、書き換えは0.25秒に1回まで・表示が変わるときだけにした。
@@ -343,7 +344,6 @@
     <button id="numBtn" class="toggle">画面に数字：切</button>
     <button id="gridBtn" class="toggle">グリッド：切</button>
     <button id="comBtn" class="toggle">重心：切</button>
-    <button id="t3Btn" class="toggle">3D角度：切</button>
     <button id="handBtn" class="toggle">手測定：切</button>
     <button id="faceBtn" class="toggle">顔測定：切</button>
     <button id="maxResetBtn" class="hidden">参考最大値をリセット</button>
@@ -1903,7 +1903,7 @@ function loop() {
     try { drawRec(); }
     catch (e) {   // 第23版：録画中に絵を作れなくなったら、録画を止めてボタンを戻す（それまでの録画は保存できる）
       stopRec();
-      const msg = '録画中に画面の絵を作れなくなったため、録画を止めました（3D角度・手・顔を「切」にすると軽くなります）';
+      const msg = '録画中に画面の絵を作れなくなったため、録画を止めました（手測定・顔測定を「切」にすると軽くなります）';
       notify(msg); recStopNote = msg;
     }
   }
@@ -2436,7 +2436,7 @@ document.getElementById('comBtn').onclick = () => {   // 第19版：重心の入
   if (lastLm) drawPose(lastLm, lastHands, lastFace);
   renderAllNow(); if (frozen) makeShot();
 };
-document.getElementById('t3Btn').onclick = () => {   // 第20版：3Dの角度の入／切
+if (document.getElementById('t3Btn')) document.getElementById('t3Btn').onclick = () => {   // 第77版：3D角度のボタンは外した（3Dの推定の精度が不十分なため）   // 第20版：3Dの角度の入／切
   t3On = !t3On; const b = document.getElementById('t3Btn');
   b.textContent = t3On ? '3D角度：入' : '3D角度：切'; b.classList.toggle('on', t3On);
   stat3D = null; sm3D.clear(); sm3DSure.clear();
