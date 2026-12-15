@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第83版での変更：正面を撮った直後に「正面・横」の欄を「横」に切り替える（正面の写真と結果は、次にカメラ開始・読み込みを押すまで残す）。
      第82版での変更：正面・横の欄を縁取り。姿勢測定の案内文を変更（ボタンを押すまで3行）。正面を撮ったら次のカメラ開始・読み込みで自動で「横」に。選んだ向きと逆の写真は記録しない。3Dの体：剣状突起・胸骨柄を胸骨と一緒に動かす、性別を選ぶまでは背骨・骨盤を平均の形、上半身の向きを写真に合わせる。
      第81版での変更：ページを開いたときに姿勢測定の「正面・横」の選択が空で隠れていたのを直した（第79版の不具合。正面・横の記録・3Dの体・姿勢タイプが動かなかった）。
      第80版での変更：上の段のボタン・測定項目・身長などの欄・性別の高さを38pxにそろえ、欄の文字を13pxに。選択欄は自前の形（上下の矢印）にし、測定項目はモスグリーンの背景・白の太字にした。
@@ -1125,7 +1126,8 @@ function currentMode() {
   if (m === 'posture') return MODE_DEF[subSel.value] || null;   // 第56版：姿勢測定（正面・横）
   return m === 'free' ? null : MODE_DEF[m];
 }
-function pv() { return modeSel.value === 'posture' ? subSel.value : modeSel.value; }   // 第56版：姿勢測定のときは、選んでいる向き（front／side）
+let postShown = null;   // 第83版：撮影した時の向き（撮影した状態で表示している間は、この向きとして扱う）
+function pv() { return modeSel.value === 'posture' ? ((frozen && postShown) || subSel.value) : modeSel.value; }   // 第56版：姿勢測定のときは、選んでいる向き（front／side）
 // カメラ側に見えている体の側（横向きの測定用）
 function visibleSide(lm) {
   if (!lm) return null;
@@ -2226,7 +2228,7 @@ function vidH() { const f = document.getElementById('frozenCan'); return frozen 
 async function freezeNow() {
   const seq = ++shotSeq;
   recMsgHold = false;
-  frozen = true; video.pause();
+  postShown = subSel.value; frozen = true; video.pause();
   grabFrame();   // 第54版：撮影した瞬間の映像を絵に写し取る
   if (modeSel.value === 'posture') b3FaceShot();   // 第57版：3Dの体を、撮影した画像と同じ向きにする
   document.getElementById('stage').classList.add('frozen');
@@ -2407,6 +2409,7 @@ resumeBtn.onclick = () => {
   document.getElementById('stage').classList.remove('frozen');
   resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden');
   guideShow4();
+  postAutoSide();   // 第83版：正面を撮ったあと「再開」を押したときも、横の撮影に入る
 };
 handBtn.onclick = async () => {
   if (handOn) {
@@ -3793,14 +3796,14 @@ function postPic() {   // 撮影した時の絵（映像と点・線）
   g.restore(); return c;
 }
 let postNext = false;   // 第82版：正面を撮ったら、次のカメラ開始・読み込みで自動で「横」にする
-function postAutoSide() { if (modeSel.value === 'posture' && postNext && subSel.value === 'front' && !POST.side) { subSel.value = 'side'; subSel.onchange(); } postNext = false; }
+function postAutoSide() { if (modeSel.value === 'posture' && postNext && subSel.value === 'side') subSel.onchange(); postNext = false; }   // 第83版：欄はもう「横」。正面の表示を終えて横の撮影に入る
 function postWrongView() {   // 第82版：選んだ向きと写真の向きが逆（厳格な判定）なら true
   if (modeSel.value !== 'posture' || !lastLm) return false;
   const v = pv(); return v === 'front' ? strictSide(lastLm, lastWorld) : v === 'side' ? strictFront(lastLm, lastWorld) : false;
 }
 function postSnap() {   // 撮影したら（点を直したら）、その向きの記録を作り直す
   const v = pv(); if (v !== 'front' && v !== 'side') return;
-  if (v === 'front' && !POST.side) { postNext = true; shotMsg = '撮影しました。次に「横」を撮影・読み込みしてください'; }
+  if (v === 'front' && !POST.side) { postNext = true; subSel.value = 'side'; shotMsg = '撮影しました。次に「横」を撮影・読み込みしてください'; }   // 第83版：撮った直後に欄を「横」に（正面の写真と結果は次のボタンまで残す）
   const md = currentMode(), X = b3Ctx(), cp = (o) => { try { return o ? JSON.parse(JSON.stringify(o)) : o; } catch (e) { return o; } };
   X.lm = cp(X.lm); X.bp = cp(X.bp);
   POST[v] = { X, pic: postPic(), rows: cp(modeRows(md, lastSide, lastRes, lastHandRes, lastFaceRes)), notes: noteLines(), cmNote: !!(shotCm && v === 'side'),
