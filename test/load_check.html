@@ -35,10 +35,20 @@
   <div class="row"><p>D：今のMCと同じ作り（選べる種類の指定なし）</p>
     <span class="fileWrap"><button tabindex="-1">読み込み</button><input type="file" data-k="D"></span>
     <div class="res" id="rD"></div></div>
+  <div class="row"><p>E：Aと同じ作り＋押したときにiPhoneの傾きの許可を求める（今のMCと同じ動き）</p>
+    <span class="fileWrap"><button tabindex="-1">読み込み</button><input type="file" accept="video/*,image/*" data-k="E" id="fE"></span>
+    <div class="res" id="rE"></div></div>
   <div class="res" id="ua"></div>
 </div>
 <script>
 document.getElementById('ua').textContent = navigator.userAgent;
+let asked = false;
+document.getElementById('fE').addEventListener('click', () => {   // 今のMCの askMotion と同じ
+  if (asked) return; asked = true;
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().then(st => { document.getElementById('rE').textContent += '（傾きの許可：' + st + '）'; }).catch(e => { document.getElementById('rE').textContent += '（傾きの許可：失敗 ' + e + '）'; });
+  } catch (e) {}
+});
 document.querySelectorAll('input[type=file]').forEach(i => {
   const r = document.getElementById('r' + i.dataset.k);
   i.addEventListener('click', () => { r.textContent = '押されました'; });
