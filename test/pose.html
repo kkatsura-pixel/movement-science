@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第84版での変更：撮影した状態の測定の向きを撮影した時の向きにする（第83版で正面の記録が横の項目になった不具合）。案内を⑴⑵⑶に。「次に横」の案内を画像の上の青い枠に。
      第83版での変更：正面を撮った直後に「正面・横」の欄を「横」に切り替える（正面の写真と結果は、次にカメラ開始・読み込みを押すまで残す）。
      第82版での変更：正面・横の欄を縁取り。姿勢測定の案内文を変更（ボタンを押すまで3行）。正面を撮ったら次のカメラ開始・読み込みで自動で「横」に。選んだ向きと逆の写真は記録しない。3Dの体：剣状突起・胸骨柄を胸骨と一緒に動かす、性別を選ぶまでは背骨・骨盤を平均の形、上半身の向きを写真に合わせる。
      第81版での変更：ページを開いたときに姿勢測定の「正面・横」の選択が空で隠れていたのを直した（第79版の不具合。正面・横の記録・3Dの体・姿勢タイプが動かなかった）。
@@ -280,6 +281,7 @@
   #modeSel option { color:#1d2a1a; background:#fff; font-weight:400; }
   #subSel { border:2px solid #5b6e4f; }   /* 第82版：正面・横などの選択を縁取り */
   #modeGuide.intro { white-space:pre-line; text-align:left; }
+  #stage.frozen #modeGuide.next { display:block; }   /* 第84版：撮影した状態でも「次に横」の案内は出す */
   button.toggle.on { background:#1e5aa8; color:#fff; border-color:#1e5aa8; }
   button:disabled { opacity:.4; }
   .fileWrap { position:relative; display:inline-block; }   /* 第46版：透明の選択部品をボタンに重ね、押すと端末自身が動画を選ぶ画面を開く */
@@ -1123,7 +1125,7 @@ function currentMode() {
   if (m === 'pitch') return PITCH_DEF[subSel.value] || null;
   if (m === 'golf') return GOLF_DEF[subSel.value] || null;
   if (m === 'speed') return SPEED_DEF[subSel.value] || null;
-  if (m === 'posture') return MODE_DEF[subSel.value] || null;   // 第56版：姿勢測定（正面・横）
+  if (m === 'posture') return MODE_DEF[pv()] || null;   // 第56版：姿勢測定（正面・横）／第84版：撮影した状態では撮影した時の向き（第83版で正面の記録が横の項目になった不具合）
   return m === 'free' ? null : MODE_DEF[m];
 }
 let postShown = null;   // 第83版：撮影した時の向き（撮影した状態で表示している間は、この向きとして扱う）
@@ -1324,10 +1326,13 @@ function renderMode(res, hr, f) {
   if (md.needHand && !handOn) g += '（「手測定」を入にしてください）';
   if (md.needFace && !faceOn) g += '（「顔測定」を入にしてください）';
   const intro = modeSel.value === 'posture' && !running && !frozen;   // 第82版：姿勢測定で、まだボタンを押していないとき
-  if (intro) g = '身長と性別を入力してください\nはじめに「正面」次に「横」を撮影・読み込みします\n「カメラ開始」で撮影か「読み込み」で画像の読み込みを選んでください';
+  if (intro) g = '⑴身長と性別を入力してください\n⑵はじめに「正面」次に「横」を撮影・読み込みします\n⑶「カメラ開始」で撮影か「読み込み」で画像の読み込みを選んでください';
+  const next = modeSel.value === 'posture' && frozen && postNext;   // 第84版：正面を撮ったあとの案内は、画像の上の青い枠に出す
+  if (next) g = '次に「横」を撮影・読み込みしてください';
+  mg.classList.toggle('next', next);
   mg.classList.toggle('intro', intro);
   if (intro && statusEl.textContent === '「カメラ開始」か「読み込み」を押してください') statusEl.textContent = '';   // 第82版：案内（③）と同じ文は出さない
-  mg.textContent = g; mg.classList.toggle('hidden', running && Date.now() >= guideUntil);   // 第64版：カメラ・動画が動き出してから4秒で消す
+  mg.textContent = g; mg.classList.toggle('hidden', !next && running && Date.now() >= guideUntil);   // 第64版：カメラ・動画が動き出してから4秒で消す
   document.getElementById('modeTitle').textContent = md.name;
   const rowsHtml = (rows) => rows.map(([n, vals, subs, d]) => {
     if (vals.length === 2) return `<tr><td>${n}</td><td class="big">${vals[0]}${mx(subs[0])}</td><td class="big">${vals[1]}${mx(subs[1])}</td><td class="num diff">${d}</td></tr>`;
@@ -3803,7 +3808,7 @@ function postWrongView() {   // 第82版：選んだ向きと写真の向きが�
 }
 function postSnap() {   // 撮影したら（点を直したら）、その向きの記録を作り直す
   const v = pv(); if (v !== 'front' && v !== 'side') return;
-  if (v === 'front' && !POST.side) { postNext = true; subSel.value = 'side'; shotMsg = '撮影しました。次に「横」を撮影・読み込みしてください'; }   // 第83版：撮った直後に欄を「横」に（正面の写真と結果は次のボタンまで残す）
+  if (v === 'front' && !POST.side) { postNext = true; subSel.value = 'side'; }   // 第83版：撮った直後に欄を「横」に（正面の写真と結果は次のボタンまで残す）
   const md = currentMode(), X = b3Ctx(), cp = (o) => { try { return o ? JSON.parse(JSON.stringify(o)) : o; } catch (e) { return o; } };
   X.lm = cp(X.lm); X.bp = cp(X.bp);
   POST[v] = { X, pic: postPic(), rows: cp(modeRows(md, lastSide, lastRes, lastHandRes, lastFaceRes)), notes: noteLines(), cmNote: !!(shotCm && v === 'side'),
