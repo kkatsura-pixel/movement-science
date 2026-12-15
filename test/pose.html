@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第74版での変更：iPhone で「読み込み」を押しても選ぶ画面が開かないことがある件の対策。傾きの表示は、カメラを開始した後だけ出し、書き換えは0.25秒に1回まで・表示が変わるときだけにした。
      第73版での変更：ページの下の「3Dの体の筋肉の色は…本人の筋力を測ったものではありません」を消した。3Dの体の色の見本（画面・保存画像）の同じ文も消した。
      第72版での変更：ページの下の説明書きを2行（診断ではない旨・筋肉の色は筋力を測ったものではない旨）だけにした。参考最大値の説明を ROM の案内へ、床反力の撮り方をフォースプレート測定の案内へ、グラフの見方をグラフの下へ、手測定の撮り方を「手測定：入」のときの案内へ移した。
                    自由測定の表を1行の表示に（項目名の下の小さな文字をなくし、足首・膝の内外反・つま先の向きは名前の後ろに＋−）。股関節の「（まっすぐ＝0°）」を外した。
@@ -918,9 +919,12 @@ function onMotion(e) {
   const g = e.accelerationIncludingGravity; if (!g) return;
   const t = tiltFromGravity(g.x, g.y, g.z); if (!t) return;
   tiltRoll = t.roll; tiltPitch = t.pitch;
-  if (fileMode || imgMode) return;   // 動画・写真のときは、今のiPadの傾きは関係ないので出さない
+  if (fileMode || imgMode || !stream) return;   // 動画・写真のとき、カメラを開始する前は出さない（第74版）
+  // 第74版：書き換えは0.25秒に1回まで・表示が変わるときだけ（iPhone で傾きの表示を毎回書き換えると「読み込み」の選ぶ画面が開かないことがあったため）
+  const now = performance.now(); if (now - (onMotion.t || 0) < 250) return; onMotion.t = now;
   const el = document.getElementById('tilt'), lb = tiltLabel();
-  el.textContent = lb.text; el.classList.toggle('ok', lb.ok); el.classList.remove('hidden');
+  if (el.textContent !== lb.text) el.textContent = lb.text;
+  el.classList.toggle('ok', lb.ok); if (el.classList.contains('hidden')) el.classList.remove('hidden');
 }
 let motionAsked = false;
 function askMotion() {   // iPadのSafariは、ボタンを押した直後にしか許可を求められないため、開始ボタンの最初で呼ぶ
