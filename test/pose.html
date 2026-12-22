@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第88版での変更：正面の撮影後の待ち時間を短く（姿勢測定で開いたら、正面の読み直しの部品を前もって用意・立ち上げておく。写真を読み込むたびの作り直しをやめた）。
      第87版での変更：iPhone で「読み込み」を押しても選ぶ画面が開かない件の対策（読み込みでは傾きのセンサーの許可を求めない・ボタンをラベルの作りに）。
      第86版での変更：画質の選択をやめ Heavy に固定。正面の頭・肩・股関節・膝の傾きを撮影後に読み直す（元の向きと左右反転の平均、頭は顔の網目と耳の平均）、横の耳・肩・股関節・膝の前後のずれを外くるぶしから測り補正を引く（35人の Sportip との比較から）。各行に5つの四角。
                    横の縦の線を外くるぶしに。体幹の角度・スウェイの角度・頭蓋脊椎角の行を削除（頭が前かは耳の前後のずれで示す）。背中の点の置き方を直す（お尻のふくらみ、髪・襟のふくらみ。髪・襟のときも C7 を推定した位置に置く）。
@@ -1391,7 +1392,7 @@ function bodyUiSync() {
   document.getElementById('maxResetBtn').classList.toggle('hidden', m !== 'rom');
 }
 function fpUiSync() { bodyUiSync(); document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
-modeSel.onchange = () => { trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); if (imgMode) imgAutoShoot(); };
+modeSel.onchange = () => { trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); if (imgMode) imgAutoShoot(); frontPrepSoon(); };
 fillSub();   // 第81版：ページを開いたときにも、最初の測定（姿勢測定）の正面・横を入れる（第79版で自由測定を外した後、空のままで姿勢測定が記録されなかった）
 subSel.onchange = () => { postNext = false; trf = { stand: null, flex: null }; if (modeSel.value === 'posture') postViewChanged(); fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); };
 
@@ -1647,11 +1648,26 @@ function frontTypeName() {   // 第86版：正面の姿勢タイプ。肩か股�
   if (s) return s + '肩下がり';
   return '';
 }
+let frontPrepP = null, cropKind = null;
+function frontPrep() {   // 第88版：正面の読み直しの部品（体の点・顔）を用意し、小さな仮の写真で1回読んで立ち上げておく（撮影後の待ち時間を減らすため）
+  if (frontPrepP) return frontPrepP;
+  frontPrepP = (async () => {
+    await ensureVision();
+    while (cropLoading) await new Promise(r => setTimeout(r, 100));
+    const kind = document.getElementById('modelSel').value;
+    if (!cropLandmarker) { cropLandmarker = await createWithFallback(window.__mp.PoseLandmarker, MODELS[kind], { numPoses: 1, runningMode: 'IMAGE' }); cropKind = kind; }
+    if (!faceImgLm) faceImgLm = await createWithFallback(window.__mp.FaceLandmarker, FACE_MODEL, { numFaces: 1, runningMode: 'IMAGE' });
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#888'; g.fillRect(0, 0, 256, 256);
+    try { cropLandmarker.detect(c); } catch (e) {} try { faceImgLm.detect(c); } catch (e) {}
+  })().catch(() => { frontPrepP = null; });
+  return frontPrepP;
+}
+function frontPrepSoon() { if (modeSel.value === 'posture') setTimeout(() => { if (modeSel.value === 'posture') frontPrep(); }, 1500); }   // 姿勢測定のときだけ
 function angLR(p, q) { const [a, b] = p.x <= q.x ? [p, q] : [q, p]; return -Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI; }   // 画面の左の点→右の点の線の傾き（＋＝画面の右が上＝本人の右が下）
 async function frontRefine() {   // 撮影した1枚を、元の向きと左右反転で読み直して平均する。頭は顔を拡大して読んだ顔の網目と、耳の平均
   const w = vidW(), h = vidH(); if (!lastLm || !w || !h) return false;
   try {
-    if (!cropLandmarker) { await ensureVision(); cropLandmarker = await createWithFallback(window.__mp.PoseLandmarker, MODELS[document.getElementById('modelSel').value], { numPoses: 1, runningMode: 'IMAGE' }); }   // 1人だけ読む写真用（確かめた時と同じ読み方）
+    await frontPrep(); if (!cropLandmarker) return false;   // 第88版：部品は前もって用意しておく（まだなら、ここで用意を待つ）
     const src = document.createElement('canvas'); src.width = w; src.height = h; src.getContext('2d').drawImage(frameSrc(), 0, 0, w, h);
     const mir = document.createElement('canvas'); mir.width = w; mir.height = h; const mg = mir.getContext('2d'); mg.translate(w, 0); mg.scale(-1, 1); mg.drawImage(src, 0, 0);
     const c0 = poseCenter(lastLm);
@@ -1860,7 +1876,7 @@ async function loadModel(kind) {
   statusEl.textContent = '準備中…（初回は数秒かかります）';
   await ensureVision();
   if (landmarker) { landmarker.close(); landmarker = null; }
-  if (cropLandmarker) { try { cropLandmarker.close(); } catch (e) {} cropLandmarker = null; }   // 第32版：切り出し用も作り直す
+  if (cropLandmarker && cropKind !== kind) { try { cropLandmarker.close(); } catch (e) {} cropLandmarker = null; frontPrepP = null; }   // 第32版：切り出し用も作り直す。第88版：画質が同じなら作り直さない（前もって用意した部品を残す）
   landmarker = await createWithFallback(window.__mp.PoseLandmarker, MODELS[kind], { numPoses: 3 });   // 第31版：人物の候補を最大3人まで出させ、その中から選ぶ
 }
 async function loadHandModel() {
@@ -2042,7 +2058,7 @@ function cropLoad() {
   if (cropLandmarker || cropLoading || !window.__mp) return;
   cropLoading = true;
   createWithFallback(window.__mp.PoseLandmarker, MODELS[document.getElementById('modelSel').value], { numPoses: 1, runningMode: 'IMAGE' })
-    .then(l => { cropLandmarker = l; }).catch(() => {}).finally(() => { cropLoading = false; });
+    .then(l => { if (cropLandmarker) { try { l.close(); } catch (e) {} } else { cropLandmarker = l; cropKind = document.getElementById('modelSel').value; } }).catch(() => {}).finally(() => { cropLoading = false; });
 }
 function cropDetect(w, h, c, size) {
   if (!cropLandmarker) { cropLoad(); return null; }
@@ -4531,6 +4547,7 @@ window.__autoBackPoints = autoBackPoints; window.__backAngles = backAngles; wind
 window.__c7Measures = c7Measures; window.__tangentPhi = tangentPhi;
 window.__facingOf = facingOf; window.__visibleSide = visibleSide; window.__shoulderForward = shoulderForward; window.__modeRows = modeRows;
 renderMode(null, null, null);
+frontPrepSoon();   // 第88版：姿勢測定で開いたら、正面の読み直しの部品を前もって用意する
 window.__assignHands = assignHands;
 window.__headPose = headPose;
 window.__medianOf = medianOf; window.__makeSmoother = makeSmoother;
