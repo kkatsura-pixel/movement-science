@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第87版での変更：iPhone で「読み込み」を押しても選ぶ画面が開かない件の対策（読み込みでは傾きのセンサーの許可を求めない・ボタンをラベルの作りに）。
      第86版での変更：画質の選択をやめ Heavy に固定。正面の頭・肩・股関節・膝の傾きを撮影後に読み直す（元の向きと左右反転の平均、頭は顔の網目と耳の平均）、横の耳・肩・股関節・膝の前後のずれを外くるぶしから測り補正を引く（35人の Sportip との比較から）。各行に5つの四角。
                    横の縦の線を外くるぶしに。体幹の角度・スウェイの角度・頭蓋脊椎角の行を削除（頭が前かは耳の前後のずれで示す）。背中の点の置き方を直す（お尻のふくらみ、髪・襟のふくらみ。髪・襟のときも C7 を推定した位置に置く）。
                    正面の上段を頭・肩・股関節・膝の順に、首の横の傾き・つま先の向き・肩の挙上・下制の行を削除、膝の内外反は真正面のときだけ、正面の姿勢タイプ（肩か股関節が大のとき）。
@@ -289,7 +290,8 @@
   button.toggle.on { background:#1e5aa8; color:#fff; border-color:#1e5aa8; }
   button:disabled { opacity:.4; }
   .fileWrap { position:relative; display:inline-block; }   /* 第46版：透明の選択部品をボタンに重ね、押すと端末自身が動画を選ぶ画面を開く */
-  .fileWrap input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:0; }
+  .fileWrap input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; }   /* 第87版：文字の大きさ0をやめた */
+  .fileWrap button { pointer-events:none; }   /* 第87版：ボタンの上を押しても、ラベルが選択部品を開く */
   .fileWrap input:disabled { cursor:default; }
   .hidden { display:none !important; }
   #status { font-size:13px; color:var(--sub); margin:6px 0 10px; min-height:1.2em; }
@@ -342,7 +344,7 @@
   <div class="controls">
     <button id="startBtn" class="primary">カメラ開始</button>
     <button id="flipBtn">カメラ切替</button>
-    <span class="fileWrap"><button id="fileBtn" tabindex="-1">読み込み</button><input type="file" id="fileIn" accept="video/*,image/*" aria-label="読み込み"></span>
+    <label class="fileWrap" for="fileIn"><button id="fileBtn" type="button" tabindex="-1">読み込み</button><input type="file" id="fileIn" accept="video/*,image/*" aria-label="読み込み"></label>   <!-- 第87版：ラベルにして、押すと端末の選ぶ画面を開く標準の作りに -->
     <button id="modelBtn" class="hidden">画質：標準</button>   <!-- 第86版：Heavy に固定（ボタンを出さない） -->
     <select id="modelSel" aria-label="モデル" class="hidden">
       <option value="heavy" selected>標準</option>
@@ -2640,7 +2642,7 @@ function waitEvent(el, ok, ms) {
     el.addEventListener(ok, f, { once: true }); el.addEventListener('error', g, { once: true });
   });
 }
-fileIn.addEventListener('click', askMotion);   // 第46版：ボタンの上に重ねた選択部品を直接押す形にした（iPhoneでプログラムから開く命令が間に合わず、画面が開かないことがあったため）
+// 第87版：「読み込み」では傾きのセンサーの許可を求めない（iPhone で選ぶ画面と許可の確認が同時に開こうとして、選ぶ画面が開かないことがあるため）。許可は「カメラ開始」のときだけ求める
 const IMG_MODES = ['free', 'posture', 'rom'];   // 第52版：写真で測れる測定（動きを見る測定は動画が必要）
 function exitImage() {   // 写真をやめる
   imgMode = false;
