@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第91版での変更：撮影後に点を指で動かせないようにした（撮影後の案内の「指で動かして直せます」も消した）。
      第90版での変更：横の姿勢タイプの判定に、縦の線からの前後のずれ（cm）を使う。耳が「前大」なら頭部前方（理想なら「頭部前方姿勢」、ほかは「＋頭部前方」）。スウェイバックは、骨盤が肩より1.5cm以上前かつ膝が前小以上（スウェイの角度はやめた）。
      第89版での変更：横の写真の背中の輪郭の細い線を、C7 の点より上（髪・襟の部分）は描かないようにした。
      第88版での変更：正面の撮影後の待ち時間を短く（姿勢測定で開いたら、正面の読み直しの部品を前もって用意・立ち上げておく。写真を読み込むたびの作り直しをやめた）。
@@ -1728,10 +1729,11 @@ async function makeBackPoints(kind) {   // kind：'axis' のときは胴の線�
   const cm = kind === 'axis' ? null : computeShotCm(mask, lastLm, side, w, h);
   if (!bp) return { bp: null, cm, mask, msg: '撮影しました。猫背・腰の反り：体の点が足りないため、背中の点を置けませんでした。' };
   if (!mask || !bp.prof) return { bp, cm, mask, msg: '撮影しました。背中の輪郭を読み取れなかったため、猫背・腰の反り・仙骨の傾きは出せません' + (kind === 'axis' ? '。' : '（C7の点は目安の位置です。指で合わせてください）。') };
-  return { bp, cm, mask, msg: bp.auto.every(Boolean) ? '撮影しました。点（C7・T12・L5・S、体の点）は指で動かして直せます。' : '撮影しました。一部の点は目安の位置です（橙色）。点を指で背中に合わせてください。' };
+  return { bp, cm, mask, msg: bp.auto.every(Boolean) ? '撮影しました。' : '撮影しました。一部の点は目安の位置です（橙色）。' };   // 第91版：点を指で動かせなくしたので、その案内を消した
 }
 function setBack(bp) { backPts = bp; setEditable(); }
-function setEditable() { const on = frozen && !!(backPts || lastLm); canvas.classList.toggle('editable', on); canvas.style.touchAction = on ? 'none' : ''; }
+function setEditable() { const on = false;   // 第91版：撮影後に点を指で動かせないようにした（元は frozen && !!(backPts || lastLm)）
+  canvas.classList.toggle('editable', on); canvas.style.touchAction = on ? 'none' : ''; }
 function clearBack() { shotCm = null; backPts = null; shotMask = null; setEditable(); }
 function clearShotExtras() { clearBack(); lmEdited = false; frontFix = null; setEditable(); }
 const PINK = '#ff4fa3', ORANGE = '#ff8a00';
@@ -1808,9 +1810,10 @@ function afterLmEdit() {   // 体の点を直したら、その1コマの値を�
   lastRes = computeAll(lastLm, w, h);
   if (shotCm) shotCm = computeShotCm(shotMask, lastLm, shotCm.side, w, h);
 }
+const POINT_EDIT = false;   // 第91版：点を指で動かす機能を止める（仕組みは残す）
 function setupBackDrag() {   // canvas の宣言より後で呼ぶ
 canvas.addEventListener('pointerdown', (e) => {
-  if (!frozen) return;
+  if (!frozen || !POINT_EDIT) return;   // 第91版：撮影後に点を指で動かせないようにした
   const q = canvas.width ? canvasPoint(e) : null; if (!q) return;
   const hit = Math.max(30 / q.sc, canvas.width / 40);   // 指でつかめる広さ（画面上で約30px以上）
   let best = null, bd = Infinity;
