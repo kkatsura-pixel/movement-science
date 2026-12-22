@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第90版での変更：横の姿勢タイプの判定に、縦の線からの前後のずれ（cm）を使う。耳が「前大」なら頭部前方（理想なら「頭部前方姿勢」、ほかは「＋頭部前方」）。スウェイバックは、骨盤が肩より1.5cm以上前かつ膝が前小以上（スウェイの角度はやめた）。
      第89版での変更：横の写真の背中の輪郭の細い線を、C7 の点より上（髪・襟の部分）は描かないようにした。
      第88版での変更：正面の撮影後の待ち時間を短く（姿勢測定で開いたら、正面の読み直しの部品を前もって用意・立ち上げておく。写真を読み込むたびの作り直しをやめた）。
      第87版での変更：iPhone で「読み込み」を押しても選ぶ画面が開かない件の対策（読み込みでは傾きのセンサーの許可を求めない・ボタンをラベルの作りに）。
@@ -1596,12 +1597,15 @@ function classifyPosture() {
   const v = { kyph: R(ba && ba.kyph), lord: R(ba && ba.lord), sac: R(ba && ba.sac), trunkA: R(m7 && m7.trunkA), sway: R(m7 && m7.sway), cva: R(m7 && m7.cva) };
   const knee = R(itemValue(['kneeS', '', 'vis'], lastSide, lastRes)[0]);
   const notes = [];   // 目立つ点（タイプに関係なく出す）
-  const ec = (frozen && heightCm() && shotCm && shotCm.ok && isNum(shotCm.earCm) && shotCm.bodyPx) ? Math.round((shotCm.earCm * heightCm() / shotCm.bodyPx - SIDE_CORR.earCm) * 10) / 10 : null;
-  if (ec !== null && ec >= BOX_TH.earCm[1]) notes.push(`頭が前に出ている（耳の前後のずれ +${ec.toFixed(1)}cm）`);   // 第86版：耳の前後のずれが「前大」のとき（頭蓋脊椎角から変更）
+  // 第90版：縦の線（外くるぶし）からの前後のずれ（cm、表と同じ値）を、姿勢タイプの判定に使う（ケンダルの縦の線の考え方）
+  const cmv = (k) => (frozen && heightCm() && shotCm && shotCm.ok && isNum(shotCm[k]) && shotCm.bodyPx) ? Math.round((shotCm[k] * heightCm() / shotCm.bodyPx - SIDE_CORR[k]) * 10) / 10 : null;
+  const ec = cmv('earCm'), sc = cmv('shCm'), hc = cmv('hipCm'), kc = cmv('knCm');
   if (knee !== null && knee <= -5) notes.push(`膝の伸びすぎ（${knee}°）`);
-  const miss = ['kyph', 'lord', 'sac', 'sway'].filter(k => v[k] === null);
+  const miss = ['kyph', 'lord', 'sac'].filter(k => v[k] === null);
   if (!sex) return { type: '性別を選ぶと判定します', reasons: ['腰の反りと仙骨の基準が男女で違うため'], notes };
-  if (miss.length) return { type: '判定できません', reasons: ['測れていない項目があります（' + miss.map(k => ({ kyph: '猫背', lord: '腰の反り', sac: '仙骨の傾き', trunkA: '体幹の角度', sway: 'スウェイの角度' })[k]).join('・') + '）'], notes };
+  if (!heightCm()) return { type: '身長を入れると判定します', reasons: ['頭部前方とスウェイバックは、身長から出す前後のずれ（cm）で判定するため'], notes };   // 第90版
+  if ([ec, sc, hc, kc].some(x => x === null)) miss.push('cm');
+  if (miss.length) return { type: '判定できません', reasons: ['測れていない項目があります（' + miss.map(k => ({ kyph: '猫背', lord: '腰の反り', sac: '仙骨の傾き', cm: '耳・肩・股関節・膝の前後のずれ' })[k]).join('・') + '）'], notes };
   const lv = (k) => { const [lo, hi] = PT_RANGE[k][sex]; return v[k] > hi ? 'hi' : v[k] < lo ? 'lo' : 'n'; };
   const lc = lordCloth(ba && ba.lord, sex), K = lv('kyph'), L = lc ? 'n' : lv('lord'), Sc = lv('sac');
   const txt = (k, label) => { const [lo, hi] = PT_RANGE[k][sex], st = k === 'lord' && lc ? 'n' : lv(k); return `${label} ${v[k]}°${k === 'lord' && lc ? '（服の上から）' : ''}（普通 ${lo}〜${hi}°）${st === 'hi' ? '↑' : st === 'lo' ? '↓' : ''}`; };
@@ -1610,9 +1614,13 @@ function classifyPosture() {
   if (v.kyph < 0) return { type: '判定できません', reasons: [`猫背が ${v.kyph}°で、ふつうはあり得ない値のため、背中の線を正しく読めていない可能性があります。首の後ろが髪や襟で隠れていると、背中の線を読めません。髪をまとめて、首の後ろが見える服で撮り直してください`], notes };
   // 第57版：スウェイバック＝骨盤が前（スウェイの角度が健康な大人の平均＋2標準偏差を超える：11.1±2.3°、Shin & Yoo 2024）、
   // かつ腰の反りが大きくない、かつ仙骨が前に傾きすぎていない（ケンダルの図：骨盤が前・上半身が後ろ、骨盤の後傾、腰の平坦化）
-  const SWAY_CUT = 15.7;
-  const swayCond = v.sway > SWAY_CUT && L !== 'hi' && Sc !== 'hi';
-  const swayTxt = `スウェイの角度 ${v.sway > 0 ? '+' : ''}${v.sway}°（健康な大人の目安 ${SWAY_CUT}°以下）`;
+  // 第90版：スウェイバック＝骨盤そのものが前に移動し、膝も前に出る（反り腰とは別）。骨盤（股関節）が肩より1.5cm以上前、かつ膝が「前小」以上（2.25cm以上）、かつ腰の反りが大きくない。
+  //         スウェイの角度（C7・大転子・外くるぶし）での判定はやめた（C7 の位置で変わり、膝が前に出ていない人もスウェイバックになるため）
+  const HS_CUT = 1.5, hs = Math.round((hc - sc) * 10) / 10;
+  const swayCond = hs >= HS_CUT && kc >= BOX_TH.knCm[0] && L !== 'hi';
+  const swayTxt = `骨盤が肩より ${hs > 0 ? '+' : ''}${hs.toFixed(1)}cm 前・膝 ${kc > 0 ? '+' : ''}${kc.toFixed(1)}cm（スウェイバックの目安：骨盤が肩より${HS_CUT}cm以上前、かつ膝が${BOX_TH.knCm[0]}cm以上前）`;
+  const headF = ec >= BOX_TH.earCm[1];   // 第90版：頭部前方＝耳の前後のずれが「前大」
+  const headTxt = `耳の前後のずれ ${ec > 0 ? '+' : ''}${ec.toFixed(1)}cm（頭部前方の目安：${BOX_TH.earCm[1]}cm以上）`;
   let type;
   if (swayCond) type = 'スウェイバック';
   else if (K === 'hi' && L === 'hi') type = '後弯前弯';
@@ -1620,8 +1628,10 @@ function classifyPosture() {
   else if (L === 'lo' && Sc !== 'hi') type = '平背';
   else if (K === 'n' && L === 'n' && Sc === 'n' && !swayCond) type = '理想';
   else type = 'どのタイプにも当てはまらない';
-  const reasons = base.concat([swayTxt + (v.sway > SWAY_CUT ? '↑（骨盤が前）' : '')]);
-  return { type, reasons, notes };
+  const kendall = type;
+  if (headF) type = type === '理想' ? '頭部前方姿勢' : type + '＋頭部前方';   // 第90版：頭が前に出ていれば「理想」にしない
+  const reasons = base.concat([swayTxt + (swayCond ? '↑' : ''), headTxt + (headF ? '↑' : '')]);
+  return { type, kendall, reasons, notes };
 }
 // C7を使う3項目（Hazar 2015）：頭蓋脊椎角・体幹の角度・スウェイの角度
 function c7Measures(bp, lm, w, h) {
@@ -2145,7 +2155,6 @@ function noteLines() {
   const t = ['体の点：Bazarevsky ら 2020'];   // 第78版：体の点（MediaPipe BlazePose）の出典は常に出す
   if (backPts) {
     t.push('猫背・腰の反り：Stolinski ら 2017');
-    if (!backPts.ax) t.push('スウェイの角度：Hazar ら 2015');
   }
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：Ludwig ら 2024');
   if (t3On) t.push('3Dの角度：Grishchenko ら 2022');   // 第76版：MediaPipe の3Dの点（BlazePose GHUM Holistic）
@@ -2274,7 +2283,7 @@ function composeImage(when, reuse, reserve) {
         for (const ch of t) { const room = gw - (first && sw ? sz * 1.3 : 0); if (c.measureText(line + ch).width > room && line) { put(line); line = ch; } else line += ch; }
         if (line) put(line); };
       c.font = F(fs, true); c.fillStyle = '#1e5aa8'; c.textAlign = 'left'; c.fillText('3Dの体', x0, y); y += lh * 1.1;
-      const pt = B3.info, K = pt && B3_KENDALL[pt.type];
+      const pt = B3.info, K = pt && B3_KENDALL[pt.kendall || pt.type];
       if (pt) wrap('姿勢タイプ：' + pt.type, fs, '#1d2a1a', true);
       if (K) {
         y += fs * 0.3;
@@ -2439,7 +2448,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
     if (line) put(line); };
   c.font = F(fs, true); c.fillStyle = '#1e5aa8'; c.textAlign = 'left'; c.fillText('3Dの体', x0, y); y += lh * 1.1;
   wrap('横の筋肉', fs * 0.9, '#1e5aa8', true);
-  const pt = POST.side && POST.side.type, K = pt && B3_KENDALL[pt.type];
+  const pt = POST.side && POST.side.type, K = pt && B3_KENDALL[pt.kendall || pt.type];
   if (!POST.side) wrap('横を撮影していません。', fs * 0.85, '#8a8f86');
   else if (!pt) wrap('姿勢タイプは出ていません。', fs * 0.85, '#8a8f86');
   else {
@@ -3817,7 +3826,7 @@ function b3ColorOf(m) {
     for (const k of ['weak', 'weakL', 'strong', 'strongL']) if (B3_FRONT[k][hl].some(g => b3InG(m, g))) return B3_COL[k];
     return null;
   }
-  const K = B3.info && B3_KENDALL[B3.info.type]; if (!K) return null;
+  const K = B3.info && B3_KENDALL[B3.info.kendall || B3.info.type]; if (!K) return null;
   let c = null; for (const k of ['weak', 'weakL', 'strong', 'strongL']) if (K[k].includes(m.userData.group)) c = B3_COL[k];
   return c;
 }
@@ -3967,7 +3976,7 @@ function b3Text() {
       `<div><span class="b3sw" style="background:#2f6fd6"></span>${esc(F.weak)}</div><div><span class="b3sw" style="background:#d23c3c"></span>${esc(F.strong)}</div>` +
       `<div class="note">${esc(F.note)}</div>`;
   } else {
-    const pt = B3.info, K = pt && B3_KENDALL[pt.type];
+    const pt = B3.info, K = pt && B3_KENDALL[pt.kendall || pt.type];
     if (K) s += `<div class="gr">姿勢タイプ：${esc(pt.type)}</div><div>この姿勢タイプで起こりやすいとされる筋肉（ケンダルの分類による）</div>` +
       `<div><span class="b3sw" style="background:#2f6fd6"></span>${esc(K.txt[0])}</div><div><span class="b3sw" style="background:#d23c3c"></span>${esc(K.txt[1])}</div>` +
       '<div class="note">薄い色は、但し書きのある筋肉です。</div>';
