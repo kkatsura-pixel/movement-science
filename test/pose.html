@@ -2520,8 +2520,8 @@ function capPath(pts, closed) {   // 点を滑らかな線（Catmull-Rom）で�
 }
 const CAP_FRONT = CAP_FRONT_R.concat(CAP_FRONT_R.slice(1, -1).reverse().map(([x, y]) => [-x, y]));
 const CAP_D = { front: capPath(CAP_FRONT, true), side: capPath(CAP_SIDE, true), sideArm: capPath(CAP_SIDE_ARM, false) };
-const CAP_TOP = 0.08, CAP_H = 0.84;   // 枠：画面の上から8%〜92%（画面の高さの84%）
-const CAP_FIT = { min: 0.70, max: 0.96, cx: 0.15 };   // 撮った後の確かめ：体の長さ（頭のてっぺん〜かかと）が画面の高さの70〜96%、体の中心が画面の中心から幅の15%以内（目安。iPad で試して決める）
+const CAP_TOP = 0.14, CAP_H = 0.72;   // 第93版：枠を一回り小さく（画面の上から14%〜86%、画面の高さの72%）
+const CAP_FIT = { min: 0.60, max: 0.88, cx: 0.15 };   // 撮った後の確かめ：体の長さ（頭のてっぺん〜かかと）が画面の高さの60〜88%（第93版）、体の中心が画面の中心から幅の15%以内（目安。iPad で試して決める）
 const CAP_TEXT = { front: '①2〜3m離れて腰の高さで構え、動く丸を中央に合わせて緑にしてください。\n②両足をそろえて立ってください。',
   side: '①2〜3m離れて腰の高さで構え、動く丸を中央に合わせて緑にしてください。\n②左側をカメラに向けて横を向き、腕を体の横に下ろしてください。' };
 function capActive() { return modeSel.value === 'posture' && running && !frozen && !fileMode && !imgMode && !!stream; }
