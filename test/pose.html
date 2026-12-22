@@ -141,6 +141,7 @@
      第47版での変更：ゴルフに「骨盤の上下（トップ）」（ドライバーのみ評価、Parker ら 2019：男性−3.2±1.6cm・女性−3.3±1.1cm）と
                    「足幅（アドレス）」（身長から肩幅を出し、アイアン＝肩幅・ドライバー＝肩幅＋約10cm、±5cm＝標準、USGTF のツアー選手の平均）を追加。
                    投球・ゴルフの標準値がある評価の項目に、標準値のデータの対象（※）の注釈を付けた。
+     第89版での変更：横の写真の背中の輪郭の細い線を、C7 の点より上（髪・襟の部分）は描かないようにした。
      第88版での変更：正面の撮影後の待ち時間を短く（姿勢測定で開いたら、正面の読み直しの部品を前もって用意・立ち上げておく。写真を読み込むたびの作り直しをやめた）。
      第87版での変更：iPhone で「読み込み」を押しても選ぶ画面が開かない件の対策（読み込みでは傾きのセンサーの許可を求めない・ボタンをラベルの作りに）。
      第86版での変更：画質の選択をやめ Heavy に固定。正面の頭・肩・股関節・膝の傾きを撮影後に読み直す（元の向きと左右反転の平均、頭は顔の網目と耳の平均）、横の耳・肩・股関節・膝の前後のずれを外くるぶしから測り補正を引く（35人の Sportip との比較から）。各行に5つの四角。
@@ -1744,7 +1745,8 @@ function drawBack(c, bp, w, h, mirror) {
   if (bp.prof) {
     c.strokeStyle = 'rgba(255,79,163,.55)'; c.lineWidth = Math.max(1, Math.max(w, h) / 700); c.beginPath(); let st = false;
     const arr = bp.ax ? bp.prof.ds : bp.prof.xs, top = bp.ax ? bp.prof.sTop : bp.prof.yTop;
-    arr.forEach((v, i) => { if (v === null) { st = false; return; } const q = pointAt(bp, top + i); if (!q) { st = false; return; } if (!st) { c.moveTo(q.x, q.y); st = true; } else c.lineTo(q.x, q.y); });
+    const yC = bp.ax ? null : (ba && ba.kyphEst && isNum(bp.shY) && isNum(bp.Lt)) ? bp.shY + 0.05 * bp.Lt : (bp.pts[0] ? bp.pts[0].y : null);   // 第89版：C7 の点より上（髪・襟）は描かない。首の付け根を推定したときは、推定の線が背中に着く高さより上を描かない
+    arr.forEach((v, i) => { if (v === null) { st = false; return; } const q = pointAt(bp, top + i); if (!q || (yC !== null && q.y < yC)) { st = false; return; } if (!st) { c.moveTo(q.x, q.y); st = true; } else c.lineTo(q.x, q.y); });
     c.stroke();
   }
   // 各点の接線
