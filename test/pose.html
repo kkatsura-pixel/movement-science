@@ -333,6 +333,12 @@
   #rateNote { font-size:13px; color:#a33; flex-basis:100%; }
   #vidTime { font-size:14px; color:var(--sub); font-variant-numeric: tabular-nums; min-width:9em; }
   #guide.note { white-space:normal; max-width:90%; text-align:center; }
+  /* 第92版：姿勢測定の撮影の枠（人型・中央の十字・傾きの丸）と案内 */
+  #capFrame { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #capGuide { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); width:92%; padding:8px 12px; border-radius:10px; font-size:14px; line-height:1.6; background:rgba(255,255,255,.82); color:#1d2a1a; pointer-events:none; white-space:pre-line; }
+  #capMsg { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:80%; padding:12px 16px; border-radius:10px; font-size:17px; line-height:1.6; background:rgba(170,51,51,.9); color:#fff; text-align:center; pointer-events:none; }
+  #stage.cap #guide { bottom:96px; }
+  #stage.capPort { aspect-ratio: var(--ar, 3 / 4); justify-self:center; width:min(100%, calc(78vh * var(--arn, 0.75))); height:auto; }   /* 縦長の映像のときは画面の枠も縦長（高さは画面の78%まで） */
   #guide { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); padding:6px 12px; border-radius:8px; font-size:15px; background:rgba(170,51,51,.85); color:#fff; pointer-events:none; white-space:nowrap; }
 </style>
 </head>
@@ -431,6 +437,9 @@
       <div id="tilt" class="hidden"></div>
       <div id="guide" class="hidden"></div>
       <div id="modeGuide" class="hidden"></div>
+      <svg id="capFrame" class="hidden" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="capGuide" class="hidden"></div>
+      <div id="capMsg" class="hidden"></div>
     </div>
     <div>
       <div id="b3Box" class="hidden">
@@ -965,7 +974,7 @@ function renderTables(r, hr, f) {
 renderTables(null, null, null);
 
 // ===== ② iPadの傾き（傾きセンサー。重力の向きから、画面の回転＝左右、画面の前後の傾きを出す） =====
-let tiltRoll = null, tiltPitch = null;
+let tiltRoll = null, tiltPitch = null, tiltRollS = null, tiltPitchS = null;
 // 第10版：画面の向き（縦・横）の情報は使わない。重力の向きが、iPadの縦・横どちらかの辺に一番近い向きから何度ずれているかを出す
 function tiltFromGravity(ax, ay, az) {
   if (![ax, ay, az].every(v => typeof v === 'number')) return null;
@@ -984,6 +993,9 @@ function onMotion(e) {
   const g = e.accelerationIncludingGravity; if (!g) return;
   const t = tiltFromGravity(g.x, g.y, g.z); if (!t) return;
   tiltRoll = t.roll; tiltPitch = t.pitch;
+  { const sg = Math.abs(g.y) >= Math.abs(g.x) ? Math.sign(g.y) || 1 : 0;   // 第92版：傾きの丸を動かす向き（縦向きのときだけ。端末ごとの符号の違いは縦の軸の向きで打ち消す）
+    tiltRollS = sg ? Math.atan2(g.x * sg, g.y * sg) * 180 / Math.PI : null; tiltPitchS = sg ? Math.atan2(g.z * sg, Math.hypot(g.x, g.y)) * 180 / Math.PI : null; }
+  if (typeof capSync === 'function') capSync();
   if (fileMode || imgMode || !stream) return;   // 動画・写真のとき、カメラを開始する前は出さない（第74版）
   // 第74版：書き換えは0.25秒に1回まで・表示が変わるときだけ（iPhone で傾きの表示を毎回書き換えると「読み込み」の選ぶ画面が開かないことがあったため）
   const now = performance.now(); if (now - (onMotion.t || 0) < 250) return; onMotion.t = now;
@@ -1338,6 +1350,7 @@ function guideShow4() {
 }
 function renderMode(res, hr, f) {
   if (typeof b3Update === 'function') b3Update();   // 第51版：3Dの体
+  try { capSync(); } catch (e) {}   // 第92版：撮影の枠（ページを開いた直後でまだ準備ができていないときは何もしない）
   const md = currentMode(), free = !md;
   document.getElementById('modeTable').classList.toggle('hidden', free || !!md.noTable);   // 第40版：ゴルフは表なし
   document.getElementById('angleTable').classList.toggle('hidden', !free);
@@ -1348,13 +1361,13 @@ function renderMode(res, hr, f) {
   if (md.needHand && !handOn) g += '（「手測定」を入にしてください）';
   if (md.needFace && !faceOn) g += '（「顔測定」を入にしてください）';
   const intro = modeSel.value === 'posture' && !running && !frozen;   // 第82版：姿勢測定で、まだボタンを押していないとき
-  if (intro) g = '（1）身長と性別を入力してください\n（2）「正面」次に「横」を撮影・読み込みします\n（3）「カメラ開始」で撮影か「読み込み」で画像の読み込みを選んでください';
+  if (intro) g = '（1）身長と性別を入力してください\n（2）「カメラ開始」を押し、iPad を縦向きにして「正面」次に「横」を撮影します';   // 第92版：姿勢測定は撮影だけ
   const next = modeSel.value === 'posture' && frozen && postNext;   // 第84版：正面を撮ったあとの案内は、画像の上の青い枠に出す
-  if (next) g = '次に「横」を撮影・読み込みしてください';
+  if (next) g = '次に「再開」を押して「横」を撮影してください';   // 第92版
   mg.classList.toggle('next', next);
   mg.classList.toggle('intro', intro);
   if (intro && statusEl.textContent === '「カメラ開始」か「読み込み」を押してください') statusEl.textContent = '';   // 第82版：案内（③）と同じ文は出さない
-  mg.textContent = g; mg.classList.toggle('hidden', !next && running && Date.now() >= guideUntil);   // 第64版：カメラ・動画が動き出してから4秒で消す
+  mg.textContent = g; mg.classList.toggle('hidden', !next && running && (Date.now() >= guideUntil || capActive()));   // 第92版：姿勢測定の撮影中は、画面の下の案内（2行）だけを出す   // 第64版：カメラ・動画が動き出してから4秒で消す
   document.getElementById('modeTitle').textContent = md.name;
   const rowsHtml = (rows) => rows.map(([n, vals, subs, d]) => {
     if (vals.length === 2) return `<tr><td>${n}</td><td class="big">${vals[0]}${mx(subs[0])}</td><td class="big">${vals[1]}${mx(subs[1])}</td><td class="num diff">${d}</td></tr>`;
@@ -1394,7 +1407,7 @@ function bodyUiSync() {
   document.getElementById('sexSel').classList.toggle('hidden', !needS);
   document.getElementById('maxResetBtn').classList.toggle('hidden', m !== 'rom');
 }
-function fpUiSync() { bodyUiSync(); document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
+function fpUiSync() { bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', modeSel.value === 'posture');   /* 第92版：姿勢測定は撮影だけ（読み込みのボタンを出さない。仕組みはページの中に残す） */ document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
 modeSel.onchange = () => { trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); if (imgMode) imgAutoShoot(); frontPrepSoon(); };
 fillSub();   // 第81版：ページを開いたときにも、最初の測定（姿勢測定）の正面・横を入れる（第79版で自由測定を外した後、空のままで姿勢測定が記録されなかった）
 subSel.onchange = () => { postNext = false; trf = { stand: null, flex: null }; if (modeSel.value === 'posture') postViewChanged(); fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); };
@@ -2015,6 +2028,7 @@ function loop() {
     } else { lastFace = null; lastFaceRes = null; smFace.clear(); }
     statBody = updStats(statBody, sureRes); statHand = updStats(statHand, lastHandRes); statFace = updStats(statFace, lastFaceRes);
     lastSide = visibleSide(lastLm) || lastSide;
+    capSync();   // 第92版
     drawPose(lastLm, lastHands, lastFace);
     renderTables(lastRes, lastHandRes, lastFaceRes);
     renderMode(lastRes, lastHandRes, lastFaceRes);
@@ -2355,6 +2369,11 @@ async function freezeNow() {
     statusEl.textContent = msg; recMsgHold = true; renderMode(lastRes, lastHandRes, lastFaceRes);
     return;
   }
+  if (modeSel.value === 'posture' && !fileMode && !imgMode) {   // 第92版：カメラで撮った姿勢測定は、体が枠に合っていなければ値を出さずに撮り直し
+    let why = capFitCheck();
+    if (!why && pv() === 'side' && lastLm && visibleSide(lastLm) === 'R') why = '左側をカメラに向けて、撮り直してください';   // 第92版：横はいつも左側で測る
+    if (why) { resumeBtn.onclick(); statusEl.textContent = why.endsWith('撮り直してください') ? why : why + '。撮り直してください'; recMsgHold = true; renderMode(lastRes, lastHandRes, lastFaceRes); return; }
+  }
   if (modeSel.value === 'posture' && pv() === 'front' && lastLm) {   // 第86版：正面の頭・肩・股関節・膝の傾きを読み直す
     statusEl.textContent = '撮影しました（正面の傾きを読み取り中…）'; renderMode(lastRes, lastHandRes, lastFaceRes);
     const fx = await frontRefine();
@@ -2484,8 +2503,77 @@ function makeShot() {   // 保存ボタンを押した瞬間にすぐ渡せる�
   }, 'image/png');
 }
 
+// ===== 第92版：姿勢測定の撮影の枠（Sportip と同じ考え方：人型の枠に体を収め、iPad の傾きが小さいときだけ撮れる） =====
+// 人型の線は自前で描いたもの。高さ1000の単位（頭のてっぺん0〜足の裏1000）、x は体の中心（横は外くるぶしの線）から
+const CAP_FRONT_R = [[0,0],[30,6],[44,30],[47,62],[44,96],[34,122],[22,134],[24,150],[40,166],[82,178],[112,190],[126,212],[131,250],[134,320],[136,390],[140,450],[143,500],[148,540],[150,580],[142,612],[128,614],[120,590],[118,545],[114,500],[107,440],[100,370],[94,300],[90,262],
+  [88,300],[80,360],[74,400],[80,440],[92,480],[100,530],[98,590],[90,650],[78,710],[72,760],[70,820],[62,890],[50,945],[48,965],[60,985],[56,1000],[22,1000],[14,985],[16,960],[18,900],[20,830],[18,760],[16,700],[12,620],[6,560],[0,540]];
+const CAP_SIDE = [[0,0],[-36,10],[-54,40],[-58,72],[-70,92],[-62,102],[-62,116],[-52,132],[-34,140],[-28,158],[-40,186],[-66,222],[-78,270],[-74,320],[-70,370],[-76,420],[-72,465],[-60,510],[-58,570],[-50,650],[-46,715],[-36,790],[-22,900],[-26,950],[-80,972],[-110,988],[-104,1000],[28,1000],[36,980],[26,950],[36,880],[50,800],[42,725],[46,640],[64,560],[70,500],[52,440],[50,380],[62,300],[64,240],[44,196],[34,160],[46,120],[54,70],[38,20]];
+const CAP_SIDE_ARM = [[-14,228],[-26,300],[-30,380],[-28,450],[-24,520],[-22,580],[-6,602],[10,590],[16,520],[20,450],[22,380],[20,300],[16,236]];
+function capPath(pts, closed) {   // 点を滑らかな線（Catmull-Rom）でつなぐ
+  const n = pts.length, P = (i) => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+    d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0]},${p2[1]}`;
+  }
+  return d + (closed ? 'Z' : '');
+}
+const CAP_FRONT = CAP_FRONT_R.concat(CAP_FRONT_R.slice(1, -1).reverse().map(([x, y]) => [-x, y]));
+const CAP_D = { front: capPath(CAP_FRONT, true), side: capPath(CAP_SIDE, true), sideArm: capPath(CAP_SIDE_ARM, false) };
+const CAP_TOP = 0.08, CAP_H = 0.84;   // 枠：画面の上から8%〜92%（画面の高さの84%）
+const CAP_FIT = { min: 0.70, max: 0.96, cx: 0.15 };   // 撮った後の確かめ：体の長さ（頭のてっぺん〜かかと）が画面の高さの70〜96%、体の中心が画面の中心から幅の15%以内（目安。iPad で試して決める）
+const CAP_TEXT = { front: '①2〜3m離れて腰の高さで構え、動く丸を中央に合わせて緑にしてください。\n②両足をそろえて立ってください。',
+  side: '①2〜3m離れて腰の高さで構え、動く丸を中央に合わせて緑にしてください。\n②左側をカメラに向けて横を向き、腕を体の横に下ろしてください。' };
+function capActive() { return modeSel.value === 'posture' && running && !frozen && !fileMode && !imgMode && !!stream; }
+function capPortrait() { return video.videoHeight > video.videoWidth; }
+function capTiltOk() { return tiltRoll !== null && tiltRoll <= TILT_OK_ROLL && tiltPitch <= TILT_OK_PITCH; }
+function capReady() { return capPortrait() && capTiltOk(); }
+function capWhy() { return !capPortrait() ? 'iPad を縦向きにしてください' : tiltRoll === null ? 'iPad の傾きを読み取れていません（ページを読み込み直し、「カメラ開始」のときに傾きの読み取りを許可してください）' : '動く丸を中央に合わせて、緑にしてください'; }
+let capKey = '';
+function capSync() {
+  const on = capActive(), st = document.getElementById('stage'), sv = document.getElementById('capFrame'), cg = document.getElementById('capGuide'), cm = document.getElementById('capMsg');
+  const port = on && capPortrait(), w = video.videoWidth || 3, h = video.videoHeight || 4;
+  st.classList.toggle('cap', on);
+  st.classList.toggle('capPort', modeSel.value === 'posture' && !fileMode && !imgMode && !!stream && capPortrait());   // 縦向きの映像のときは、画面の枠も縦長にする（撮った後もそのまま）
+  if (st.classList.contains('capPort')) { st.style.setProperty('--ar', `${w} / ${h}`); st.style.setProperty('--arn', (w / h).toFixed(4)); }
+  const ok = capTiltOk(), v = subSel.value === 'side' ? 'side' : 'front';
+  if (!counting) shootBtn.disabled = on && !capReady();
+  cg.classList.toggle('hidden', !port); if (port && cg.textContent !== CAP_TEXT[v]) cg.textContent = CAP_TEXT[v];
+  const msg = on && !port ? 'iPad を縦向きにしてください' : on && tiltRoll === null && performance.now() - (capSync.t0 || 0) > 3000 ? capWhy() : '';
+  if (!on) capSync.t0 = performance.now();
+  cm.classList.toggle('hidden', !msg); if (msg && cm.textContent !== msg) cm.textContent = msg;
+  sv.classList.toggle('hidden', !port);
+  if (!port) { capKey = ''; return; }
+  const u = h / 1000 * CAP_H, cx = w / 2, cy = h / 2, k = h * 0.012, cl = (a) => Math.max(-h * 0.4, Math.min(h * 0.4, a));
+  const dx = tiltRollS === null ? null : cl(tiltRollS * k), dy = tiltPitchS === null ? null : cl(tiltPitchS * k);
+  const key = [w, h, v, dx === null ? 'n' : Math.round(dx), dy === null ? 'n' : Math.round(dy), ok].join(',');
+  if (key === capKey) return; capKey = key;
+  const lw = Math.max(3, h / 260), r = h / 65;   // 横の人型はいつも左向き（左側をカメラに向ける。Sportip の「左側面」と同じ）
+  sv.setAttribute('viewBox', `0 0 ${w} ${h}`); sv.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  let html = `<g transform="translate(${cx},${(h * CAP_TOP).toFixed(1)}) scale(${u.toFixed(5)})" fill="none" stroke="rgba(215,215,215,.95)" stroke-width="${(lw / u).toFixed(2)}" stroke-linejoin="round" stroke-linecap="round">`
+    + `<path d="${CAP_D[v]}"/>` + (v === 'side' ? `<path d="${CAP_D.sideArm}"/>` : '') + `</g>`;
+  html += `<line x1="${cx}" y1="0" x2="${cx}" y2="${h}" stroke="rgba(235,60,60,.9)" stroke-width="${lw * 0.5}"/><line x1="0" y1="${cy}" x2="${w}" y2="${cy}" stroke="rgba(235,60,60,.9)" stroke-width="${lw * 0.5}"/>`;
+  html += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(235,60,60,.95)"/>`;
+  if (dx !== null && dy !== null) html += `<circle cx="${(cx + dx).toFixed(1)}" cy="${(cy + dy).toFixed(1)}" r="${r}" fill="${ok ? 'rgba(80,220,150,.95)' : 'rgba(235,60,60,.95)'}" stroke="#fff" stroke-width="${lw * 0.6}"/>`;
+  sv.innerHTML = html;
+}
+function capFitCheck() {   // 撮った直後：体が枠に合っているか（合わないときは値を出さない）
+  const lm = lastLm, w = vidW(), h = vidH(); if (!lm || !w || !h) return '体が映っていません';
+  const y = (i) => lm[i] && lm[i].visibility >= MIN_VIS ? lm[i].y : null;
+  const nose = y(0), feet = [27, 28, 29, 30].map(y).filter(v => v !== null);
+  if (nose === null) return '頭が画面に入っていません';
+  if (!feet.length) return '足が画面に入っていません';
+  const foot = Math.max(...feet), len = (foot - nose) / 0.92, top = foot - len;   // 鼻は頭のてっぺんから体の長さの約8%下（目安）
+  if (top < 0.005 || foot > 0.995) return '頭か足が画面から切れています';
+  if (len < CAP_FIT.min) return '体が小さく写っています（少し近づいて、人型の枠に体を合わせてください）';
+  if (len > CAP_FIT.max) return '体が大きく写っています（少し離れて、人型の枠に体を合わせてください）';
+  const hx = [23, 24].map(i => lm[i] && lm[i].visibility >= MIN_VIS ? lm[i].x : null).filter(v => v !== null);
+  if (hx.length && Math.abs(hx.reduce((a, b) => a + b, 0) / hx.length - 0.5) > CAP_FIT.cx) return '体が画面の中央から外れています（人型の枠に体を合わせてください）';
+  return '';
+}
 shootBtn.onclick = () => {
   if (!running || frozen || counting) return;
+  if (capActive() && !capReady()) { capSync(); return; }   // 第92版
   const sec = parseInt(document.getElementById('timerSel').value, 10);
   if (!sec) { freezeNow(); return; }
   let n = sec; countEl.textContent = n; countEl.classList.remove('hidden'); shootBtn.disabled = true;
@@ -2494,6 +2582,7 @@ shootBtn.onclick = () => {
     n -= 1;
     if (n > 0) { countEl.textContent = n; return; }
     clearInterval(counting); counting = null; countEl.classList.add('hidden'); shootBtn.disabled = false;
+    if (capActive() && !capReady()) { statusEl.textContent = capWhy() + '。撮影しませんでした'; recMsgHold = true; capSync(); return; }   // 第92版：数え終わったときに傾いていたら撮らない
     freezeNow();
   }, 1000);
 };
@@ -2544,7 +2633,7 @@ faceBtn.onclick = async () => {
     await loadFaceModel();
     faceOn = true; faceBtn.textContent = '顔測定：入'; faceBtn.classList.add('on');
     document.getElementById('faceTable').classList.remove('hidden');
-    statusEl.textContent = running ? '読み取り中（顔も測っています）' : '「カメラ開始」か「読み込み」を押してください';
+    statusEl.textContent = running ? '読み取り中（顔も測っています）' : modeSel.value === 'posture' ? '「カメラ開始」を押してください' : '「カメラ開始」か「読み込み」を押してください';
   } catch (e) {
     statusEl.textContent = '顔の読み取りを準備できませんでした：' + (e && e.message ? e.message : e);
   }
@@ -2569,7 +2658,7 @@ function cycleSel(selId, btnId, label) {
   b.textContent = label + '：' + sel.options[sel.selectedIndex].text;
 }
 cycleSel('modelSel', 'modelBtn', '画質'); cycleSel('timerSel', 'timerBtn', 'タイマー');
-bodyUiSync();
+bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', modeSel.value === 'posture');   // 第92版：開いたときも姿勢測定なら読み込みを出さない
 document.getElementById('comBtn').onclick = () => {   // 第19版：重心の入／切
   comOn = !comOn; const b = document.getElementById('comBtn');
   b.textContent = comOn ? '重心：入' : '重心：切'; b.classList.toggle('on', comOn); bodyUiSync();
@@ -3931,7 +4020,7 @@ function postViewChanged() {   // 正面と横を切り替えたとき：撮影�
   if (frozen) resumeBtn.onclick();
   if (imgMode) {
     exitImage(); try { video.pause(); } catch (e) {} video.srcObject = null; lastLm = null; drawPose(null, null, null);
-    statusEl.textContent = `${POSTURE_DEF[subSel.value].name}の写真を「読み込み」で選ぶか、「カメラ開始」を押してください`; recMsgHold = true;
+    statusEl.textContent = `「カメラ開始」を押して、${POSTURE_DEF[subSel.value].name}を撮影してください`; recMsgHold = true;
   }
   B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; B3.pitch = 0.12; B3.zoom = 1; B3.panX = 0; B3.panY = 0;
 }
