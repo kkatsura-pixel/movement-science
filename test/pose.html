@@ -2537,21 +2537,24 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
     if (line) put(line); };
   c.fillStyle = '#5b6e4f'; c.fillRect(x0 - fs * 0.5, y - fs * 1.1, gw + fs, fs * 1.5); c.font = F(fs * 0.9, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText('3Dボディスキャン', x0, y); y += lh * 1.2;   /* 第100版：正面・横と同じ緑の帯・白文字 */
   const put = (F) => { wrap(F.head, fs, '#1d2a1a', true); if (F.none) wrap(F.none, fs, '#1d2a1a');   // 第96版：画面と同じ文
-    F.blocks.forEach(b => { wrap(b.weak, fs, '#1d2a1a', false, '#2f6fd6'); wrap(b.strong, fs, '#1d2a1a', false, '#d23c3c');   /* 第101版の後：基本の文字は表と同じ大きさ */ wrap(b.src, fs * 0.62, '#5b6658'); y += fs * 0.5; });   /* 出典の行と次の行が重ならないように */ if (F.purple) wrap('伸びている・縮んでいるの両方：' + F.purple, fs, '#1d2a1a', false, '#8e44ad'); };   // 第99版：紫の行
+    F.blocks.forEach(b => { if (b.weak) wrap(b.weak, fs, '#1d2a1a', false, '#2f6fd6'); if (b.strong) wrap(b.strong, fs, '#1d2a1a', false, '#d23c3c');   /* 第101版の後：基本の文字は表と同じ大きさ */ });   /* 第103版の後：出典は3Dボディスキャンの段の一番下にまとめる */   /* 出典の行と次の行が重ならないように */ if (F.purple) wrap('伸びている・縮んでいるの両方：' + F.purple, fs, '#1d2a1a', false, '#8e44ad'); };   // 第99版：紫の行
   /* 第100版：説明も3Dの絵と同じく正面が先、横が後 */
   wrap('正面の筋肉の状態', fs, '#5b6e4f', true);   /* 第100版 */
   const FL = POST.front && b3FrontLines(POST.front.tilt);
   if (!POST.front) wrap('正面を撮影していません。', fs, '#8a8f86');
   else if (!FL) wrap('正面の傾きを読み取れませんでした。', fs, '#8a8f86');
   else put(FL);
-  y += fs * 0.5; wrap('横の筋肉の状態', fs, '#5b6e4f', true);
+  y += fs * 1.2; wrap('横の筋肉の状態', fs, '#5b6e4f', true);   /* 第103版の後：正面と横の間に余白 */
   const SL = POST.side && b3SideLines(POST.side.type);
   if (!POST.side) wrap('横を撮影していません。', fs, '#8a8f86');
   else if (!SL) wrap('姿勢タイプは出ていません。', fs, '#8a8f86');
   else put(SL);
   const at = [...document.querySelectorAll('#b3Box .note')].map(e => e.textContent.trim()).find(t => t.startsWith('3Dの体のデータ'));
   /* 第102版の後：「3Dの体のデータ」の行は下の段の下端にそろえる（先に行に分けて高さだけ測る） */
-  const atL = []; if (at) { c.font = F(fs * 0.62); let line = ''; for (const ch of at) { if (c.measureText(line + ch).width > gw && line) { atL.push(line); line = ch; } else line += ch; } if (line) atL.push(line); }
+  const atL = [], srcAll = [...new Set([].concat(FL && FL.srcs || [], SL && SL.srcs || []))];   /* 第103版の後：正面と横の出典をまとめて、「3Dの体のデータ」の行の上に */
+  c.font = F(fs * 0.62);
+  if (srcAll.length) { let line = ''; for (const ch of srcAll.join('、')) { if (c.measureText(line + ch).width > gw && line) { atL.push(line); line = ch; } else line += ch; } if (line) atL.push(line); }
+  if (at) { let line = ''; for (const ch of at) { if (c.measureText(line + ch).width > gw && line) { atL.push(line); line = ch; } else line += ch; } if (line) atL.push(line); }
   const atH = atL.length ? fs * 0.3 + atL.length * fs * 0.62 * 1.4 : 0;
   /* 3Dの体は、正面の筋肉の状態・横の筋肉の状態のそれぞれを正面・横・背面の3方向から（計6体）。並びは上の写真と同じ（左＝正面、右＝横） */
   const padT = fs * 2.2, padB = fs * 0.8;   /* 人体の上（見出しの文字の分）と下の余白 */
@@ -4172,6 +4175,32 @@ function b3ViewBtns() {
   s.classList.toggle('on', B3.colView !== 'front'); f.classList.toggle('on', B3.colView === 'front');
 }
 const JPS = { R: '右', L: '左' };
+function b3Items(txt) {   // 第103版の後：「伸びている：左の中殿筋・腓骨筋、右の…」を、左右と筋肉の名前の組に分ける
+  const out = []; String(txt || '').replace(/^[^：]*：/, '').split('、').forEach(seg => {
+    const m = seg.match(/^(左右|左|右)の/), sd = m ? m[1] : '', rest = m ? seg.slice(m[0].length) : seg;
+    rest.split('・').forEach(n => { n = n.trim(); if (!n) return; (sd === '左右' ? ['左', '右'] : [sd]).forEach(x => out.push({ sd: x, nm: n })); }); });
+  return out;
+}
+function b3Join(items, sep) {   // 第103版の後：組を「左の〜・〜、右の〜」の形に戻す（左右で同じなら「左右の〜」）
+  const L = items.filter(i => i.sd === '左').map(i => i.nm), R = items.filter(i => i.sd === '右').map(i => i.nm), N = items.filter(i => !i.sd).map(i => i.nm), parts = [];
+  if (L.length && R.length && L.length === R.length && L.every(x => R.includes(x))) parts.push('左右の' + L.join('・'));
+  else { const first = items.find(i => i.sd); const ord = first && first.sd === '右' ? [['右', R], ['左', L]] : [['左', L], ['右', R]];
+    ord.forEach(([sd, a]) => { if (a.length) parts.push(sd + 'の' + a.join('・')); }); }
+  if (N.length) parts.push(N.join(sep || '、'));   /* 左右のない筋肉のつなぎは元の文と同じ（正面は「・」、横は「、」） */
+  return parts.join('、');
+}
+function b3Merge(out, sep) {   // 第103版の後：いくつかの判定の🟦🟥を1組にまとめる。両方に入る筋肉は🟪だけに出し、同じ筋肉は1回だけ。出典はまとめて out.srcs に
+  const key = (i) => i.sd + '|' + i.nm, uniq = (a) => { const seen = new Set(); return a.filter(i => !seen.has(key(i)) && seen.add(key(i))); };
+  let W = uniq(out.blocks.flatMap(b => b3Items(b.weak))), S = uniq(out.blocks.flatMap(b => b3Items(b.strong)));
+  let P = uniq(b3Items(out.purple || ''));
+  const sK = new Set(S.map(key)), both = W.filter(i => sK.has(key(i)));
+  P = uniq(P.concat(both)); const pK = new Set(P.map(key));
+  W = W.filter(i => !pK.has(key(i))); S = S.filter(i => !pK.has(key(i)));
+  out.srcs = [...new Set(out.blocks.flatMap(b => String(b.src || '').split('、').map(x => x.trim()).filter(Boolean)))];
+  out.blocks = (W.length || S.length) ? [{ weak: W.length ? '伸びている：' + b3Join(W, sep) : '', strong: S.length ? '縮んでいる：' + b3Join(S, sep) : '', src: out.srcs.join('、') }] : [];
+  out.purple = P.length ? b3Join(P, sep) : '';
+  return out;
+}
 function b3FrontLines(t) {   // 第96版：正面の説明（表の正面の姿勢タイプに合わせる。数字は出さない）
   if (!t) return null;
   const out = { head: '姿勢タイプ：' + t.type, blocks: [] };
@@ -4196,7 +4225,7 @@ function b3FrontLines(t) {   // 第96版：正面の説明（表の正面の姿�
     weak: `伸びている：${sd(vg)}中殿筋`, strong: `縮んでいる：${sd(vg)}大腿筋膜張筋` });
   out.purple = b3PurpleText('front', t, null);   // 第99版：紫の行
   if (!out.blocks.length) out.none = 'この姿勢タイプでは、筋肉の色は付けていません。';
-  return out;
+  return b3Merge(out, '・');
 }
 function b3SideLines(pt) {   // 第96版：横の説明（ケンダルの分類＋頭部前方の首の筋肉）
   if (!pt) return null;
@@ -4208,7 +4237,7 @@ function b3SideLines(pt) {   // 第96版：横の説明（ケンダルの分類�
     strong: '縮んでいる：胸鎖乳突筋、頭最長筋、頭半棘筋、僧帽筋上部、大後頭直筋、小後頭直筋、上頭斜筋、頸長筋、前斜角筋、中斜角筋' });
   out.purple = b3PurpleText('side', null, pt);   // 第99版：紫の行（ケンダルと頭部前方で向きが逆の首の筋肉）
   if (!out.blocks.length) out.none = 'この姿勢タイプでは、筋肉の色は付けていません。';
-  return out;
+  return b3Merge(out, '、');
 }
 function b3Text() {
   const el = document.getElementById('b3Text'); if (!el) return;
@@ -4220,8 +4249,9 @@ function b3Text() {
   if (!F) s += B3.colView === 'front' ? '<div>正面を撮影すると、姿勢タイプの筋肉が出ます。</div>' : '<div>横向きで撮影すると、姿勢タイプの筋肉が出ます。</div>';
   else { s += `<div class="gr">${esc(F.head)}</div>`;
     if (F.none) s += `<div>${esc(F.none)}</div>`;
-    F.blocks.forEach(b => { s += `<div><span class="b3sw" style="background:#2f6fd6"></span>${esc(b.weak)}</div><div><span class="b3sw" style="background:#d23c3c"></span>${esc(b.strong)}</div><div class="note">${esc(b.src)}</div>`; });   // 第100版：■伸びている／■縮んでいる／出典
-    if (F.purple) s += `<div><span class="b3sw" style="background:#8e44ad"></span>${esc('伸びている・縮んでいるの両方：' + F.purple)}</div>`; }   // 第99版：紫の行
+    F.blocks.forEach(b => { if (b.weak) s += `<div><span class="b3sw" style="background:#2f6fd6"></span>${esc(b.weak)}</div>`; if (b.strong) s += `<div><span class="b3sw" style="background:#d23c3c"></span>${esc(b.strong)}</div>`; });   // 第103版の後：1組にまとめた🟦🟥
+    if (F.purple) s += `<div><span class="b3sw" style="background:#8e44ad"></span>${esc('伸びている・縮んでいるの両方：' + F.purple)}</div>`;
+    if (F.srcs && F.srcs.length) s += `<div class="note">${esc(F.srcs.join('、'))}</div>`; }   // 第103版の後：出典はまとめて下に   // 第99版：紫の行
   el.innerHTML = s;
 }
 document.getElementById('b3ViewS').onclick = () => { B3.colView = 'side'; b3Update(true); b3Reshot(); };
