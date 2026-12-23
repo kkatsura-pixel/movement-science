@@ -1062,12 +1062,10 @@ const MODE_DEF = {
   free: { name: '自由測定' },
   front: { name: '姿勢測定：正面', facing: 'front', guide: '正面を向き、頭から足先まで全身が入るように立ってください。明るい場所で、体の線が分かる服で撮ってください',
     items: [['headTilt', '頭の傾き（＋右が下）', 'one'], ['shoulderTilt', '肩の高さの左右差（＋右が下）', 'one'], ['pelvisTilt', '骨盤の高さの左右差（＋右が下）', 'one'], ['kneeTilt', '膝の高さの左右差（＋右が下）', 'one'],
-            ['trunk', '体幹の傾き', 'one'], ['kneeVV', '膝の内外反（＋内／−外）', 'lr']] },   // 第86版：上段を頭・肩・股関節・膝の順に。首の横の傾き・つま先の向き・肩の挙上・下制の行を消した
+            ['kneeVV', '膝の内外反（＋内／−外）', 'lr']] },   // 第94版：体幹の傾きの行を表示から消した（測定・判定はそのまま）   // 第86版：上段を頭・肩・股関節・膝の順に。首の横の傾き・つま先の向き・肩の挙上・下制の行を消した
   side: { name: '姿勢測定：横', facing: 'side', guide: '横を向き、頭から足先まで全身が入るように立ってください。首の後ろが見えるように、首の詰まった服は避けてください。明るい場所で、体の線が分かる服で撮ってください',
-    items: [['ptype', '姿勢タイプ（ケンダル分類・当ページの基準）', 'ptype'], ['preason', '判定の理由', 'preason'], ['pnote', '目立つ点', 'pnote'],
-            ['palign', '体の並び', 'palign'], ['trunkVA', '体幹の垂直の並び（肩峰〜大転子、＋前）', 'vis'], ['hipSapo', '股関節の角度（肩峰・大転子・外くるぶし、−は股関節が前）', 'vis'],
-            ['bodyVA', '肩の垂直のずれ（肩峰〜外くるぶし、＋前）', 'vis'],
-            ['hip', '股関節', 'vis'], ['kneeS', '膝の角度（＋曲がり／−伸びすぎ）', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis'],
+    items: [['ptype', '姿勢タイプ（ケンダル分類・当ページの基準）', 'ptype'],
+            // 第94版：判定の理由・目立つ点・体の並び・体幹の垂直の並び・股関節の角度・肩の垂直のずれ・股関節・膝・足首の角度の行を表示から消した（測定・判定はそのまま）
             ['earCm', '耳の前後のずれ（＋前）', 'cm'], ['shCm', '肩の前後のずれ（＋前）', 'cm'], ['hipCm', '股関節の前後のずれ（＋前）', 'cm'], ['knCm', '膝の前後のずれ（＋前）', 'cm'],
             ['kyph', '猫背（横向きのみ）', 'back'], ['lord', '腰の反り（＋反り／−丸まり。横向きのみ）', 'back'],
             ['sac', '仙骨の傾き（＋前傾。横向きのみ）', 'back']] },
@@ -1800,7 +1798,9 @@ function notify(msg) {
   const ge = document.getElementById('guide');
   ge.textContent = msg; ge.classList.add('note'); ge.classList.remove('hidden');
 }
-function evNoteSync() { const el = document.getElementById('evNote'); let t = []; try { t = noteLines(); } catch (e) {}   // 読み込みの途中（まだ準備ができていないとき）は空
+function evNoteSync() { const el = document.getElementById('evNote'); let t = []; try { t = noteLines(); } catch (e) {}
+  try { if (modeSel.value === 'posture' && (POST.front || POST.side)) {   // 第94版：姿勢測定は保存画像と同じ行（横の前後のずれの注意書き＋撮影した向きの出典。同じ行は1回だけ）
+    const u = [].concat(POST.side && POST.side.cmNote ? [CM_NOTE] : [], POST.front ? POST.front.notes : [], POST.side ? POST.side.notes : []); t = u.filter((x, i) => u.indexOf(x) === i); } } catch (e) {}   // 読み込みの途中（まだ準備ができていないとき）は空
   if (el) el.innerHTML = t.map(t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('<br>'); }   // 第75版：保存画像と同じ出典を画面にも出す
 function renderAllNow() { renderTables(lastRes, lastHandRes, lastFaceRes); renderMode(lastRes, lastHandRes, lastFaceRes); }
 // 止めた画面で点を指で動かす
@@ -2405,7 +2405,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   const F = (sz, bold) => `${bold ? 'bold ' : ''}${Math.round(sz)}px -apple-system, "Hiragino Sans", sans-serif`;
   const b3ok = B3.st === 'ready' && B3.ren, can3 = document.getElementById('b3Can');
   const b3W = Math.round(leftW / 2), b3H = b3ok ? Math.round(b3W * (can3.clientHeight || 380) / (can3.clientWidth || 460)) : 0;
-  const nRows = views.reduce((a, [v]) => a + (POST[v] ? POST[v].rows.length + POST[v].notes.length * 0.6 + 2 : 2), 0);
+  const nRows = views.reduce((a, [v]) => a + (POST[v] ? POST[v].rows.length + POST[v].notes.length * 0.6 + 2 : 2), 0) + 0.6;   // 第94版：「診断ではありません」の1行分
   const out = document.createElement('canvas'); out.width = leftW + panelW; out.height = Math.ceil(Hp + nRows * lh * 1.3 + lh * 12 + Math.max(b3H, lh * 24));
   const c = out.getContext('2d'); if (!c) throw new Error('画面の絵を作れませんでした（メモリ不足の可能性）');
   c.fillStyle = '#000'; c.fillRect(0, 0, leftW, out.height); c.fillStyle = '#f4f2ec'; c.fillRect(leftW, 0, panelW, out.height);
@@ -2449,6 +2449,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
       if (vals.length === 2) row(n, [vals[0], vals[1], d], [subs[0], subs[1], '']); else row(n, ['', vals[0], ''], ['', subs[0], '']);
     }
     c.font = F(fs * 0.62); c.fillStyle = '#5b6658';
+    if (have.length && v === have[have.length - 1][0]) { c.fillText(NOTE0, x0, y); y += fs * 0.9; }   // 第94版：画面と同じ「診断ではありません」の行（最後の向きの下に1回）
     if (POST[v].cmNote) { c.fillText(CM_NOTE, x0, y); y += fs * 0.9; }
     POST[v].notes.forEach(t => { c.fillText(t, x0, y); y += fs * 0.9; });
     y += fs * 0.4;
@@ -4007,6 +4008,7 @@ function postSnap() {   // 撮影したら（点を直したら）、その向�
   POST[v] = { X, pic: postPic(), rows: cp(modeRows(md, lastSide, lastRes, lastHandRes, lastFaceRes)), notes: noteLines(), cmNote: !!(shotCm && v === 'side'),
     type: v === 'side' ? classifyPosture() : null, tilt: v === 'front' ? frontTilt() : null,
     src: fileMode ? `動画（${fileName}・${video.currentTime.toFixed(2)}秒）` : imgMode ? `写真（${fileName}）` : 'カメラ' };
+  evNoteSync();   // 第94版：画面の出典の行を、記録した内容（保存画像と同じ）に合わせる
 }
 function b3FaceShot() {   // 第57版：横＝画面で顔が向いている側（右向きなら右向き）、正面＝正面から。大きさ・位置も最初に戻す
   const v = pv(), lm = lastLm;
