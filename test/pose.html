@@ -2459,7 +2459,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   const b3W = Math.round(leftW / 2), b3H = b3ok ? Math.round(b3W * (can3.clientHeight || 380) / (can3.clientWidth || 460)) : 0;
   const nRows = views.reduce((a, [v]) => a + (POST[v] ? POST[v].rows.length + POST[v].notes.length * 0.6 + 2 : 2), 0) + 0.6;   // 第94版：「診断ではありません」の1行分
   const headMin = () => { const R = document.querySelector('header.top').getBoundingClientRect(); return R.height * leftW / R.width; };
-  const out = document.createElement('canvas'); out.width = leftW + panelW; out.height = Math.ceil(Hp + headMin() + nRows * lh * 1.3 * 2 + lh * 24 + Math.max(b3H, lh * 24));   /* 第100版：上にヘッダーの分を足す */
+  const out = document.createElement('canvas'); out.width = leftW + panelW; out.height = Math.ceil(Hp + headMin() + nRows * lh * 1.3 * 2 + lh * 24 + Math.max(b3H, lh * 24) + fs * 6);   /* 第100版：上にヘッダーの分を足す */
   const c = out.getContext('2d'); if (!c) throw new Error('画面の絵を作れませんでした（メモリ不足の可能性）');
   c.fillStyle = '#000'; c.fillRect(0, 0, leftW, out.height); c.fillStyle = '#f4f2ec'; c.fillRect(leftW, 0, panelW, out.height);
   // 上段の左：正面・横の絵（第100版：表を書いた後、ヘッダーの下に置く）
@@ -2550,17 +2550,24 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   else if (!SL) wrap('姿勢タイプは出ていません。', fs, '#8a8f86');
   else put(SL);
   const at = [...document.querySelectorAll('#b3Box .note')].map(e => e.textContent.trim()).find(t => t.startsWith('3Dの体のデータ'));
-  if (at) { y += fs * 0.3; wrap(at, fs * 0.62, '#5b6658'); }   /* 出典の行と同じ大きさ */
-  // 第100版：3Dの体は説明を書いた後に、下段の高さいっぱいで描く。並びは上の写真と同じ（左＝正面、右＝横）
-  const cellH = Math.min(out.height - by, Math.max(b3H, Math.ceil(y + fs - by)));
+  /* 第102版の後：「3Dの体のデータ」の行は下の段の下端にそろえる（先に行に分けて高さだけ測る） */
+  const atL = []; if (at) { c.font = F(fs * 0.62); let line = ''; for (const ch of at) { if (c.measureText(line + ch).width > gw && line) { atL.push(line); line = ch; } else line += ch; } if (line) atL.push(line); }
+  const atH = atL.length ? fs * 0.3 + atL.length * fs * 0.62 * 1.4 : 0;
+  /* 3Dの体は、正面の筋肉の状態・横の筋肉の状態のそれぞれを正面・横・背面の3方向から（計6体）。並びは上の写真と同じ（左＝正面、右＝横） */
+  const padT = fs * 2.2, padB = fs * 0.8;   /* 人体の上（見出しの文字の分）と下の余白 */
+  const cellH = Math.max(1, Math.min(out.height - by - Math.ceil(padT + padB), Math.max(b3H, Math.ceil(y + atH + fs - by))));
   const keep = { cv: B3.colView, yaw: B3.yaw, pitch: B3.pitch, zoom: B3.zoom, panX: B3.panX, panY: B3.panY };
-  if (b3ok) { [['front', 0], ['side', b3W]].forEach(([cv, bx]) => {   // 第57版：横の筋肉は横の画像の向き、正面の筋肉は正面から描く
-      try { Object.assign(B3, { colView: cv, yaw: B3.home[cv] || 0, pitch: 0.12, zoom: 1, panX: 0, panY: 0 }); b3Colors(); b3Draw(b3W, cellH); c.drawImage(B3.ren.domElement, bx, by, b3W, cellH); } catch (e) {}
-      c.fillStyle = '#5b6e4f'; c.font = F(fs, true); c.textAlign = 'left'; c.fillText(cv === 'side' ? '横の筋肉の状態' : '正面の筋肉の状態', bx + fs * 0.6, by + fs * 1.4);   /* 第100版 */
+  if (b3ok) { const cw = Math.round(leftW / 6);
+    [['front', 0], ['side', 3]].forEach(([cv, g]) => {
+      Object.assign(B3, { colView: cv, pitch: 0.12, zoom: 1, panX: 0, panY: 0 }); b3Colors();
+      [B3.home.front || 0, B3.home.side || 0, (B3.home.front || 0) + Math.PI].forEach((yaw, k) => {
+        try { B3.yaw = yaw; b3Draw(cw, cellH); c.drawImage(B3.ren.domElement, (g + k) * cw, by + padT, cw, cellH); } catch (e) {} });
+      c.fillStyle = '#5b6e4f'; c.font = F(fs, true); c.textAlign = 'left'; c.fillText(cv === 'side' ? '横の筋肉の状態' : '正面の筋肉の状態', g * cw + fs * 0.6, by + fs * 1.4);
     });
     const can = document.getElementById('b3Can'); B3.ren.setSize(can.clientWidth, can.clientHeight, false); }
   Object.assign(B3, { colView: keep.cv, yaw: keep.yaw, pitch: keep.pitch, zoom: keep.zoom, panX: keep.panX, panY: keep.panY }); if (b3ok) { b3Colors(); b3Draw(); }
-  const H = Math.min(out.height, Math.ceil(Math.max(by + cellH, y + fs)));
+  const H = Math.min(out.height, Math.ceil(Math.max(by + padT + cellH + padB, y + atH + fs)));
+  if (atL.length) { c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left'; let ay = H - fs * 0.8 - (atL.length - 1) * fs * 0.62 * 1.4; atL.forEach(t => { c.fillText(t, x0, ay); ay += fs * 0.62 * 1.4; }); }
   const fin = document.createElement('canvas'); fin.width = out.width; fin.height = H; fin.getContext('2d').drawImage(out, 0, 0); fin.usedH = H;
   return fin;
 }
