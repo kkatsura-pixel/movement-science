@@ -3934,8 +3934,8 @@ function b3SidePose(X) {   // 静的姿勢（横）：体の点（＋撮影後�
   D.TRK = seg(S.hip, S.sh, 'hip' + sR, 'shoulder' + sR);   // 第82版：上半身（股関節〜肩）の向き
   D.PEL = ba && isNum(ba.sac) ? ba.sac - mid('sac') : 0;
   const bad = ba && isNum(ba.kyph) && ba.kyph < 0;   // 第58版：猫背がマイナス（あり得ない値）＝背中の点のずれ。背骨は平均の形のままにする
-  D.lumb = ba && !bad && isNum(ba.lord) && !lordCloth(ba.lord, document.getElementById('sexSel').value) ? ba.lord - mid('lord') : 0;   // 第59版（L-1）：「服の上から」のときは腰を平均の形のまま
-  D.thor = ba && !bad && isNum(ba.kyph) ? ba.kyph - mid('kyph') : 0;
+  D.lumb = ba && !bad && isNum(ba.lord) && !lordCloth(ba.lord, document.getElementById('sexSel').value) ? ba.lord - 22 : 0;   /* 第104版の後：3Dの人体（BodyParts3D）の腰の反りを、写真と同じ測り方（L5の点の傾き）で測った値 約22°との差だけ曲げる（平均の値ではずれていた） */   // 第59版（L-1）：「服の上から」のときは腰を平均の形のまま
+  D.thor = ba && !bad && isNum(ba.kyph) ? ba.kyph - 34 : 0;   /* 第104版の後：3Dの人体の猫背を同じ測り方で測った値 約34°との差だけ曲げる */
   const ear = g(side === 'L' ? 7 : 8);
   if (ba && !bad) { const c7 = backPts.pts[0]; D.neck = ear ? b3Wrap(b3Phi(c7, ear, dir) - b3PhiM(V('C7sp'), V('ear'))) : null; }
   else if (bad) { const sh = g(S.sh); D.neck = ear && sh ? b3Wrap(b3Phi(sh, ear, dir) - b3PhiM(V('shoulder' + sR), V('ear'))) : null; }   // C7 がずれているので、肩〜耳の線で首を合わせる
