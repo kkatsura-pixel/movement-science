@@ -325,6 +325,7 @@
   #frozenCan { display:none; } #stage.frozen #frozenCan { display:block; }   /* 第54版：撮影した瞬間の絵 */   /* 第53版：撮影した状態では撮り方の案内を出さない */
   #modeGuide { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:90%; padding:10px 16px; border-radius:8px; font-size:14px; line-height:1.6; background:rgba(30,90,168,.85); color:#fff; pointer-events:none; text-align:center; }   /* 第64版：横長にして画面の真ん中に */
   #modeTable td.big { font-size:20px; font-weight:700; text-align:right; font-variant-numeric: tabular-nums; }
+  #modeTable.post td.big { white-space:nowrap; }   /* 第95版：姿勢測定では値を折り返さない（項目名の側が折り返す） */
   .modeRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
   #canvas.editable { cursor:grab; }
   button.recb { border-color:#b3261e; color:#b3261e; }
@@ -848,6 +849,11 @@ let shotMask = null, lmEdited = false;   // 撮影時の切り抜き、体の点
 const BOX_TH = { headTilt: [1.4, 2.4], shoulderTilt: [1.15, 2.15], pelvisTilt: [0.9, 1.6], kneeTilt: [2.5, 4.75], earCm: [4.0, 7.1], shCm: [2.4, 4.6], hipCm: [3.35, 5.95], knCm: [2.25, 4.45] };
 const SIDE_CORR = { earCm: 2.21, shCm: 0.34, hipCm: 0.51, knCm: -0.37 };   // 横：外くるぶしからの距離 − 補正（34人の平均の差、こちら−Sportip）
 const FRONT_BIAS = { headTilt: -0.18, shoulderTilt: 0.01, pelvisTilt: -0.56, kneeTilt: -0.28 };   // 正面：35人の平均の差（こちら−Sportip）
+const KNEE_VV_TMP = 5, COM_ML_TMP = 10;   // 第95版：仮の区切り（膝の内外反 5°、重心の左右 10%）。後で根拠を調べて決める
+function word5(v, th, pos, neg) {   // 第95版：右下大／右下小／ズレなし／左下小／左下大 のうち当てはまる1つ（区切りは box5 と同じ）
+  const r = Math.round(v * 10) / 10, a = Math.abs(r);
+  return a < th[0] ? 'ズレなし' : (r > 0 ? pos : neg) + (a < th[1] ? 'ズレ小' : 'ズレ大');   // 第95版：「右ズレ小」「右下ズレ大」のように「ズレ」を入れる
+}
 function box5(v, th, pos, neg) {   // 例：前大□前小■ズレなし□後小□後大□（当てはまる1つを■）
   const r = Math.round(v * 10) / 10, a = Math.abs(r), i = a < th[0] ? 2 : r > 0 ? (a < th[1] ? 1 : 0) : (a < th[1] ? 3 : 4);
   return [pos + '大', pos + '小', 'ズレなし', neg + '小', neg + '大'].map((t, j) => t + (j === i ? '■' : '□')).join('');
@@ -1061,10 +1067,10 @@ function drawNumbers(c, lm, r, w, h, mirror, list) {
 const MODE_DEF = {
   free: { name: '自由測定' },
   front: { name: '姿勢測定：正面', facing: 'front', guide: '正面を向き、頭から足先まで全身が入るように立ってください。明るい場所で、体の線が分かる服で撮ってください',
-    items: [['headTilt', '頭の傾き（＋右が下）', 'one'], ['shoulderTilt', '肩の高さの左右差（＋右が下）', 'one'], ['pelvisTilt', '骨盤の高さの左右差（＋右が下）', 'one'], ['kneeTilt', '膝の高さの左右差（＋右が下）', 'one'],
-            ['kneeVV', '膝の内外反（＋内／−外）', 'lr']] },   // 第94版：体幹の傾きの行を表示から消した（測定・判定はそのまま）   // 第86版：上段を頭・肩・股関節・膝の順に。首の横の傾き・つま先の向き・肩の挙上・下制の行を消した
+    items: [['headTilt', '頭の傾き', 'one'], ['shoulderTilt', '肩の左右差', 'one'], ['pelvisTilt', '骨盤の左右差', 'one'], ['kneeTilt', '膝の左右差', 'one'],   // 第95版：名前を短く（数字を出さないので＋の向きの書き添えを消した）
+            ['kneeVV', '膝の内外反', 'lr']] },   // 第95版：数字を出さないので書き添えを消した   // 第94版：体幹の傾きの行を表示から消した（測定・判定はそのまま）   // 第86版：上段を頭・肩・股関節・膝の順に。首の横の傾き・つま先の向き・肩の挙上・下制の行を消した
   side: { name: '姿勢測定：横', facing: 'side', guide: '横を向き、頭から足先まで全身が入るように立ってください。首の後ろが見えるように、首の詰まった服は避けてください。明るい場所で、体の線が分かる服で撮ってください',
-    items: [['ptype', '姿勢タイプ（ケンダル分類・当ページの基準）', 'ptype'],
+    items: [['ptype', '姿勢タイプ', 'ptype'],   // 第95版：出典は下の行にあるので、名前の書き添えを消した
             // 第94版：判定の理由・目立つ点・体の並び・体幹の垂直の並び・股関節の角度・肩の垂直のずれ・股関節・膝・足首の角度の行を表示から消した（測定・判定はそのまま）
             ['earCm', '耳の前後のずれ（＋前）', 'cm'], ['shCm', '肩の前後のずれ（＋前）', 'cm'], ['hipCm', '股関節の前後のずれ（＋前）', 'cm'], ['knCm', '膝の前後のずれ（＋前）', 'cm'],
             ['kyph', '猫背（横向きのみ）', 'back'], ['lord', '腰の反り（＋反り／−丸まり。横向きのみ）', 'back'],
@@ -1213,17 +1219,17 @@ function alignEval(side, res) {
 function modeRows(md, side, res, hr, f) {
   const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min');
   const hMax = projStats(statHand, 'max'), fMax = projStats(statFace, 'max'), fMin = projStats(statFace, 'min');
-  const items = md.items.filter(it => !(md === MODE_DEF.front && it[0] === 'kneeVV' && !strictFront(lastLm, lastWorld)));   // 第86版：膝の内外反は真正面（肩の線・骨盤の線の回りが15°以内）のときだけ出す
+  const items = md.items.slice();   // 第95版：膝の内外反の、体の回りによる止め方をやめた（真正面に立っていても回りの推定が15°を超えて隠れていたため）   // 第86版：膝の内外反は真正面（肩の線・骨盤の線の回りが15°以内）のときだけ出す
   if (comOn && !Object.values(ROM_DEF).includes(md)) {   // 第19版：重心（入のとき。ROM以外の、向きが決まっている測定）
     if (md.facing === 'side') items.push(['comAP', '重心の前後の位置（かかと0％〜つま先100％）', 'vis']);
-    if (md.facing === 'front') items.push(['comML', '重心の左右の位置（両くるぶしの真ん中0、くるぶしの上で±100％、＋右）', 'one']);
+    if (md.facing === 'front') items.push(['comML', md === MODE_DEF.front ? '重心の左右の位置' : '重心の左右の位置（両くるぶしの真ん中0、くるぶしの上で±100％、＋右）', 'one']);   // 第95版：姿勢測定の正面は言葉で出すので書き添えを消した
     if (md === MODE_DEF.side) items.push(['comCm', '重心の前後のずれ（＋前）', 'cm']);
   }
-  if (md === MODE_DEF.front && frozen && frontFix && frontTypeName()) items.unshift(['ftype', '姿勢タイプ（正面）', 'ftype']);   // 第86版：肩か股関節が「大」のときだけ出す
+  if (md === MODE_DEF.front) items.unshift(['ftype', '姿勢タイプ', 'ftype']);   // 第95版：いつも出す（肩も骨盤も「大」でなければ「ノーマル」）。横と同じ名前   // 第86版：肩か股関節が「大」のときだけ出す
   if (backPts && backPts.ax && !items.some(it => it[2] === 'back')) items.push(['kyph', '猫背（横向きのみ）', 'back'], ['lord', '腰の反り（＋反り／−丸まり。横向きのみ）', 'back'], ['sac', '仙骨の傾き（＋前傾。横向きのみ）', 'back']);   // 第17.3版：横向きで撮影したときは、どの測定でも出す
   return items.map((it) => {
     const [k, name, type] = it, sg = (SIGNED.has(k) || k === 'kneeVV') && k !== 'comAP', u = PERCENT.has(k) ? '%' : '°';
-    if (type === 'ftype') return [name, [frontTypeName()], [''], ''];
+    if (type === 'ftype') return [name, [!frozen ? '撮影後に表示' : frontFix === null ? '読み取り中' : !frontFix ? '—' : (frontTypeName() || 'ノーマル')], [''], ''];   // 第95版：撮影前は「撮影後に表示」、読めないときは「—」
     if (type === 'ptype' || type === 'preason' || type === 'pnote') {   // 第18版：姿勢タイプの判定
       const pc = frozen ? classifyPosture() : null;
       if (!pc) return [name, [type === 'ptype' ? '撮影後に表示' : ''], [''], ''];
@@ -1254,9 +1260,18 @@ function modeRows(md, side, res, hr, f) {
       const label = backPts ? `${name}（${backPts.side === 'L' ? '左' : '右'}側）` : name;
       return [label, [br ? fmt(br[k], true, '°') + (k === 'kyph' && br.kyphEst ? '（推定）' : '') + (k === 'lord' && lordCloth(br.lord, document.getElementById('sexSel').value) ? '（服の上から）' : '') : (frozen ? (backPts ? '—（輪郭なし）' : '—') : '撮影後に表示')], [''], ''];
     }
-    if (md === MODE_DEF.front && frozen && k in FRONT_BIAS) {   // 第86版：正面の頭・肩・股関節・膝の傾き（撮影後は読み直した値と5つの四角）
+    if (md === MODE_DEF.front && (k === 'kneeVV' || k === 'comML')) {   // 第95版：膝の内外反・重心の左右の位置は、数字をやめて言葉（区切りは仮。後で決める）
+      if (!frozen) return [name, ['撮影後に表示'], [''], ''];
+      const cur = itemValue(it, side, res, hr, f);
+      const w = k === 'kneeVV' ? (v) => !isNum(v) ? '—' : Math.abs(v) < KNEE_VV_TMP ? 'ズレなし' : v > 0 ? '外反' : '内反'   // ＋＝膝が内側に入る＝外反（X脚）、−＝外に開く＝内反（O脚）
+                               : (v) => !isNum(v) ? '—' : Math.abs(v) < COM_ML_TMP ? 'ズレなし' : v > 0 ? '右寄り' : '左寄り';
+      if (k === 'kneeVV') return [name, [`左：${w(cur[0])}　右：${w(cur[1])}`], [''], ''];   // 第95版：見出しの「左・右・差」を消したので、左右を言葉の中に書く
+      return [name, cur.map(w), cur.map(() => ''), ''];
+    }
+    if (md === MODE_DEF.front && k in FRONT_BIAS) {   // 第95版：正面の頭・肩・骨盤・膝は、数字と5つの四角をやめ、当てはまる言葉を1つだけ出す（撮影後。区切りは第86版のまま）
+      if (!frozen) return [name, ['撮影後に表示'], [''], ''];
       const fv = frontFix ? frontFix[k] : null;
-      return [name, [frontFix === null ? '読み取り中' : isNum(fv) ? (fv > 0.05 ? '+' : '') + fv.toFixed(1) + '°' : '—'], [isNum(fv) ? box5(fv, BOX_TH[k], '右', '左') : ''], ''];   // 5つの四角は値の下に小さく
+      return [name, [frontFix === null ? '読み取り中' : isNum(fv) ? word5(fv, BOX_TH[k], k === 'headTilt' ? '右' : '右下', k === 'headTilt' ? '左' : '左下') : '—'], [''], ''];
     }
     const cur = itemValue(it, side, res, hr, f);
     const mxv = type === 'hand' ? itemValue(it, side, null, hMax, null) : type === 'face' ? itemValue(it, side, null, null, fMax) : itemValue(it, side, bMax, null, null);
@@ -1369,8 +1384,11 @@ function renderMode(res, hr, f) {
   document.getElementById('modeTitle').textContent = md.name;
   const rowsHtml = (rows) => rows.map(([n, vals, subs, d]) => {
     if (vals.length === 2) return `<tr><td>${n}</td><td class="big">${vals[0]}${mx(subs[0])}</td><td class="big">${vals[1]}${mx(subs[1])}</td><td class="num diff">${d}</td></tr>`;
+    if (modeSel.value === 'posture') return `<tr><td>${n}</td><td class="big" colspan="3">${vals[0]}${mx(subs[0])}</td></tr>`;   // 第95版：姿勢測定では「左右差」の空いた列にも値を広げる（無駄な余白で折り返さないように）
     return `<tr><td>${n}</td><td class="big" colspan="2">${vals[0]}${mx(subs[0])}</td><td></td></tr>`;
   }).join('');
+  document.getElementById('modeTable').classList.toggle('post', modeSel.value === 'posture');
+  { const th = document.querySelectorAll('#modeTable thead th'); ['左', '右', '左右差'].forEach((t, i) => { if (th[i + 1]) th[i + 1].textContent = modeSel.value === 'posture' ? '' : t; }); }   // 第95版：姿勢測定では見出しの「左・右・左右差」を出さない
   if (modeSel.value === 'posture') {   // 第56版：正面と横を1つの表に
     document.getElementById('modeTitle').textContent = '姿勢測定（正面・横）';
     let html = '';
@@ -2423,7 +2441,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   let y = fs * 1.6;
   c.textAlign = 'left'; c.fillStyle = '#1d2a1a'; c.font = F(fs * 1.1, true); c.fillText('統合運動科学リファレンス', x0, y); y += lh;
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, x0, y); y += lh;
-  views.forEach(([v, nm]) => { if (POST[v]) { c.fillText(`${nm}：${POST[v].src}`, x0, y); y += lh; } });
+  // 第95版：「正面：〜」「横：〜」（撮り方）の行は出さない
   const shown = (id) => !document.getElementById(id).classList.contains('hidden');   // 第60版：出している欄の値だけ載せる
   const who = [shown('heightLab') && heightCm() ? `身長 ${heightCm()}cm` : '', shown('weightLab') && weightKg() ? `体重 ${weightKg()}kg` : '', shown('sexSel') ? sexLabel() : ''].filter(Boolean).join('・');
   if (who) { c.fillText(who, x0, y); y += lh; }
@@ -2443,7 +2461,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   views.forEach(([v, nm]) => {
     y += lh * 0.2; c.fillStyle = '#e6ede3'; c.fillRect(leftW + fs * 0.5, y - fs * 1.1, panelW - fs, fs * 1.5);
     c.font = F(fs * 0.9, true); c.fillStyle = '#1e5aa8'; c.textAlign = 'left'; c.fillText(nm, x0, y);
-    c.textAlign = 'right'; c.fillStyle = '#5b6658'; c.font = F(fs * 0.8, true); ['左', '右', '差'].forEach((t, i) => c.fillText(t, [c1, c2, c3][i], y)); c.textAlign = 'left'; y += lh;
+    c.textAlign = 'left'; y += lh;   // 第95版：見出しの「左・右・差」は出さない
     if (!POST[v]) { c.font = F(fs * 0.85); c.fillStyle = '#8a8f86'; c.fillText('まだ撮影していません', x0, y); y += lh; return; }
     for (const [n, vals, subs, d] of POST[v].rows) {
       if (vals.length === 2) row(n, [vals[0], vals[1], d], [subs[0], subs[1], '']); else row(n, ['', vals[0], ''], ['', subs[0], '']);
