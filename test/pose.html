@@ -849,7 +849,7 @@ let shotMask = null, lmEdited = false;   // 撮影時の切り抜き、体の点
 const BOX_TH = { headTilt: [1.4, 2.4], shoulderTilt: [1.15, 2.15], pelvisTilt: [0.9, 1.6], kneeTilt: [2.5, 4.75], earCm: [4.0, 7.1], shCm: [2.4, 4.6], hipCm: [3.35, 5.95], knCm: [2.25, 4.45] };
 const SIDE_CORR = { earCm: 2.21, shCm: 0.34, hipCm: 0.51, knCm: -0.37 };   // 横：外くるぶしからの距離 − 補正（34人の平均の差、こちら−Sportip）
 const FRONT_BIAS = { headTilt: -0.18, shoulderTilt: 0.01, pelvisTilt: -0.56, kneeTilt: -0.28 };   // 正面：35人の平均の差（こちら−Sportip）
-const KNEE_VV_TMP = 5, COM_ML_TMP = 10;   // 第95版：仮の区切り（膝の内外反 5°、重心の左右 10%）。後で根拠を調べて決める
+const KNEE_VV_TMP = 3, COM_ML_TMP = 10;   // 第98版：膝の内外反の区切りを 3°に（レントゲンの股関節・膝・足首の角度で中間＝0±3°）。重心の左右の位置は姿勢測定の表に出さなくなった   // 第95版：仮の区切り（膝の内外反 5°、重心の左右 10%）。後で根拠を調べて決める
 function word5(v, th, pos, neg) {   // 第95版：右下大／右下小／ズレなし／左下小／左下大 のうち当てはまる1つ（区切りは box5 と同じ）
   const r = Math.round(v * 10) / 10, a = Math.abs(r);
   return a < th[0] ? 'ズレなし' : (r > 0 ? pos : neg) + (a < th[1] ? 'ズレ小' : 'ズレ大');   // 第95版：「右ズレ小」「右下ズレ大」のように「ズレ」を入れる
@@ -1222,7 +1222,7 @@ function modeRows(md, side, res, hr, f) {
   const items = md.items.slice();   // 第95版：膝の内外反の、体の回りによる止め方をやめた（真正面に立っていても回りの推定が15°を超えて隠れていたため）   // 第86版：膝の内外反は真正面（肩の線・骨盤の線の回りが15°以内）のときだけ出す
   if (comOn && !Object.values(ROM_DEF).includes(md)) {   // 第19版：重心（入のとき。ROM以外の、向きが決まっている測定）
     if (md.facing === 'side') items.push(['comAP', '重心の前後の位置（かかと0％〜つま先100％）', 'vis']);
-    if (md.facing === 'front') items.push(['comML', md === MODE_DEF.front ? '重心の左右の位置' : '重心の左右の位置（両くるぶしの真ん中0、くるぶしの上で±100％、＋右）', 'one']);   // 第95版：姿勢測定の正面は言葉で出すので書き添えを消した
+    if (md.facing === 'front' && md !== MODE_DEF.front) items.push(['comML', md === MODE_DEF.front ? '重心の左右の位置' : '重心の左右の位置（両くるぶしの真ん中0、くるぶしの上で±100％、＋右）', 'one']);   // 第95版：姿勢測定の正面は言葉で出すので書き添えを消した   // 第98版：姿勢測定の正面では表に出さない（足を閉じ気味に立つとほとんど「—」になるため。重心の印は写真の上に出す）
     if (md === MODE_DEF.side) items.push(['comCm', '重心の前後のずれ（＋前）', 'cm']);
   }
   if (md === MODE_DEF.front) items.unshift(['ftype', '姿勢タイプ', 'ftype']);   // 第95版：いつも出す（肩も骨盤も「大」でなければ「ノーマル」）。横と同じ名前   // 第86版：肩か股関節が「大」のときだけ出す
