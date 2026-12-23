@@ -209,7 +209,7 @@
                    動きを見る測定（フォームチェック・フォースプレート・歩行・球速・投球・ゴルフ）は動画が必要なので、写真では「動画を読み込んでください」と案内する。写真の長い辺が1920を超えるときは1920に縮めて読む。
      第51版での変更：静的姿勢（横）で、映像の横に3Dの体（BodyParts3D の骨と筋肉）を出す。体の点に合わせて部位ごとに前後に回し、撮影後は背骨の曲がり（猫背・腰の反り）と骨盤の傾きも反映。
                    姿勢タイプごとに、伸ばされて弱くなりやすい筋肉（青）と短く強くなりやすい筋肉（赤）を色分け（Kendall ら 1993）。指でなぞると回せる。
-                   BodyParts3D にない腹直筋・内腹斜筋・腹横筋・腰方形筋・多裂筋・広背筋は Z-Anatomy（CC BY-SA 4.0）から取り出して位置を合わせた（bp3d/bp3d_za_v1.*、このデータは CC BY-SA 4.0）。
+                   BodyParts3D にない腹直筋・内腹斜筋・腹横筋・腰方形筋・多裂筋・広背筋（第51版）と、僧帽筋上部・肩甲挙筋・大胸筋・斜角筋・頸長筋・後頭下の筋肉・前頭直筋・外側頭直筋・多裂筋（首）（第97版）、そのほか3Dにまだない体のすべての筋肉330個（第97版、近くの骨の位置の差で合わせた）は Z-Anatomy（CC BY-SA 4.0）から取り出した（bp3d/bp3d_za_v2.*、このデータは CC BY-SA 4.0）。
      第50版での変更：「くわしい内容」から、出していない項目・使っていない値・仮の値の理由の文、見つかっていない・確かめていない・出典が弱いことを書いた文、「ページ独自の判定」という書き方を消す（投球・ゴルフ）。
      第49版での変更：歩行（正面）の足先の外向きの角度で、つま先がかかとよりカメラに近いため大きく写る分を、かかととつま先の写る高さの比で打ち消す（カメラを水平に置く前提）。
                    投球の「足が着いた時の前の膝の曲がり」と、それを使う「前の膝の伸び（着いた時→離す時）」を外す（着地の膝の1台のカメラでの誤差19.2°、PitchLab）。
@@ -448,7 +448,7 @@
         <canvas id="b3Can"></canvas>
         <div class="b3ctl"><button id="b3ViewS" class="toggle">横の筋肉</button><button id="b3ViewF" class="toggle">正面の筋肉</button><button id="b3Mus" class="toggle on">筋肉：入</button><button id="b3Reset">向きを戻す</button><button id="postClear">姿勢の記録を消す</button></div>
         <div id="b3Text"></div>
-        <div class="note">3Dの体のデータ：BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International／腹直筋・内腹斜筋・腹横筋・腰方形筋・多裂筋・広背筋：Z-Anatomy - The libre 3D atlas of anatomy（BodyParts3D を元にした模型）, CC BY-SA 4.0</div>
+        <div class="note">3Dの体のデータ：BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International／BodyParts3D にない筋肉：Z-Anatomy - The libre 3D atlas of anatomy（BodyParts3D を元にした模型）, CC BY-SA 4.0</div>
       </div>
       <div id="spdBox" class="hidden">
         <div class="grfHead">球速測定</div>
@@ -1661,7 +1661,7 @@ function classifyPosture() {
   const kendall = type;
   if (headF) type = type === '理想' ? '頭部前方姿勢' : type + '＋頭部前方';   // 第90版：頭が前に出ていれば「理想」にしない
   const reasons = base.concat([swayTxt + (swayCond ? '↑' : ''), headTxt + (headF ? '↑' : '')]);
-  return { type, kendall, reasons, notes };
+  return { type, kendall, headF, reasons, notes };   // 第96版：headF（頭部前方）を3Dの筋肉に使う
 }
 // C7を使う3項目（Hazar 2015）：頭蓋脊椎角・体幹の角度・スウェイの角度
 function c7Measures(bp, lm, w, h) {
@@ -2318,14 +2318,9 @@ function composeImage(when, reuse, reserve) {
         for (const ch of t) { const room = gw - (first && sw ? sz * 1.3 : 0); if (c.measureText(line + ch).width > room && line) { put(line); line = ch; } else line += ch; }
         if (line) put(line); };
       c.font = F(fs, true); c.fillStyle = '#1e5aa8'; c.textAlign = 'left'; c.fillText('3Dの体', x0, y); y += lh * 1.1;
-      const pt = B3.info, K = pt && B3_KENDALL[pt.kendall || pt.type];
-      if (pt) wrap('姿勢タイプ：' + pt.type, fs, '#1d2a1a', true);
-      if (K) {
-        y += fs * 0.3;
-        wrap('この姿勢タイプで起こりやすいとされる筋肉（ケンダルの分類による）', fs * 0.85, '#1d2a1a');
-        wrap(K.txt[0], fs * 0.85, '#1d2a1a', false, '#2f6fd6'); wrap(K.txt[1], fs * 0.85, '#1d2a1a', false, '#d23c3c');
-        y += fs * 0.3; wrap('薄い色は、但し書きのある筋肉です。', fs * 0.62, '#5b6658');
-      }
+      const SL = b3SideLines(B3.info);   // 第96版：画面と同じ文
+      if (SL) { wrap(SL.head, fs, '#1d2a1a', true); if (SL.none) wrap(SL.none, fs * 0.85, '#1d2a1a');
+        SL.blocks.forEach(b => { y += fs * 0.3; wrap(b.lead, fs * 0.85, '#1d2a1a'); wrap(b.weak, fs * 0.85, '#1d2a1a', false, '#2f6fd6'); wrap(b.strong, fs * 0.85, '#1d2a1a', false, '#d23c3c'); if (b.note) { y += fs * 0.3; wrap(b.note, fs * 0.62, '#5b6658'); } }); }
       const at = [...document.querySelectorAll('#b3Box .note')].map(e => e.textContent.trim()).find(t => t.startsWith('3Dの体のデータ'));
       if (at) { y += fs * 0.3; wrap(at, fs * 0.55, '#5b6658'); }
       const H = Math.min(out.height, Math.ceil(Math.max(by + b3H, y) + fs));   // 下段の高さ＝3Dの絵と説明の長い方
@@ -2489,22 +2484,17 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
     if (line) put(line); };
   c.font = F(fs, true); c.fillStyle = '#1e5aa8'; c.textAlign = 'left'; c.fillText('3Dの体', x0, y); y += lh * 1.1;
   wrap('横の筋肉', fs * 0.9, '#1e5aa8', true);
-  const pt = POST.side && POST.side.type, K = pt && B3_KENDALL[pt.kendall || pt.type];
+  const put = (F) => { wrap(F.head, fs, '#1d2a1a', true); if (F.none) wrap(F.none, fs * 0.85, '#1d2a1a');   // 第96版：画面と同じ文
+    F.blocks.forEach(b => { wrap(b.lead, fs * 0.85, '#1d2a1a'); wrap(b.weak, fs * 0.85, '#1d2a1a', false, '#2f6fd6'); wrap(b.strong, fs * 0.85, '#1d2a1a', false, '#d23c3c'); if (b.note) wrap(b.note, fs * 0.62, '#5b6658'); }); };
+  const SL = POST.side && b3SideLines(POST.side.type);
   if (!POST.side) wrap('横を撮影していません。', fs * 0.85, '#8a8f86');
-  else if (!pt) wrap('姿勢タイプは出ていません。', fs * 0.85, '#8a8f86');
-  else {
-    wrap('姿勢タイプ：' + pt.type, fs, '#1d2a1a', true);
-    if (K) { wrap('この姿勢タイプで起こりやすいとされる筋肉（ケンダルの分類による）', fs * 0.85, '#1d2a1a');
-      wrap(K.txt[0], fs * 0.85, '#1d2a1a', false, '#2f6fd6'); wrap(K.txt[1], fs * 0.85, '#1d2a1a', false, '#d23c3c');
-      wrap('薄い色は、但し書きのある筋肉です。', fs * 0.62, '#5b6658'); }
-  }
+  else if (!SL) wrap('姿勢タイプは出ていません。', fs * 0.85, '#8a8f86');
+  else put(SL);
   y += fs * 0.5; wrap('正面の筋肉', fs * 0.9, '#1e5aa8', true);
-  const FL = b3FrontLines(POST.front && POST.front.tilt);
+  const FL = POST.front && b3FrontLines(POST.front.tilt);
   if (!POST.front) wrap('正面を撮影していません。', fs * 0.85, '#8a8f86');
-  else if (!FL) wrap('骨盤の傾きを測れませんでした。', fs * 0.85, '#8a8f86');
-  else { wrap(FL.head, fs, '#1d2a1a', true);
-    if (FL.none) wrap(FL.none, fs * 0.85, '#1d2a1a');
-    else { wrap(FL.lead, fs * 0.85, '#1d2a1a'); wrap(FL.weak, fs * 0.85, '#1d2a1a', false, '#2f6fd6'); wrap(FL.strong, fs * 0.85, '#1d2a1a', false, '#d23c3c'); wrap(FL.note, fs * 0.62, '#5b6658'); } }
+  else if (!FL) wrap('正面の傾きを読み取れませんでした。', fs * 0.85, '#8a8f86');
+  else put(FL);
   const at = [...document.querySelectorAll('#b3Box .note')].map(e => e.textContent.trim()).find(t => t.startsWith('3Dの体のデータ'));
   if (at) { y += fs * 0.3; wrap(at, fs * 0.55, '#5b6658'); }
   const H = Math.min(out.height, Math.ceil(Math.max(by + b3H, y) + fs));
@@ -3763,9 +3753,9 @@ const B3_KENDALL = {
   '前弯': { weak: ['ext_obl', 'rect_abd', 'int_obl'], weakL: ['hamstr'], strong: ['lowback', 'hipflex1', 'hipflex2'], strongL: [],
     txt: ['伸ばされて弱くなりやすい：お腹の前の筋肉（ハムストリングは少し伸ばされるが、弱いとは限らない）', '短く強くなりやすい：腰の筋肉、股関節の屈筋'] },
   '平背': { weak: ['hipflex1'], weakL: ['upback_ext', 'lowback'], strong: ['hamstr'], strongL: ['ext_obl', 'rect_abd', 'int_obl'],
-    txt: ['伸ばされて弱くなりやすい：1関節の股関節屈筋（背中の筋肉は少し伸ばされるが、弱くない）', '短く強くなりやすい：ハムストリング（腹筋はしばしば強い）'] },
+    txt: ['伸ばされて弱くなりやすい：単関節の股関節屈筋（背中の筋肉は少し伸ばされるが、弱くない）', '短く強くなりやすい：ハムストリング（腹筋はしばしば強い）'] },
   'スウェイバック': { weak: ['hipflex1', 'ext_obl', 'upback_ext', 'neck_flex'], weakL: [], strong: ['hamstr', 'int_obl'], strongL: [],
-    txt: ['伸ばされて弱くなりやすい：1関節の股関節屈筋、外腹斜筋、背中の上部の伸筋、首の前の筋肉', '短く強くなりやすい：ハムストリング、内腹斜筋の上部（腰の筋肉は短くない）'] },
+    txt: ['伸ばされて弱くなりやすい：単関節の股関節屈筋、外腹斜筋、背中の上部の伸筋、首の前の筋肉', '短く強くなりやすい：ハムストリング、内腹斜筋の上部（腰の筋肉は短くない）'] },
 };
 const B3_COL = { bone: 0xe9e2cf, weak: 0x2f6fd6, weakL: 0x9cc2f2, strong: 0xd23c3c, strongL: 0xf2a6a6, mus: 0xc98a7a };
 async function b3Load() {
@@ -3774,7 +3764,7 @@ async function b3Load() {
   try {
     const T = B3.T = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
     const [man, buf, manZ, bufZ] = await Promise.all([fetch('bp3d/bp3d_v2.json').then(r => r.json()), fetch('bp3d/bp3d_v2.bin').then(r => r.arrayBuffer()),
-      fetch('bp3d/bp3d_za_v1.json').then(r => r.json()), fetch('bp3d/bp3d_za_v1.bin').then(r => r.arrayBuffer())]);   // 第51版：BodyParts3D にない筋肉（腹直筋など）は Z-Anatomy（CC BY-SA 4.0）から
+      fetch('bp3d/bp3d_za_v2.json').then(r => r.json()), fetch('bp3d/bp3d_za_v2.bin').then(r => r.arrayBuffer())]);   // 第51版：BodyParts3D にない筋肉（腹直筋など）は Z-Anatomy（CC BY-SA 4.0）から
     B3.man = man;
     const can = document.getElementById('b3Can');
     const ren = B3.ren = new T.WebGLRenderer({ canvas: can, antialias: true, alpha: true });
@@ -3922,7 +3912,8 @@ const B3_OVER = { ext_obl: ['int_obl', 'trans_abd'], int_obl: ['trans_abd'] };  
 // 大腿筋膜張筋は「弱い（強い）とは限らない」の但し書きがあるので薄い色（Kendall ら 1993 の図、Chaitow の教科書の転載）
 const B3_FRONT = { weak: { H: ['glut_med', 'peron'], L: ['lat_trunk', 'adduct', 'tib_post', 'toe_flex'] }, weakL: { H: ['tfl'], L: [] },
                    strong: { H: ['lat_trunk', 'adduct', 'tib_post', 'toe_flex'], L: ['glut_med', 'peron'] }, strongL: { H: [], L: ['tfl'] } };
-const B3_FRONT_CUT = 5.6;   // 骨盤の左右差がこれを超えたら色を付ける（健康な人の立位X線の正常範囲 0〜5.6°、J Exp Orthop 2023）
+const FHP_SHORT = /sternocleidomastoid|longissimus capitis|semispinalis capitis|upper trapezius|rectus capitis posterior major|rectus capitis posterior minor|obliquus capitis superior|longus colli|scalenus anterior|scalenus medius/, FHP_LONG = /longus capitis|longissimus cervicis|iliocostalis cervicis|semispinalis cervicis|splenius cervicis|splenius capitis|levator scapulae|multifidus cervicis|rectus capitis anterior|rectus capitis lateralis/;   // 第97版：Z-Anatomy から加えた首の筋肉も入れる   // 第96版：頭部前方で縮む／伸ばされる首の筋肉（Khayatzadeh ら 2017、Phys Ther）
+const B3_FRONT_CUT = 5.6;   // 第96版：使わなくなった（色は表の正面の姿勢タイプで決める）。記録のため残す   // 骨盤の左右差がこれを超えたら色を付ける（健康な人の立位X線の正常範囲 0〜5.6°、J Exp Orthop 2023）
 function b3Side(m) { const n = m.userData.name || ''; return /\bright\b/.test(n) ? 'R' : /\bleft\b/.test(n) ? 'L' : ''; }
 function b3InG(m, g) {   // 筋肉がそのまとまりに入るか（大腿筋膜張筋・腰方形筋は名前で見る）
   const gr = m.userData.group, n = m.userData.name || '';
@@ -3932,10 +3923,16 @@ function b3InG(m, g) {   // 筋肉がそのまとまりに入るか（大腿筋�
 }
 function b3ColorOf(m) {
   if (B3.colView === 'front') {
-    const t = B3.tilt; if (!t || !(t.deg > B3_FRONT_CUT)) return null;
-    const hl = b3Side(m) === t.high ? 'H' : b3Side(m) ? 'L' : null; if (!hl) return null;
-    for (const k of ['weak', 'weakL', 'strong', 'strongL']) if (B3_FRONT[k][hl].some(g => b3InG(m, g))) return B3_COL[k];
+    const t = B3.tilt, sd = b3Side(m); if (!t || !sd) return null;   // 第96版：表の正面の姿勢タイプに合わせる（骨盤・肩が「ズレ大」のときだけ）
+    if (t.pel) { const hl = sd === t.pel ? 'L' : 'H';   // 骨盤：下がっている側の反対が高い側（H）
+      for (const k of ['weak', 'weakL', 'strong', 'strongL']) if (B3_FRONT[k][hl].some(g => b3InG(m, g))) return B3_COL[k]; }
+    if (t.sh && sd === t.sh && (m.userData.group === 'lat' || m.userData.group === 'pec_maj')) return B3_COL.strong;   // 肩：下がっている側の広背筋・大胸筋（Sahrmann 2002）
+    if (t.sh && sd === t.sh && m.userData.group === 'trap_up') return B3_COL.weak;   // 第97版：下がっている側の僧帽筋上部は長くなる（Sahrmann 2002）
     return null;
+  }
+  if (B3.info && B3.info.headF && (m.userData.group === 'neck_flex' || m.userData.group === 'neck_ext' || m.userData.group === 'trap_up' || m.userData.group === 'lev_scap')) {   // 第96版：頭部前方の首の筋肉（Khayatzadeh ら 2017）を優先
+    const n = m.userData.name || '';
+    return FHP_SHORT.test(n) ? B3_COL.strong : FHP_LONG.test(n) ? B3_COL.weak : null;
   }
   const K = B3.info && B3_KENDALL[B3.info.kendall || B3.info.type]; if (!K) return null;
   let c = null; for (const k of ['weak', 'weakL', 'strong', 'strongL']) if (K[k].includes(m.userData.group)) c = B3_COL[k];
@@ -3976,12 +3973,10 @@ function b3Show() { return modeSel.value === 'posture'; }
 // ===== 第56版：姿勢測定（正面・横）の記録 =====
 const POST = { front: null, side: null };   // 撮影した時の記録（絵・表の行・体の点・姿勢タイプ・骨盤の傾き）
 function postLive(v) { return v === pv() && (frozen || !POST[v]); }   // その向きを今の読み取りで出すか（撮影済みで撮影前なら記録を出す）
-function frontTilt(X) {   // 骨盤の横の傾き：deg（度）、high（高い側 'R'／'L'）
-  if (!X && frontFix && isNum(frontFix.pelvisTilt)) { const r = Math.round(frontFix.pelvisTilt * 10) / 10; return { deg: Math.abs(r), high: r > 0 ? 'L' : 'R' }; }   // 第86版：撮影後は表と同じ読み直した値を使う
-  X = X || b3Ctx(); const lm = X.lm; if (!lm) return null;
-  const ok = (i) => lm[i] && (lm[i].visibility || 0) >= 0.5; if (!ok(23) || !ok(24)) return null;
-  const v = tiltFromHorizontal({ x: lm[23].x * X.w, y: lm[23].y * X.h }, { x: lm[24].x * X.w, y: lm[24].y * X.h });   // ＋＝右が下（左が高い）
-  return v === null ? null : { deg: Math.abs(v), high: v > 0 ? 'L' : 'R' };
+function frontTilt() {   // 第96版：正面の判定（表と同じ）。type＝正面の姿勢タイプ、pel／sh＝骨盤・肩が「ズレ大」のときの下がっている側（'R'／'L'）
+  if (!frontFix) return null;
+  const low = (k) => { const v = frontFix[k]; if (!isNum(v)) return null; const r = Math.round(v * 10) / 10; return Math.abs(r) >= BOX_TH[k][1] ? (r > 0 ? 'R' : 'L') : null; };
+  return { type: frontTypeName() || 'ノーマル', pel: low('pelvisTilt'), sh: low('shoulderTilt') };
 }
 function b3FrontPose(X) {   // 正面：体の点から、部位ごとの左右の傾き（測った線と3Dデータの線の差、度）
   X = X || b3Ctx(); const lm = X.lm; if (!lm || !B3.V) return null;
@@ -4065,14 +4060,31 @@ function b3ViewBtns() {
   s.classList.toggle('on', B3.colView !== 'front'); f.classList.toggle('on', B3.colView === 'front');
 }
 const JPS = { R: '右', L: '左' };
-function b3FrontLines(t) {   // 正面の説明の文（高い側・低い側を右・左にして）
+function b3FrontLines(t) {   // 第96版：正面の説明（表の正面の姿勢タイプに合わせる。数字は出さない）
   if (!t) return null;
-  const H = JPS[t.high], L = JPS[t.high === 'R' ? 'L' : 'R'];
-  if (!(t.deg > B3_FRONT_CUT)) return { head: `骨盤の横の傾き：${H}が高い（${t.deg.toFixed(1)}°）`, none: `骨盤の左右差は ${B3_FRONT_CUT}°以内のため、筋肉の色は付けていません。` };
-  return { head: `骨盤の横の傾き：${H}が高い（${t.deg.toFixed(1)}°）`, lead: 'この傾きで起こりやすいとされる筋肉（ケンダルの右利き・左利きの姿勢による）',
-    weak: `伸ばされて弱くなりやすい：${H}の中殿筋・腓骨筋、${L}の体幹の横の筋肉（腹斜筋・腰方形筋）・内転筋・後脛骨筋・長母趾屈筋・長趾屈筋（${H}の大腿筋膜張筋は、弱いとは限らない）`,
-    strong: `短く強くなりやすい：${H}の体幹の横の筋肉（腹斜筋・腰方形筋）・内転筋・後脛骨筋・長母趾屈筋・長趾屈筋、${L}の中殿筋・腓骨筋（${L}の大腿筋膜張筋は、強いとは限らない）`,
-    note: '薄い色は、但し書きのある筋肉です。' };
+  const out = { head: '姿勢タイプ：' + t.type, blocks: [] };
+  if (t.pel) { const H = JPS[t.pel === 'R' ? 'L' : 'R'], L = JPS[t.pel];
+    out.blocks.push({ lead: `${L}の骨盤が下がっているときに起こりやすいとされる筋肉（ケンダルの右利き・左利きの姿勢、Kendall ら 1993 による）`,
+      weak: `伸ばされて弱くなりやすい：${H}の中殿筋・腓骨筋、${L}の体幹の横の筋肉（腹斜筋・腰方形筋）・内転筋・後脛骨筋・長母趾屈筋・長趾屈筋（${H}の大腿筋膜張筋は、弱いとは限らない）`,
+      strong: `短く強くなりやすい：${H}の体幹の横の筋肉（腹斜筋・腰方形筋）・内転筋・後脛骨筋・長母趾屈筋・長趾屈筋、${L}の中殿筋・腓骨筋（${L}の大腿筋膜張筋は、強いとは限らない）`,
+      note: '薄い色は、但し書きのある筋肉です。' }); }
+  if (t.sh) { const L = JPS[t.sh];
+    out.blocks.push({ lead: `${L}肩が下がっているときに関わるとされる筋肉（Sahrmann 2002 による）`,
+      weak: `伸ばされて長くなりやすい：${L}の僧帽筋上部`,
+      strong: `肩を下げる側に関わることがある：${L}の広背筋・大胸筋` }); }
+  if (!out.blocks.length) out.none = 'この姿勢タイプでは、筋肉の色は付けていません。';
+  return out;
+}
+function b3SideLines(pt) {   // 第96版：横の説明（ケンダルの分類＋頭部前方の首の筋肉）
+  if (!pt) return null;
+  const K = B3_KENDALL[pt.kendall || pt.type], out = { head: '姿勢タイプ：' + pt.type, blocks: [] };
+  if (K) out.blocks.push({ lead: 'この姿勢タイプで起こりやすいとされる筋肉（ケンダルの分類、Kendall ら 1993 による）', weak: K.txt[0], strong: K.txt[1], note: '薄い色は、但し書きのある筋肉です。' });
+  if (pt.headF) out.blocks.push({ lead: '頭が前に出ているときに長さが変わるとされる首の筋肉（Khayatzadeh ら 2017 による）',   // 第97版：出典の年は出す
+    weak: '伸ばされる：頭長筋、頸最長筋、頸腸肋筋、頸半棘筋、頸板状筋、頭板状筋、肩甲挙筋、多裂筋（首）、前頭直筋、外側頭直筋',
+    strong: '縮む：胸鎖乳突筋、頭最長筋、頭半棘筋、僧帽筋上部、大後頭直筋、小後頭直筋、上頭斜筋、頸長筋、前斜角筋、中斜角筋',
+    note: K ? '首の筋肉は、ケンダルの分類よりもこちらを優先して色を付けています。' : '' });
+  if (!out.blocks.length) out.none = 'この姿勢タイプでは、筋肉の色は付けていません。';
+  return out;
 }
 function b3Text() {
   const el = document.getElementById('b3Text'); if (!el) return;
@@ -4080,21 +4092,11 @@ function b3Text() {
   if (B3.st === 'loading') { el.innerHTML = '<div>3Dの体を読み込んでいます…</div>'; return; }
   if (B3.st === 'err') { el.innerHTML = `<div>3Dの体を読み込めませんでした（${esc(B3.err)}）</div>`; return; }
   let s = '';
-  if (B3.colView === 'front') {
-    const F = b3FrontLines(B3.tilt);
-    if (!F) s += '<div>正面を撮影すると、骨盤の左右の傾きと、起こりやすいとされる筋肉が出ます。</div>';
-    else if (F.none) s += `<div class="gr">${esc(F.head)}</div><div>${esc(F.none)}</div>`;
-    else s += `<div class="gr">${esc(F.head)}</div><div>${esc(F.lead)}</div>` +
-      `<div><span class="b3sw" style="background:#2f6fd6"></span>${esc(F.weak)}</div><div><span class="b3sw" style="background:#d23c3c"></span>${esc(F.strong)}</div>` +
-      `<div class="note">${esc(F.note)}</div>`;
-  } else {
-    const pt = B3.info, K = pt && B3_KENDALL[pt.kendall || pt.type];
-    if (K) s += `<div class="gr">姿勢タイプ：${esc(pt.type)}</div><div>この姿勢タイプで起こりやすいとされる筋肉（ケンダルの分類による）</div>` +
-      `<div><span class="b3sw" style="background:#2f6fd6"></span>${esc(K.txt[0])}</div><div><span class="b3sw" style="background:#d23c3c"></span>${esc(K.txt[1])}</div>` +
-      '<div class="note">薄い色は、但し書きのある筋肉です。</div>';
-    else if (pt) s += `<div class="gr">姿勢タイプ：${esc(pt.type)}</div>`;
-    else s += '<div>横向きで撮影すると、背骨の曲がりと、姿勢タイプの筋肉が出ます。</div>';
-  }
+  const F = B3.colView === 'front' ? b3FrontLines(B3.tilt) : b3SideLines(B3.info);   // 第96版：画面と保存画像で同じ文を使う
+  if (!F) s += B3.colView === 'front' ? '<div>正面を撮影すると、姿勢タイプの筋肉が出ます。</div>' : '<div>横向きで撮影すると、姿勢タイプの筋肉が出ます。</div>';
+  else { s += `<div class="gr">${esc(F.head)}</div>`;
+    if (F.none) s += `<div>${esc(F.none)}</div>`;
+    F.blocks.forEach(b => { s += `<div>${esc(b.lead)}</div><div><span class="b3sw" style="background:#2f6fd6"></span>${esc(b.weak)}</div><div><span class="b3sw" style="background:#d23c3c"></span>${esc(b.strong)}</div>` + (b.note ? `<div class="note">${esc(b.note)}</div>` : ''); }); }
   el.innerHTML = s;
 }
 document.getElementById('b3ViewS').onclick = () => { B3.colView = 'side'; b3Update(true); b3Reshot(); };
