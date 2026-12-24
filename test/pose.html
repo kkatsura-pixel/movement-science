@@ -289,7 +289,11 @@
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1 5l4-4 4 4M1 9l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #modeSel option { color:#1d2a1a; background:#fff; font-weight:400; }
   #subSel { border:2px solid #5b6e4f; }   /* 第82版：正面・横などの選択を縁取り */
-  #modeGuide.intro { white-space:pre-line; text-align:left; }
+  #modeGuide.intro { white-space:normal; text-align:left; background:#1E3713; border-radius:12px; padding:14px 20px; font-size:20px; font-weight:700; line-height:1.5; box-shadow:0 4px 18px rgba(0,0,0,.35); }   /* 第107版：最初の案内（濃い緑・白い太字、番号は白い丸） */
+  #modeGuide .gst { display:flex; align-items:center; gap:12px; margin:4px 0; }
+  #modeGuide .gn { flex:none; width:26px; height:26px; border-radius:50%; background:#fff; color:#1E3713; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  .rqw { position:relative; display:inline-block; }
+  .reqb { position:absolute; top:-8px; right:-6px; background:#c8453f; color:#fff; font-size:10px; font-weight:700; line-height:1; padding:3px 5px; border-radius:6px; pointer-events:none; }   /* 第107版：姿勢測定で身長・性別が未入力のときの「必須」の印 */
   #stage.frozen #modeGuide.next { display:block; }   /* 第84版：撮影した状態でも「次に横」の案内は出す */
   button.toggle.on { background:#1e5aa8; color:#fff; border-color:#1e5aa8; }
   button:disabled { opacity:.4; }
@@ -417,14 +421,14 @@
       <option value="golf">ゴルフスイング解析（正面）</option>
     </select>
     <select id="subSel" aria-label="測定" class="hidden"></select>
-    <label class="inlab" id="heightLab">身長 <input type="number" id="heightIn" inputmode="decimal" min="100" max="230" step="0.1" placeholder="未入力"> cm</label>
+    <label class="inlab" id="heightLab">身長 <span class="rqw"><input type="number" id="heightIn" inputmode="decimal" min="100" max="230" step="0.1" placeholder="未入力"><span class="reqb hidden" id="reqH">必須</span></span> cm</label>
     <label class="inlab" id="weightLab">体重 <input type="number" id="weightIn" inputmode="decimal" min="20" max="250" step="0.1" placeholder="未入力"> kg</label>
     <label class="inlab hidden" id="loadLab">おもり <input type="number" id="loadIn" inputmode="decimal" min="0" max="500" step="0.5" placeholder="0"> kg</label>
-    <select id="sexSel" aria-label="性別">
+    <span class="rqw"><select id="sexSel" aria-label="性別">
       <option value="">性別：未選択</option>
       <option value="m">男性</option>
       <option value="f">女性</option>
-    </select>
+    </select><span class="reqb hidden" id="reqS">必須</span></span>
   </div>
   <div id="vidBar" class="modeRow hidden">
     <button id="playBtn">再生</button>
@@ -1423,13 +1427,16 @@ function renderMode(res, hr, f) {
   if (md.needHand && !handOn) g += '（「手測定」を入にしてください）';
   if (md.needFace && !faceOn) g += '（「顔測定」を入にしてください）';
   const intro = modeSel.value === 'posture' && !running && !frozen;   // 第82版：姿勢測定で、まだボタンを押していないとき
-  if (intro) g = '（1）身長と性別を入力してください\n（2）「カメラ開始」を押し、iPad を縦向きにして「正面」次に「横」を撮影します';   // 第92版：姿勢測定は撮影だけ
+  const st = (n, t) => `<div class="gst"><span class="gn">${n}</span><span>${t}</span></div>`;   // 第107版：身長・性別が未入力の間は①だけ、入力したら②③
+  if (intro) g = postNeedWho() ? st(1, 'まず身長と性別を入力してください') : st(2, '「カメラ開始」を押します') + st(3, '縦向きにして「正面」次に「横」を撮影します');   // 第92版：姿勢測定は撮影だけ
   const next = modeSel.value === 'posture' && frozen && postNext;   // 第84版：正面を撮ったあとの案内は、画像の上の青い枠に出す
   if (next) g = '次に「再開」を押して「横」を撮影してください';   // 第92版
   mg.classList.toggle('next', next);
   mg.classList.toggle('intro', intro);
   if (intro && statusEl.textContent === '「カメラ開始」か「読み込み」を押してください') statusEl.textContent = '';   // 第82版：案内（③）と同じ文は出さない
-  mg.textContent = g; mg.classList.toggle('hidden', !next && running && (Date.now() >= guideUntil || capActive()));   // 第92版：姿勢測定の撮影中は、画面の下の案内（2行）だけを出す   // 第64版：カメラ・動画が動き出してから4秒で消す
+  if (!postNeedWho() && statusEl.textContent === '身長と性別を入力してください') { statusEl.textContent = ''; const ge = document.getElementById('guide'); if (ge.textContent === '身長と性別を入力してください') { ge.textContent = ''; ge.classList.add('hidden'); } }   // 第107版：入力したら「入力してください」の知らせを消す
+  { const nw = postNeedWho(); document.getElementById('reqH').classList.toggle('hidden', !(nw && !heightCm())); document.getElementById('reqS').classList.toggle('hidden', !(nw && !['m', 'f'].includes(document.getElementById('sexSel').value))); }   // 第107版
+  if (intro) mg.innerHTML = g; else mg.textContent = g; mg.classList.toggle('hidden', !next && running && (Date.now() >= guideUntil || capActive()));   // 第92版：姿勢測定の撮影中は、画面の下の案内（2行）だけを出す   // 第64版：カメラ・動画が動き出してから4秒で消す
   document.getElementById('modeTitle').textContent = md.name;
   const pcRow = (n, ch, idx) => {   // 第106版：チャートの1行
     const bx = ch.n === 5 ? [0, 1, 2, 3, 4].map(i => `<i class="${i === idx ? 'on' : ''}"></i>`).join('') : [0, 1, 2].map(i => `<i class="${i !== 1 ? 'w2 ' : ''}${i === idx ? 'on' : ''}"></i>`).join('');
@@ -2732,6 +2739,7 @@ function capFitCheck() {   // 撮った直後：体が枠に合っているか�
   return '';
 }
 shootBtn.onclick = () => {
+  if (postNeedWho()) { notify('身長と性別を入力してください'); return; }   // 第107版：入るまで撮影しない
   if (!running || frozen || counting) return;
   if (capActive() && !capReady()) { capSync(); return; }   // 第92版
   const sec = parseInt(document.getElementById('timerSel').value, 10);
@@ -2844,7 +2852,9 @@ document.getElementById('heightIn').addEventListener('input', onWho);
 document.getElementById('sexSel').addEventListener('change', onWho);
 document.getElementById('maxResetBtn').onclick = () => { resetStats(); renderTables(lastRes, lastHandRes, lastFaceRes); };
 
+function postNeedWho() { return modeSel.value === 'posture' && !(heightCm() && ['m', 'f'].includes(document.getElementById('sexSel').value)); }   // 第107版：姿勢測定は身長と性別が必須
 document.getElementById('startBtn').onclick = async () => {
+  if (postNeedWho()) { notify('身長と性別を入力してください'); renderAllNow(); return; }   // 第107版：入るまでカメラを始めない
   postAutoSide();   // 第82版
   askMotion();
   resetStats();
