@@ -305,7 +305,7 @@
   #status { font-size:13px; color:var(--sub); margin:6px 0 10px; min-height:1.2em; }
   #b3Can { width:100%; height:380px; display:block; background:#f4f6f8; border-radius:8px; }
   .b3ctl { display:flex; gap:8px; margin:6px 0; }
-  #b3Box .grfHead { background:#5b6e4f; color:#fff; font-weight:700; padding:8px 10px; border-radius:6px; margin-bottom:6px; }   /* 第100版：3Dボディスキャンの帯（正面・横の帯と同じ緑・白文字） */
+  #b3Box .grfHead { background:#5b6e4f; color:#fff; font-weight:700; padding:0 10px; height:44px; box-sizing:border-box; display:flex; align-items:center; border-radius:6px; margin-bottom:6px; }   /* 第100版：3Dボディスキャンの帯（正面・横の帯と同じ緑・白文字） */
   #modeTable tr.ptotal td { font-weight:700; font-size:12px; color:#5b6e4f; }   /* 第100版：総合判定（薄緑、上の「姿勢測定（正面・横）」と同じ大きさ） */
   #modeTable tr.ptotal .pplus { margin:0 0.2em; }   /* 第101版の後：＋は周りと同じ大きさ */
   .b3sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
@@ -327,22 +327,22 @@
   #tilt { position:absolute; left:8px; top:8px; padding:4px 8px; border-radius:6px; font-size:13px; background:rgba(0,0,0,.55); color:#fff; pointer-events:none; }
   #tilt.ok { background:rgba(30,120,40,.75); }
   #stage.frozen #modeGuide { display:none; }
-  #modeTable tr.psec td { background:#5b6e4f; font-weight:700; color:#fff; padding-top:8px; }   /* 第100版：帯は「姿勢測定」のボタンと同じ緑、文字は白 */   /* 第56版：姿勢測定の正面・横の見出し */
+  #modeTable tr.psec td { background:#5b6e4f; font-weight:700; color:#fff; padding-top:8px; padding-bottom:8px; height:44px; box-sizing:border-box; vertical-align:middle; }   /* 第100版：帯は「姿勢測定」のボタンと同じ緑、文字は白 */   /* 第56版：姿勢測定の正面・横の見出し */
   #modeTable td.pnone { color:#8a8f86; }
   /* 第106版：姿勢測定の表をチャート（5マス・3マス、真ん中のズレなしを縦1本の枠で囲む）に */
-  #modeTable tr.psec .phd { display:grid; grid-template-columns:repeat(5,1fr); align-items:center; text-align:center; font-size:12px; line-height:1.25; }
+  #modeTable tr.psec .phd { display:grid; grid-template-columns:repeat(5,1fr); column-gap:12px; min-height:28px; align-items:center; text-align:center; font-size:12px; line-height:1.25; }
   #modeTable tr.psec .phd small { display:block; color:#fff; font-size:10px; font-weight:700; }
   #modeTable tr.pc td.pcc, #modeTable tr.psub td.pcc { position:relative; padding-top:22px; }
   #modeTable tr.psub td { border-bottom:none; padding-top:6px; padding-bottom:0; }
-  #modeTable .pbx { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  #modeTable .pbx { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; }   /* 第107版の後：ブロックの間を広く */
   #modeTable .pbx i { display:block; height:10px; border-radius:3px; background:#dcd9d0; }
   #modeTable .pbx i.on { background:#e8615a; }
   #modeTable .pbx i.w2 { grid-column:span 2; }
   #modeTable .plab { position:absolute; top:3px; transform:translateX(-50%); font-size:13px; font-weight:700; white-space:nowrap; }
   #modeTable .psubl { display:grid; grid-template-columns:repeat(5,1fr); font-size:11px; color:#5b6658; text-align:center; }
   #modeTable .psubl span { grid-column:span 2; } #modeTable .psubl span.c { grid-column:span 1; }
-  #modeTable .pcf { position:absolute; left:10px; right:10px; top:0; bottom:-1px; display:grid; grid-template-columns:repeat(5,1fr); gap:6px; pointer-events:none; }
-  #modeTable .pcf b { grid-column:3; border-left:2px solid #e8615a; border-right:2px solid #e8615a; margin:0 -4px; }
+  #modeTable .pcf { position:absolute; left:10px; right:10px; top:0; bottom:-1px; display:grid; grid-template-columns:repeat(5,1fr); gap:6px; pointer-events:none; gap:12px; }
+  #modeTable .pcf b { grid-column:3; border-left:2px solid #e8615a; border-right:2px solid #e8615a; margin:0 -6px; }   /* 第107版の後：枠は真ん中のブロックの左右にすき間の半分ずつ */
   #modeTable .pcf.first b { border-top:2px solid #e8615a; border-radius:7px 7px 0 0; margin-top:16px; }
   #modeTable .pcf.last b { border-bottom:2px solid #e8615a; border-radius:0 0 7px 7px; margin-bottom:4px; }
   #modeTable .pcf.first.last b { border-radius:7px; }
@@ -2532,24 +2532,14 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   // 上段の右：表
   const x0 = leftW + fs, c1 = leftW + panelW * 0.66, c2 = leftW + panelW * 0.81, c3 = leftW + panelW * 0.95, gw = panelW - fs * 2;
   const noteL = [];
-  let y = fs * 1.6;
-  { /* 第101版の後：タイトルの上に余裕を持たせる（左のヘッダーの英語の文字の上端にそろえる） */
-    const hd = document.querySelector('header.top'), eb = hd && hd.querySelector('.eyebrow');
-    if (eb) { const R = hd.getBoundingClientRect(), top = (eb.getBoundingClientRect().top - R.top) * leftW / R.width;
-      c.font = F(fs * 1.1, true); const asc = c.measureText('測定：姿勢測定（正面・横）').actualBoundingBoxAscent; y = Math.max(y, top + asc); } }
-  c.textAlign = 'left'; c.font = F(fs * 1.1, true); c.fillStyle = '#1d2a1a'; c.fillText('測定：姿勢測定（正面・横）', x0, y); y += lh; { const pt = postTotal(), seg = ['総合判定：'].concat(...(Array.isArray(pt) ? pt : [pt]).map((t, i) => i ? ['\u2009＋\u2009', t] : [t])); let xx = x0;   /* 第100版：総合判定はタイトルの下。薄緑、タイトルと同じ大きさ、正面と横をつなぐ＋は大きめ */
-    c.fillStyle = '#5b6e4f'; seg.forEach((t, i) => { const big = false; c.font = F(fs * 1.1, true);   /* 第101版の後：＋は周りと同じ大きさ（前後に少しすき間） */ c.fillText(t, xx, y + (big ? fs * 0.18 : 0)); xx += c.measureText(t).width; });
-    /* 第101版の後：総合判定の上と下のすき間を同じにする（文字の実際の高さで測る） */
-    const m = (txt, sz, bold) => { c.font = F(sz, bold); const r = c.measureText(txt); return [r.actualBoundingBoxAscent, r.actualBoundingBoxDescent]; };
-    const tt = m('測定：姿勢測定（正面・横）', fs * 1.1, true), ta = m('総合判定：' + seg.slice(1).join(''), fs * 1.1, true), tp = m('＋', fs * 1.7, true), td = m(when, fs * 0.8);
-    const big = false, totAsc = Math.max(ta[0], big ? tp[0] - fs * 0.18 : 0), totDes = Math.max(ta[1], big ? tp[1] + fs * 0.18 : 0), gap = lh - totAsc - tt[1];   /* 大きい＋のはみ出しも入れて測る */
-    y += totDes + gap + td[0]; }   /* 第100版：元のタイトルと同じ黒い太文字・大きさ */   // 第100版：一番上を測定の名前に（「統合運動科学リファレンス」の行は出さない）
-  c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, x0, y + fs * 0.3); y += lh;   /* 第101版の後：日付を身長の行へ寄せる（日付と身長の行の間を、この大きさの文字のふつうの行の間にする） */
+  /* 第107版の後：測定・総合判定・日付・身長は右上から外し、左のヘッダーの下（C案）へ。右は正面の帯から始める（帯の上端＝ヘッダーの英語の文字の上端） */
+  const hdT = document.querySelector('header.top'), hdR = hdT.getBoundingClientRect(), hk = leftW / hdR.width;
+  const ebT = hdT.querySelector('.eyebrow'), h1T = hdT.querySelector('h1');
+  const hx = ebT ? (ebT.getBoundingClientRect().left - hdR.left) * hk : fs;
+  let y = (ebT ? (ebT.getBoundingClientRect().top - hdR.top) * hk : fs) - lh * 0.2 + fs * 1.1;
   // 第95版：「正面：〜」「横：〜」（撮り方）の行は出さない
   const shown = (id) => !document.getElementById(id).classList.contains('hidden');   // 第60版：出している欄の値だけ載せる
   const who = [shown('heightLab') && heightCm() ? `身長 ${heightCm()}cm` : '', shown('weightLab') && weightKg() ? `体重 ${weightKg()}kg` : '', shown('sexSel') ? sexLabel() : ''].filter(Boolean).join('・');
-  if (who) { c.fillText(who, x0, y); y += lh; }
-  y += lh * 0.3;   // 第100版：測定の名前は一番上へ移した
   const strip = (t) => String(t).replace(/<[^>]*>/g, '');
   const row = (name, vals, subs) => {
     name = strip(name); vals = vals.map(strip);
@@ -2563,7 +2553,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
     c.textAlign = 'left'; y += lh + fs * 0.62 * extra;
   };
   /* 第106版：チャートの位置（項目名の右から右端まで）。5つの列、真ん中＝ズレなし */
-  const CX0 = leftW + panelW * 0.40, CW = leftW + panelW - fs - CX0, CG = fs * 0.3;
+  const CX0 = leftW + panelW * 0.40, CW = leftW + panelW - fs - CX0, CG = fs * 0.6, CC = (CW - CG * 4) / 5, cellX = (i) => CX0 + i * (CC + CG);   /* 第107版の後：ブロックの間を広く */
   const chartRow = (name, ch) => {   // 1行：項目名＋数字と矢印＋枠。戻り値＝枠の範囲（上・下）
     y += fs * 0.75;   // 数字の分
     c.font = F(fs); c.fillStyle = '#1d2a1a'; c.textAlign = 'left'; const nmw = c.measureText(name).width, room = CX0 - x0 - fs * 0.5; if (nmw > room) c.font = F(fs * room / nmw);
@@ -2576,12 +2566,12 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   };
   views.forEach(([v, nm]) => {
     /* 第106版：帯の中にチャートの見出し（正面＝右・ズレなし・左、横＝前（前弯・前傾）・ズレなし・後（後弯・後傾）） */
-    const two = v === 'side', bh = two ? fs * 2.1 : fs * 1.5;
+    const two = v === 'side', bh = fs * 2.1;   /* 第107版の後：正面・横・3Dの帯は同じ高さ */
     y += lh * 0.2; c.fillStyle = '#5b6e4f'; c.fillRect(leftW + fs * 0.5, y - fs * 1.1, panelW - fs, bh);   /* 第100版：帯はボタンと同じ緑、文字は白 */
     const by0 = y - fs * 1.1, mid = by0 + bh / 2;
     c.font = F(fs * 0.9, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(nm, x0, mid);
     const hl = two ? [['前', '（前弯・前傾）'], null, ['ズレなし'], null, ['後', '（後弯・後傾）']] : [['右'], null, ['ズレなし'], null, ['左']];
-    c.textAlign = 'center'; hl.forEach((t, i) => { if (!t) return; const cx = CX0 + (i + 0.5) * CW / 5;
+    c.textAlign = 'center'; hl.forEach((t, i) => { if (!t) return; const cx = cellX(i) + CC / 2;   /* 第107版の後：見出しはブロックの真ん中 */
       if (t.length === 1) { c.font = F(fs * 0.75, true); c.fillText(t[0], cx, mid); }
       else { c.font = F(fs * 0.75, true); c.fillText(t[0], cx, mid - fs * 0.38); c.font = F(fs * 0.55, true); c.fillText(t[1], cx, mid + fs * 0.42); } });
     c.textBaseline = 'alphabetic'; c.textAlign = 'left'; y += bh - fs * 1.5 + lh;   // 第95版：見出しの「左・右・差」は出さない
@@ -2589,13 +2579,13 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
     let fTop = null, fBot = null;   // 第106版：真ん中のズレなしの枠（縦1本）の上端・下端
     for (const [n, vals, subs, d, ch] of POST[v].rows) {
       if (ch && ch.rows) {   // 膝の内外反：小さな見出し（O脚・X脚）＋左右2行
-        c.font = F(fs * 0.6); c.fillStyle = '#5b6658'; c.textAlign = 'center'; c.fillText(ch.sub[0], CX0 + CW * 0.2, y - fs * 0.35); c.fillText(ch.sub[2], CX0 + CW * 0.8, y - fs * 0.35); c.textAlign = 'left';
+        c.font = F(fs * 0.6); c.fillStyle = '#5b6658'; c.textAlign = 'center'; c.fillText(ch.sub[0], cellX(0) + CC + CG / 2, y - fs * 0.35); c.fillText(ch.sub[2], cellX(3) + CC + CG / 2, y - fs * 0.35); c.textAlign = 'left';
         ch.rows.forEach(([nm2, ix]) => { const t = chartRow(nm2, { n: 3, idx: ix, lab: '' }); if (fTop === null) fTop = t[0]; fBot = t[1]; });
       } else if (ch) { const t = chartRow(n, ch); if (fTop === null) fTop = t[0]; fBot = t[1]; }
       else if (strip(n) === '姿勢タイプ') { y += fs * 0.35; c.font = F(fs); c.fillStyle = '#1d2a1a'; c.textAlign = 'left'; c.fillText(strip(n), x0, y); c.font = F(fs, true); c.textAlign = 'right'; c.fillText(strip(vals[0]), CX0 + CW, y); c.textAlign = 'left'; y += lh * 1.15; }
       else if (vals.length === 2) row(n, [vals[0], vals[1], d], [subs[0], subs[1], '']); else row(n, ['', vals[0], ''], ['', subs[0], '']);
     }
-    if (fTop !== null) { const fx = CX0 + 2 * CW / 5 - fs * 0.12, fw = CW / 5 - CG + fs * 0.24; c.strokeStyle = '#e8615a'; c.lineWidth = Math.max(2, fs * 0.07);
+    if (fTop !== null) { const fx = cellX(2) - CG / 2, fw = CC + CG;   /* 第107版の後：枠は真ん中のブロックの左右にすき間の半分ずつ（正確に真ん中） */ c.strokeStyle = '#e8615a'; c.lineWidth = Math.max(2, fs * 0.07);
       c.beginPath(); if (c.roundRect) c.roundRect(fx, fTop, fw, fBot - fTop, fs * 0.25); else c.rect(fx, fTop, fw, fBot - fTop); c.stroke(); }
     c.font = F(fs * 0.62); c.fillStyle = '#5b6658';
     if (have.length && v === have[have.length - 1][0]) {   // 第100版：注釈と出典は、最後の向き（ふつうは横）の下に正面・横をまとめて1回だけ
@@ -2607,8 +2597,19 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
     y += fs * 0.4;
   });
   // 第100版：左上にアプリと同じヘッダー。高さはアプリと同じ比率が最低限で、表の方が長いときはその分だけ高くする（文字とロゴの下の余白が広がる）
-  const HB = Math.max(Math.ceil(headMin()), Math.ceil(y + fs) - Hp);
+  /* 第107版の後（C案）：ヘッダーの下に 線／総合判定（小さく薄緑）／結果（白の太字、長いときは折り返す）／日付｜身長 */
+  const pt0 = postTotal(), res = (Array.isArray(pt0) ? pt0 : [pt0]).filter(Boolean).join(' ＋ ');
+  const roomW = leftW - hx * 2, resL = [];
+  c.font = F(fs * 1.4, true); { let line = ''; for (const ch of res) { if (c.measureText(line + ch).width > roomW && line) { resL.push(line); line = ch; } else line += ch; } if (line) resL.push(line); }
+  const h1B = h1T ? (h1T.getBoundingClientRect().bottom - hdR.top) * hk : fs * 4;
+  const iy0 = Math.max(h1B + fs * 1.0, Math.ceil(headMin())),   /* 第107版の後：線は元のヘッダーの下端（元の余白を残す） */ iLab = iy0 + fs * 0.7 + fs * 0.8, iRes = iLab + fs * 0.4 + fs * 1.4, iEnd = iRes + (resL.length - 1) * fs * 1.9 + fs * 0.7 + fs * 0.8;
+  const infoBot = iEnd + fs * 1.4;
+  const HB = Math.max(Math.ceil(headMin()), Math.ceil(infoBot), Math.ceil(y + fs) - Hp);
   drawHead(c, leftW, HB); pics(HB);
+  c.fillStyle = '#6e8c5f'; c.fillRect(hx, iy0, roomW, Math.max(1, Math.round(fs * 0.06)));
+  c.textAlign = 'left'; c.font = F(fs * 0.8); c.fillStyle = '#b5d99c'; c.fillText('総合判定', hx, iLab);
+  c.font = F(fs * 1.4, true); c.fillStyle = '#fff'; resL.forEach((t, k) => c.fillText(t, hx, iRes + k * fs * 1.9));
+  c.font = F(fs * 0.8); c.fillStyle = '#c8d2c3'; c.fillText([when, who].filter(Boolean).join('｜'), hx, iEnd);
   // 下段：3Dの体（横の筋肉・正面の筋肉）と説明
   const by = Hp + HB;
   if (noteL.length) { c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left'; let ny = by - fs * 1.4 - (noteL.length - 1) * fs * 0.9;   /* 最後の行が上の段の下端の少し上に来る */
@@ -2617,19 +2618,19 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   c.fillStyle = '#d8d4c8'; c.fillRect(0, by, leftW + panelW, Math.max(1, Math.round(fs * 0.08)));
   y = by + lh * 1.1;
   const wrap = (t, sz, col, bold, sw) => { c.font = F(sz, bold); c.fillStyle = col; c.textAlign = 'left'; let line = '', first = true;
-    const put = (tx) => { const ix = first && sw ? x0 + sz * 1.3 : x0; if (first && sw) { c.fillStyle = sw; c.fillRect(x0, y - sz * 0.8, sz * 0.9, sz * 0.9); c.fillStyle = col; } c.fillText(tx, ix, y); y += sz * 1.4; first = false; };
+    const put = (tx) => { const ix = first && sw ? x0 + sz * 1.3 : x0; if (first && sw) { c.fillStyle = sw; c.fillRect(x0, y - sz * 0.8, sz * 0.9, sz * 0.9); c.fillStyle = col; } c.fillText(tx, ix, y); y += sz * 1.75; first = false; };   /* 第107版の後：行間を広く */
     for (const ch of t) { const room = gw - (first && sw ? sz * 1.3 : 0); if (c.measureText(line + ch).width > room && line) { put(line); line = ch; } else line += ch; }
     if (line) put(line); };
-  c.fillStyle = '#5b6e4f'; c.fillRect(x0 - fs * 0.5, y - fs * 1.1, gw + fs, fs * 1.5); c.font = F(fs * 0.9, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText('3Dボディスキャン', x0, y); y += lh * 1.2;   /* 第100版：正面・横と同じ緑の帯・白文字 */
-  const put = (F) => { wrap(F.head, fs, '#1d2a1a', true); if (F.none) wrap(F.none, fs, '#1d2a1a');   // 第96版：画面と同じ文
-    F.blocks.forEach(b => { if (b.weak) wrap(b.weak, fs, '#1d2a1a', false, '#2f6fd6'); if (b.strong) wrap(b.strong, fs, '#1d2a1a', false, '#d23c3c');   /* 第101版の後：基本の文字は表と同じ大きさ */ });   /* 第103版の後：出典は3Dボディスキャンの段の一番下にまとめる */   /* 出典の行と次の行が重ならないように */ if (F.purple) wrap('伸びている・縮んでいるの両方：' + F.purple, fs, '#1d2a1a', false, '#8e44ad'); };   // 第99版：紫の行
+  c.fillStyle = '#5b6e4f'; c.fillRect(x0 - fs * 0.5, y - fs * 1.1, gw + fs, fs * 2.1); c.font = F(fs * 0.9, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('3Dボディスキャン', x0, y - fs * 0.05); c.textBaseline = 'alphabetic'; y += fs * 0.6 + lh * 1.6;   /* 第107版の後：帯の高さを正面・横とそろえ、下に余白 */   /* 第100版：正面・横と同じ緑の帯・白文字 */
+  const put = (F) => { y += fs * 0.3; wrap(F.head, fs, '#1d2a1a', true); y += fs * 0.3; if (F.none) wrap(F.none, fs, '#1d2a1a');   // 第96版：画面と同じ文
+    F.blocks.forEach(b => { y += fs * 0.3; if (b.weak) wrap(b.weak, fs, '#1d2a1a', false, '#2f6fd6'); if (b.strong) { y += fs * 0.3; wrap(b.strong, fs, '#1d2a1a', false, '#d23c3c'); }   /* 第101版の後：基本の文字は表と同じ大きさ */ });   /* 第103版の後：出典は3Dボディスキャンの段の一番下にまとめる */   /* 出典の行と次の行が重ならないように */ if (F.purple) y += fs * 0.3; if (F.purple) wrap('伸びている・縮んでいるの両方：' + F.purple, fs, '#1d2a1a', false, '#8e44ad'); };   // 第99版：紫の行
   /* 第100版：説明も3Dの絵と同じく正面が先、横が後 */
   wrap('正面の筋肉の状態', fs, '#5b6e4f', true);   /* 第100版 */
   const FL = POST.front && b3FrontLines(POST.front.tilt);
   if (!POST.front) wrap('正面を撮影していません。', fs, '#8a8f86');
   else if (!FL) wrap('正面の傾きを読み取れませんでした。', fs, '#8a8f86');
   else put(FL);
-  y += fs * 1.2; wrap('横の筋肉の状態', fs, '#5b6e4f', true);   /* 第103版の後：正面と横の間に余白 */
+  y += fs * 2.8; wrap('横の筋肉の状態', fs, '#5b6e4f', true);   /* 第107版の後：正面と横の間をもっと広く */   /* 第103版の後：正面と横の間に余白 */
   const SL = POST.side && b3SideLines(POST.side.type);
   if (!POST.side) wrap('横を撮影していません。', fs, '#8a8f86');
   else if (!SL) wrap('姿勢タイプは出ていません。', fs, '#8a8f86');
