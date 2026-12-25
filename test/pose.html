@@ -2565,11 +2565,11 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
     const cells = ch.n === 5 ? [0, 1, 2, 3, 4].map(i => [CX0 + i * (cw + CG), cw]) : [[CX0, cw * 2 + CG], [CX0 + 2 * (cw + CG), cw], [CX0 + 3 * (cw + CG), cw * 2 + CG]];
     cells.forEach(([bx, w], i) => { const lv = ch.n === 5 ? Math.abs(i - 2) : (i === 1 ? 0 : 2); c.fillStyle = i === ch.idx ? ['#6aa85c', '#f1a9a5', '#e8615a'][lv] : '#dcd9d0';   /* 第109版の後：B案（端＝赤、少し＝薄い赤、ズレなし＝緑） */ c.beginPath(); if (c.roundRect) c.roundRect(bx, byy, w, bh, bh * 0.3); else c.rect(bx, byy, w, bh); c.fill(); });
     if (ch.lab) { const [bx, w] = cells[ch.idx]; c.font = F(fs * 0.8, true); c.fillStyle = '#1d2a1a'; c.textAlign = 'center'; c.fillText(ch.lab, bx + w / 2, byy - fs * 0.3); c.textAlign = 'left'; }
-    const top = byy - fs * 1.25, bot = y + fs * 0.35; y += lh * 0.95; return [top, bot];
+    const top = byy - fs * 1.25, bot = y + fs * 1.25; y += lh * 0.95; return [top, bot];   /* 枠の下も上と同じ余白（棒から fs×1.25） */
   };
   views.forEach(([v, nm]) => {
     /* 第106版：帯の中にチャートの見出し（正面＝右・ズレなし・左、横＝前（前弯・前傾）・ズレなし・後（後弯・後傾）） */
-    if (v === 'side') y += moreGap;
+    if (v === 'side') y += moreGap + fs * 1.2;   /* 正面と横の間をもう少し広く */
     const two = v === 'side', bh = fs * 2.8;   /* 第109版の後：帯を高く */   /* 第107版の後：正面・横・3Dの帯は同じ高さ */
     y += lh * 0.2; c.fillStyle = '#5b6e4f'; c.fillRect(leftW + fs * 0.5, y - fs * 1.1, panelW - fs, bh);   /* 第100版：帯はボタンと同じ緑、文字は白 */
     const by0 = y - fs * 1.1, mid = by0 + bh / 2;
@@ -2603,17 +2603,40 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   // 第100版：左上にアプリと同じヘッダー。高さはアプリと同じ比率が最低限で、表の方が長いときはその分だけ高くする（文字とロゴの下の余白が広がる）
   /* 第107版の後（C案）：ヘッダーの下に 線／総合判定（小さく薄緑）／結果（白の太字、長いときは折り返す）／日付｜身長 */
   const pt0 = postTotal(), res = (Array.isArray(pt0) ? pt0 : [pt0]).filter(Boolean).join(' ＋ ');
-  const roomW = leftW - hx * 2, resL = [];
+  /* 姿勢スコア（B案）：表の14項目。ズレなし0・少し0.5・大きく（3段階は左右）1 の平均 → 100 − 60×平均（40〜100点） */
+  let scSum = 0, scN = 0;
+  views.forEach(([v]) => { if (!POST[v]) return; for (const rr of POST[v].rows) { const ch = rr[4]; if (!ch) continue;
+    if (ch.rows) ch.rows.forEach(([, ix]) => { if (isNum(ix)) { scSum += ix === 1 ? 0 : 1; scN++; } });
+    else if (isNum(ch.idx)) { scSum += ch.n === 5 ? Math.abs(ch.idx - 2) / 2 : (ch.idx === 1 ? 0 : 1); scN++; } } });
+  const score = scN ? Math.round(100 - 60 * scSum / scN) : null;
+  const SB = [[59, '要改善', '#e0574f'], [69, '要ケア', '#ec8656'], [79, 'あと少し', '#e9b44c'], [89, '良い姿勢', '#9cbf5c'], [100, '美姿勢', '#5b9a4d']];
+  const scCol = score === null ? '#5b6658' : SB.find(b => score <= b[0])[2];
+  c.font = F(fs * 2.6, true); const scNumW = score === null ? 0 : c.measureText(String(score)).width; c.font = F(fs * 1.1, true);
+  const scW = score === null ? 0 : scNumW + c.measureText('点').width + fs * 0.15 + fs * 1.6;   /* 点数のみ */
+  const roomW = leftW - hx * 2 - (scW ? scW + fs : 0), resL = [];
   c.font = F(fs * 1.4, true); { let line = ''; for (const ch of res) { if (c.measureText(line + ch).width > roomW && line) { resL.push(line); line = ch; } else line += ch; } if (line) resL.push(line); }
   const h1B = h1T ? (h1T.getBoundingClientRect().bottom - hdR.top) * hk : fs * 4;
   const iy0 = Math.max(h1B + fs * 1.0, Math.ceil(headMin())),   /* 第107版の後：線は元のヘッダーの下端（元の余白を残す） */ iLab = iy0 + fs * 0.7 + fs * 0.8, iRes = iLab + fs * 0.4 + fs * 1.4, iEnd = iRes + (resL.length - 1) * fs * 1.9 + fs * 0.7 + fs * 0.8;
-  const infoBot = iEnd + fs * 1.4;
+  const bandY = iEnd + fs * 1.0, bandH = fs * 2.0;
+  c.font = F(fs * 0.8); const cTop = Math.min(iLab - c.measureText('総合判定').actualBoundingBoxAscent, score === null ? Infinity : iy0 + fs * 1.0), cBot = score === null ? iEnd + fs * 0.3 : bandY + bandH, cPad = fs * 1.2, infoBot = iy0 + (cBot - cTop) + cPad * 2;   /* 総合判定の固まりの上と下の白い余白を同じにする */   /* 区分けの表は日付の下に横いっぱい */
   const HB = Math.max(Math.ceil(headMin()), Math.ceil(infoBot), Math.ceil(y + fs) - Hp);
   drawHead(c, leftW, HB); pics(HB);
   c.fillStyle = '#ffffff'; c.fillRect(0, Math.ceil(headMin()), leftW, HB - Math.ceil(headMin()));   /* 第109版の後：試しに真っ白 */   /* 第109版の後：ヘッダーの下は右側と同じ明るい背景、線なし */
+  const infoOff = iy0 + ((HB - iy0) - (cBot - cTop)) / 2 - cTop; c.save(); c.translate(0, infoOff);   /* 白い部分が広がった分は、総合判定の固まりの上と下に半分ずつ */
   c.textAlign = 'left'; c.font = F(fs * 0.8); c.fillStyle = '#5b6e4f'; c.fillText('総合判定', hx, iLab);
   c.font = F(fs * 1.4, true); c.fillStyle = '#1E3713'; resL.forEach((t, k) => c.fillText(t, hx, iRes + k * fs * 1.9));
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText([when, who].filter(Boolean).join('｜'), hx, iEnd);
+  if (score !== null) {   /* 姿勢スコア：右端に「姿勢スコア」と「77点」。下に区分けの表（赤→緑） */
+    const sx = leftW - hx - scW, sy0 = iy0 + fs * 1.0, sh = iEnd - fs * 0.1 - sy0;   /* 上下に余白 */
+    c.strokeStyle = scCol; c.lineWidth = Math.max(2, fs * 0.08); c.beginPath(); if (c.roundRect) c.roundRect(sx, sy0, scW, sh, fs * 0.3); else c.rect(sx, sy0, scW, sh); c.stroke();
+        c.font = F(fs * 2.6, true); const nw = c.measureText(String(score)).width; c.font = F(fs * 1.1, true); const uw = c.measureText('点').width;
+    const nx = sx + (scW - nw - uw - fs * 0.15) / 2; c.font = F(fs * 2.6, true); const nm = c.measureText(String(score)), ny = sy0 + sh / 2 + (nm.actualBoundingBoxAscent - nm.actualBoundingBoxDescent) / 2;   /* 数字は枠の上下の真ん中 */
+    c.textAlign = 'left'; c.font = F(fs * 2.6, true); c.fillStyle = scCol; c.fillText(String(score), nx, ny); c.font = F(fs * 1.1, true); c.fillText('点', nx + nw + fs * 0.15, ny);
+    const bw = (leftW - hx * 2 - fs * 0.3 * 4) / 5;
+    SB.forEach(([mx, lab, col], k) => { const bx = hx + k * (bw + fs * 0.3); c.fillStyle = col; c.beginPath(); if (c.roundRect) c.roundRect(bx, bandY, bw, bandH, fs * 0.2); else c.rect(bx, bandY, bw, bandH); c.fill();
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = F(fs * 0.85, true); c.fillText('〜' + mx, bx + bw / 2, bandY + bandH * 0.36); c.font = F(fs * 0.6, true); c.fillText(lab, bx + bw / 2, bandY + bandH * 0.74); c.textBaseline = 'alphabetic'; });
+    c.textAlign = 'left'; }
+  c.restore();
   // 下段：3Dの体（横の筋肉・正面の筋肉）と説明
   const by = Hp + HB;
   if (noteL.length) { c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left'; let ny = by - fs * 1.4 - (noteL.length - 1) * fs * 0.9;   /* 最後の行が上の段の下端の少し上に来る */
@@ -2621,8 +2644,9 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   c.fillStyle = '#f4f6f8'; c.fillRect(0, by, leftW, out.height - by);
   c.fillStyle = '#d8d4c8'; c.fillRect(0, by, leftW + panelW, Math.max(1, Math.round(fs * 0.08)));
   y = by + lh * 1.1;
+  let lastB = 0, lastSz = 0;
   const wrap = (t, sz, col, bold, sw) => { c.font = F(sz, bold); c.fillStyle = col; c.textAlign = 'left'; let line = '', first = true;
-    const put = (tx) => { const ix = first && sw ? x0 + sz * 1.3 : x0; if (first && sw) { c.fillStyle = sw; c.fillRect(x0, y - sz * 0.8, sz * 0.9, sz * 0.9); c.fillStyle = col; } c.fillText(tx, ix, y); y += sz * 1.75; first = false; };   /* 第107版の後：行間を広く */
+    const put = (tx) => { const ix = first && sw ? x0 + sz * 1.3 : x0; if (first && sw) { c.fillStyle = sw; c.fillRect(x0, y - sz * 0.8, sz * 0.9, sz * 0.9); c.fillStyle = col; } c.fillText(tx, ix, y); lastB = y; lastSz = sz; y += sz * 1.75; first = false; };   /* 第107版の後：行間を広く */
     for (const ch of t) { const room = gw - (first && sw ? sz * 1.3 : 0); if (c.measureText(line + ch).width > room && line) { put(line); line = ch; } else line += ch; }
     if (line) put(line); };
   c.fillStyle = '#5b6e4f'; c.fillRect(x0 - fs * 0.5, y - fs * 1.1, gw + fs, fs * 2.8); c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('3Dボディスキャン', x0, y + fs * 0.3); c.textBaseline = 'alphabetic'; y += fs * 1.3 + lh * 1.6;   /* 第109版の後：帯を高く、文字を大きく */   /* 第107版の後：帯の高さを正面・横とそろえ、下に余白 */   /* 第100版：正面・横と同じ緑の帯・白文字 */
@@ -2634,7 +2658,9 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   if (!POST.front) wrap('正面を撮影していません。', fs, '#8a8f86');
   else if (!FL) wrap('正面の傾きを読み取れませんでした。', fs, '#8a8f86');
   else put(FL);
-  y += fs * 2.8; wrap('横の筋肉の状態', fs, '#5b6e4f', true);   /* 第107版の後：正面と横の間をもっと広く */   /* 第103版の後：正面と横の間に余白 */
+  const fEndB = lastB, fEndSz = lastSz; y += fs * 2.8; wrap('横の筋肉の状態', fs, '#5b6e4f', true);
+  const asc = (sz, b) => { c.font = F(sz, b); return c.measureText('筋').actualBoundingBoxAscent; }, dsc = (sz) => { c.font = F(sz); return c.measureText('筋').actualBoundingBoxDescent; };
+  const G3 = (lastB - asc(fs, true)) - (fEndB + dsc(fEndSz));   /* 正面の筋肉の状態の最後の行と「横の筋肉の状態」の間の余白 */   /* 第107版の後：正面と横の間をもっと広く */   /* 第103版の後：正面と横の間に余白 */
   const SL = POST.side && b3SideLines(POST.side.type);
   if (!POST.side) wrap('横を撮影していません。', fs, '#8a8f86');
   else if (!SL) wrap('姿勢タイプは出ていません。', fs, '#8a8f86');
@@ -2648,7 +2674,8 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   const atH = atL.length ? fs * 0.3 + atL.length * fs * 0.62 * 1.4 : 0;
   /* 3Dの体は、正面の筋肉の状態・横の筋肉の状態のそれぞれを正面・横・背面の3方向から（計6体）。並びは上の写真と同じ（左＝正面、右＝横） */
   const padT = fs * 2.2, padB = fs * 0.8;   /* 人体の上（見出しの文字の分）と下の余白 */
-  const cellH = Math.max(1, Math.min(out.height - by - Math.ceil(padT + padB), Math.max(b3H, Math.ceil(y + atH + fs - by))));
+  const atY0 = lastB + dsc(lastSz) + G3 + asc(fs * 0.62), atEnd = atY0 + (atL.length - 1) * fs * 0.62 * 1.4, Htxt = (atL.length ? atEnd : y) + fs * 1.4;   /* 出典の上の余白は正面と横の間と同じ、下は fs×1.4 */
+  const cellH = Math.max(1, Math.min(out.height - by - Math.ceil(padT + padB), Math.max(b3H, Math.ceil(Htxt - by - padT - padB))));   /* 人体の高さは今まで通り、右の文字の下端に合わせる */
   const keep = { cv: B3.colView, yaw: B3.yaw, pitch: B3.pitch, zoom: B3.zoom, panX: B3.panX, panY: B3.panY };
   if (b3ok) { const cw = Math.round(leftW / 6);
     [['front', 0], ['side', 3]].forEach(([cv, g]) => {
@@ -2659,8 +2686,8 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
     });
     const can = document.getElementById('b3Can'); B3.ren.setSize(can.clientWidth, can.clientHeight, false); }
   Object.assign(B3, { colView: keep.cv, yaw: keep.yaw, pitch: keep.pitch, zoom: keep.zoom, panX: keep.panX, panY: keep.panY }); if (b3ok) { b3Colors(); b3Draw(); }
-  const H = Math.min(out.height, Math.ceil(Math.max(by + padT + cellH + padB, y + atH + fs)));
-  if (atL.length) { c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left'; let ay = H - fs * 0.8 - (atL.length - 1) * fs * 0.62 * 1.4; atL.forEach(t => { c.fillText(t, x0, ay); ay += fs * 0.62 * 1.4; }); }
+  const H = Math.min(out.height, Math.ceil(Math.max(by + padT + cellH + padB, Htxt)));
+  if (atL.length) { c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left'; let ay = H - fs * 1.4 - (atL.length - 1) * fs * 0.62 * 1.4;   /* 下の余白は、横の出典の下の余白と同じ（最後の行が下端から fs×1.4） */ atL.forEach(t => { c.fillText(t, x0, ay); ay += fs * 0.62 * 1.4; }); }
   const fin = document.createElement('canvas'); fin.width = out.width; fin.height = H; fin.getContext('2d').drawImage(out, 0, 0); fin.usedH = H;
   return fin;
 }
