@@ -1901,7 +1901,7 @@ function notify(msg) {
   ge.textContent = msg; ge.classList.add('note'); ge.classList.remove('hidden');
 }
 function postNotes() {   // 第100版：姿勢測定の出典を、正面・横をまとめて1回ずつ、決まった並びで
-  const u = [].concat(POST.front ? POST.front.notes : [], POST.side ? POST.side.notes : []), ord = ['体の点', '猫背', '仙骨', '3Dの角度', '重心', '姿勢タイプ'];
+  const u = [].concat(POST.front ? POST.front.notes : [], POST.side ? POST.side.notes : []), ord = ['体の点', '猫背', '仙骨', '前後のズレ', '重心', '膝', '3Dの角度', '姿勢タイプ'];
   const k = (t) => { const i = ord.findIndex(o => t.startsWith(o)); return i < 0 ? ord.length : i; };
   return u.filter((x, i) => u.indexOf(x) === i).sort((a, b) => k(a) - k(b));
 }
@@ -2282,9 +2282,11 @@ function noteLines() {
   }
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：Ludwig ら 2024');
   if (t3On) t.push('3Dの角度：Grishchenko ら 2022');   // 第76版：MediaPipe の3Dの点（BlazePose GHUM Holistic）
-  if (comOn) t.push('重心：de Leva 1996');
+  if (comOn) t.push(modeSel.value === 'posture' ? '重心：de Leva 1996／区切り：Meyer 1853' : '重心：de Leva 1996');   /* 第112版の後：重心の前後のズレの区切りの出典 */
+  if (modeSel.value === 'posture' && pv() === 'side') t.push('前後のズレの基準線：Haas ら 2016');   /* 第112版の後：外くるぶしの2cm前の線 */
+  if (modeSel.value === 'posture' && pv() === 'front') t.push('膝の内外反の区切り：Bellemans ら 2012');   /* 第112版の後：0±3°（健康な若い大人の立位レントゲン） */
   if (pv() === 'side' && backPts && !backPts.ax) {
-    t.push('姿勢タイプ：Kendall の分類／区切り：Ludwig ら 2024');   // 第100版：Shin & Yoo 2024（スウェイの角度）は第90版から判定に使っていないので外した
+    t.push('姿勢タイプ：Kendall の分類／区切り：D\'Amico ら 2017、Ludwig ら 2024');   /* 第112版の後：猫背・腰の反りの普通の範囲（D\'Amico ら 2017）も記載 */   // 第100版：Shin & Yoo 2024（スウェイの角度）は第90版から判定に使っていないので外した
   }
   return t;
 }
@@ -2573,6 +2575,14 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
     if (ch.lab) { const [bx, w] = cells[ch.idx]; c.font = F(fs * 0.8, true); c.fillStyle = '#1d2a1a'; c.textAlign = 'center'; c.fillText(ch.lab, bx + w / 2, byy - fs * 0.3); c.textAlign = 'left'; }
     const top = byy - fs * 1.25, bot = y + fs * 1.25; y += lh * 0.95; return [top, bot];   /* 枠の下も上と同じ余白（棒から fs×1.25） */
   };
+  let tblBot = 0;
+  /* 第112版の後：出典は1つずつのかたまりで折り返す（名前の途中で切らない）。かたまりが1行より長いときだけ文字で切る */
+  const wrapTok = (toks, width) => { const out = []; let line = '';
+    toks.forEach(tk => { if (line && c.measureText(line + tk).width > width) { out.push(line.replace(/\s+$/, '')); line = ''; }
+      if (!line && c.measureText(tk).width > width) { for (const ch of tk) { if (line && c.measureText(line + ch).width > width) { out.push(line); line = ch; } else line += ch; } }
+      else line += tk; });
+    if (line) out.push(line.replace(/\s+$/, '')); return out; };
+  const citeToks = (arr) => arr.map((t, k) => k < arr.length - 1 ? t + '、' : t);
   views.forEach(([v, nm]) => {
     /* 第106版：帯の中にチャートの見出し（正面＝右・ズレなし・左、横＝前（前弯・前傾）・ズレなし・後（後弯・後傾）） */
     if (v === 'side') y += moreGap + fs * 1.2;   /* 正面と横の間をもう少し広く */
@@ -2599,10 +2609,9 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
       c.beginPath(); if (c.roundRect) c.roundRect(fx, fTop, fw, fBot - fTop, fs * 0.25); else c.rect(fx, fTop, fw, fBot - fTop); c.stroke(); }
     c.font = F(fs * 0.62); c.fillStyle = '#5b6658';
     if (have.length && v === have[have.length - 1][0]) {   // 第100版：注釈と出典は、最後の向き（ふつうは横）の下に正面・横をまとめて1回だけ
+      tblBot = Math.max(fBot !== null ? fBot : 0, y - lh * 0.95 + fs * 0.35);   /* 第112版の後：表の一番下（枠の下端か最後の行） */
       noteL.push(NOTE0); y += fs * 0.9;   /* 第101版の後：注釈と出典は、上の段の下端にそろえて後で書く */
-      { let line = '';   /* 出典は「、」で区切って続けて書き、幅で折り返す */
-        for (const ch of postNotes().join('、')) { if (c.measureText(line + ch).width > gw && line) { noteL.push(line); y += fs * 0.9; line = ch; } else line += ch; }
-        if (line) { noteL.push(line); y += fs * 0.9; } }
+      wrapTok(citeToks(postNotes()), gw).forEach(t => { noteL.push(t); y += fs * 0.9; });   /* 出典は「、」で区切って続け、出典ごとのかたまりで折り返す */
     }
     y += fs * 0.4;
   });
@@ -2615,17 +2624,19 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   c.font = F(fs * 2.6, true); const scNumW = score === null ? 0 : c.measureText(String(score)).width; c.font = F(fs * 1.1, true);
   const scW = score === null ? 0 : scNumW + c.measureText('点').width + fs * 0.15 + fs * 1.6;   /* 点数のみ */
   const roomW = leftW - hx * 2 - (scW ? scW + fs : 0), resL = [];
-  c.font = F(fs * 1.4, true); { let line = ''; for (const ch of res) { if (c.measureText(line + ch).width > roomW && line) { resL.push(line); line = ch; } else line += ch; } if (line) resL.push(line); }
+  c.font = F(fs * 1.7, true); { let line = ''; for (const tk of res.split(/(?<=・)|(?= ＋ )/)) { if (line && c.measureText(line + tk).width > roomW) { resL.push(line); line = tk.replace(/^\s+/, ''); } else line += tk; } if (line) resL.push(line); }   /* 第112版の後：言葉の途中では切らず、「・」の後か「＋」の前で折り返す */
   const h1B = h1T ? (h1T.getBoundingClientRect().bottom - hdR.top) * hk : fs * 4;
-  const iy0 = Math.max(h1B + fs * 1.0, Math.ceil(headMin())),   /* 第107版の後：線は元のヘッダーの下端（元の余白を残す） */ iLab = iy0 + fs * 0.7 + fs * 0.8, iRes = iLab + fs * 0.4 + fs * 1.4, iEnd = iRes + (resL.length - 1) * fs * 1.9 + fs * 0.7 + fs * 0.8;
+  const iy0 = Math.max(h1B + fs * 1.0, Math.ceil(headMin())),   /* 第107版の後：線は元のヘッダーの下端（元の余白を残す） */ iLab = iy0 + fs * 0.7 + fs * 0.8, iRes = iLab + fs * 0.4 + fs * 1.7, iEnd = iRes + (resL.length - 1) * fs * 2.3 + fs * 0.7 + fs * 0.8;   /* 第112版の後：結果の文字を大きく（1.4→1.7） */
   const bandY = iEnd + fs * 1.0, bandH = fs * 2.0;
   c.font = F(fs * 0.8); const cTop = Math.min(iLab - c.measureText('総合判定').actualBoundingBoxAscent, score === null ? Infinity : iy0 + fs * 1.0), cBot = score === null ? iEnd + fs * 0.3 : bandY + bandH, cPad = fs * 1.2, infoBot = iy0 + (cBot - cTop) + cPad * 2;   /* 総合判定の固まりの上と下の白い余白を同じにする */   /* 区分けの表は日付の下に横いっぱい */
-  const HB = Math.max(Math.ceil(headMin()), Math.ceil(infoBot), Math.ceil(y + fs) - Hp);
+  c.font = F(fs * 0.62); const noteAsc = c.measureText('値').actualBoundingBoxAscent;
+  const needBy = noteL.length ? tblBot + fs * 2.3 + noteAsc + (noteL.length - 1) * fs * 0.9 + fs * 1.4 : y + fs;   /* 第112版の後：表の一番下と出典の間は必ず fs×2.3（約85px）。足りなければ左の総合判定のところを広げる */
+  const HB = Math.max(Math.ceil(headMin()), Math.ceil(infoBot), Math.ceil(needBy) - Hp);
   drawHead(c, leftW, HB); pics(HB);
   c.fillStyle = '#ffffff'; c.fillRect(0, Math.ceil(headMin()), leftW, HB - Math.ceil(headMin()));   /* 第109版の後：試しに真っ白 */   /* 第109版の後：ヘッダーの下は右側と同じ明るい背景、線なし */
   const infoOff = iy0 + ((HB - iy0) - (cBot - cTop)) / 2 - cTop; c.save(); c.translate(0, infoOff);   /* 白い部分が広がった分は、総合判定の固まりの上と下に半分ずつ */
   c.textAlign = 'left'; c.font = F(fs * 0.8); c.fillStyle = '#5b6e4f'; c.fillText('総合判定', hx, iLab);
-  c.font = F(fs * 1.4, true); c.fillStyle = '#1E3713'; resL.forEach((t, k) => c.fillText(t, hx, iRes + k * fs * 1.9));
+  c.font = F(fs * 1.7, true); c.fillStyle = '#1E3713'; resL.forEach((t, k) => c.fillText(t, hx, iRes + k * fs * 2.3));
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText([when, who].filter(Boolean).join('｜'), hx, iEnd);
   if (score !== null) {   /* 姿勢スコア：右端に「姿勢スコア」と「77点」。下に区分けの表（赤→緑） */
     const sx = leftW - hx - scW, sy0 = iy0 + fs * 1.0, sh = iEnd - fs * 0.1 - sy0;   /* 上下に余白 */
@@ -2670,8 +2681,8 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   /* 第102版の後：「3Dの体のデータ」の行は下の段の下端にそろえる（先に行に分けて高さだけ測る） */
   const atL = [], srcAll = [...new Set([].concat(FL && FL.srcs || [], SL && SL.srcs || []))];   /* 第103版の後：正面と横の出典をまとめて、「3Dの体のデータ」の行の上に */
   c.font = F(fs * 0.62);
-  if (srcAll.length) { let line = ''; for (const ch of srcAll.join('、')) { if (c.measureText(line + ch).width > gw && line) { atL.push(line); line = ch; } else line += ch; } if (line) atL.push(line); }
-  if (at) { let line = ''; for (const ch of at) { if (c.measureText(line + ch).width > gw && line) { atL.push(line); line = ch; } else line += ch; } if (line) atL.push(line); }
+  if (srcAll.length) atL.push(...wrapTok(citeToks(srcAll), gw));   /* 第112版の後：出典ごとのかたまりで折り返す */
+  if (at) atL.push(...wrapTok(at.split(/(?<=[\s／,])/), gw));   /* 3Dの体のデータの行は、空白・「／」・「,」の後でだけ折り返す */
   const atH = atL.length ? fs * 0.3 + atL.length * fs * 0.62 * 1.4 : 0;
   /* 3Dの体は、正面の筋肉の状態・横の筋肉の状態のそれぞれを正面・横・背面の3方向から（計6体）。並びは上の写真と同じ（左＝正面、右＝横） */
   const padT = fs * 2.2, padB = fs * 0.8;   /* 人体の上（見出しの文字の分）と下の余白 */
@@ -4361,7 +4372,7 @@ function b3SideLines(pt) {   // 第96版：横の説明（ケンダルの分類�
   if (!pt) return null;
   const K = B3_KENDALL[pt.kendall || pt.type], out = { head: '姿勢タイプ：' + pt.type, blocks: [] };
   const noP = (t) => t.replace(/（[^）]*）/g, '');   // 第100版：かっこの但し書きは出さない
-  if (K) out.blocks.push({ src: 'Kendall ら 1993', weak: noP(K.txt[0]), strong: noP(K.txt[1]) });
+  if (K) out.blocks.push({ src: 'Kendall ら 1993、Czaprowski ら 2018', weak: noP(K.txt[0]), strong: noP(K.txt[1]) });   /* 第112版の後：補いの出典も記載 */
   if (pt.headF) out.blocks.push({ src: 'Khayatzadeh ら 2017',
     weak: '伸びている：頭長筋、頸最長筋、頸腸肋筋、頸半棘筋、頸板状筋、頭板状筋、肩甲挙筋、多裂筋（首）、前頭直筋、外側頭直筋',
     strong: '縮んでいる：胸鎖乳突筋、頭最長筋、頭半棘筋、僧帽筋上部、大後頭直筋、小後頭直筋、上頭斜筋、頸長筋、前斜角筋、中斜角筋' });
