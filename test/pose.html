@@ -306,7 +306,13 @@
   #b3Can { width:100%; height:380px; display:block; background:#f4f6f8; border-radius:8px; }
   .b3ctl { display:flex; gap:8px; margin:6px 0; }
   #b3Box .grfHead { background:#5b6e4f; color:#fff; font-weight:700; padding:0 10px; height:58px; font-size:17px; box-sizing:border-box; display:flex; align-items:center; border-radius:6px; margin-bottom:6px; }   /* 第100版：3Dボディスキャンの帯（正面・横の帯と同じ緑・白文字） */
-  #modeTable tr.ptotal td { font-weight:700; font-size:12px; color:#5b6e4f; }   /* 第100版：総合判定（薄緑、上の「姿勢測定（正面・横）」と同じ大きさ） */
+  #modeTable tr.ptotal td { font-weight:700; font-size:12px; color:#5b6e4f; }
+  #modeTable tr.ptotal .ptw { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  #modeTable tr.ptotal .psc { flex:none; border:2px solid; border-radius:6px; padding:2px 12px; font-size:26px; line-height:1.15; font-weight:800; }
+  #modeTable tr.ptotal .psc small { display:inline; color:inherit; font-size:13px; margin-left:2px; }
+  #modeTable tr.ptotal .psb { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:8px; }
+  #modeTable tr.ptotal .psb i { font-style:normal; color:#fff; text-align:center; border-radius:5px; padding:4px 0; font-size:12px; line-height:1.2; }
+  #modeTable tr.ptotal .psb small { display:block; color:#fff; font-size:10px; }   /* 第111版の後：姿勢スコア（画面） */   /* 第100版：総合判定（薄緑、上の「姿勢測定（正面・横）」と同じ大きさ） */
   #modeTable tr.ptotal .pplus { margin:0 0.2em; }   /* 第101版の後：＋は周りと同じ大きさ */
   .b3sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
   .layout { display:grid; grid-template-columns: 1fr; gap:12px; }
@@ -327,7 +333,7 @@
   #tilt { position:absolute; left:8px; top:8px; padding:4px 8px; border-radius:6px; font-size:13px; background:rgba(0,0,0,.55); color:#fff; pointer-events:none; }
   #tilt.ok { background:rgba(30,120,40,.75); }
   #stage.frozen #modeGuide { display:none; }
-  #modeTable tr.psec td { background:#5b6e4f; font-weight:700; color:#fff; padding-top:8px; padding-bottom:8px; height:58px; font-size:17px;   /* 第109版の後：帯を高く、文字を大きく */ box-sizing:border-box; vertical-align:middle; }   /* 第100版：帯は「姿勢測定」のボタンと同じ緑、文字は白 */   /* 第56版：姿勢測定の正面・横の見出し */
+  #modeTable tr.psec td { background:#5b6e4f; font-weight:700; color:#fff; white-space:nowrap; padding-top:8px; padding-bottom:8px; height:58px; font-size:17px;   /* 第109版の後：帯を高く、文字を大きく */ box-sizing:border-box; vertical-align:middle; }   /* 第100版：帯は「姿勢測定」のボタンと同じ緑、文字は白 */   /* 第56版：姿勢測定の正面・横の見出し */
   #modeTable td.pnone { color:#8a8f86; }
   /* 第106版：姿勢測定の表をチャート（5マス・3マス、真ん中のズレなしを縦1本の枠で囲む）に */
   #modeTable tr.psec .phd { display:grid; grid-template-columns:repeat(5,1fr); column-gap:12px; min-height:28px; align-items:center; text-align:center; font-size:16px; line-height:1.2; }
@@ -346,7 +352,7 @@
   #modeTable .pcf { position:absolute; left:10px; right:10px; top:0; bottom:-1px; display:grid; grid-template-columns:repeat(5,1fr); gap:6px; pointer-events:none; gap:12px; }
   #modeTable .pcf b { grid-column:3; border-left:2px solid #5b9a4d; border-right:2px solid #5b9a4d; margin:0 -6px; }   /* 第107版の後：枠は真ん中のブロックの左右にすき間の半分ずつ */
   #modeTable .pcf.first b { border-top:2px solid #5b9a4d; border-radius:7px 7px 0 0; margin-top:16px; }
-  #modeTable .pcf.last b { border-bottom:2px solid #5b9a4d; border-radius:0 0 7px 7px; margin-bottom:4px; }
+  #modeTable .pcf.last b { border-bottom:2px solid #5b9a4d; border-radius:0 0 7px 7px; margin-bottom:1px; }   /* 第111版の後：枠の下も上と同じ余白 */
   #modeTable .pcf.first.last b { border-radius:7px; }
   #modeTable td.ptxt { text-align:right; font-weight:700; font-size:16px; }
   #frozenCan { display:none; } #stage.frozen #frozenCan { display:block; }   /* 第54版：撮影した瞬間の絵 */   /* 第53版：撮影した状態では撮り方の案内を出さない */
@@ -1457,7 +1463,7 @@ function renderMode(res, hr, f) {
   { const th = document.querySelectorAll('#modeTable thead th'); ['左', '右', '左右差'].forEach((t, i) => { if (th[i + 1]) th[i + 1].textContent = modeSel.value === 'posture' ? '' : t; }); }   // 第95版：姿勢測定では見出しの「左・右・左右差」を出さない
   if (modeSel.value === 'posture') {   // 第56版：正面と横を1つの表に
     document.getElementById('modeTitle').textContent = '姿勢測定（正面・横）';
-    const pt = postTotal(); let html = `<tr class="ptotal"><td colspan="4">総合判定：${(Array.isArray(pt) ? pt : [pt]).join('<span class="pplus">＋</span>')}</td></tr>`;   // 第100版：正面と横をつなぐ＋は大きめ
+    const pt = postTotal(), sc = postScore(); let html = `<tr class="ptotal"><td colspan="4"><div class="ptw"><span>総合判定：${(Array.isArray(pt) ? pt : [pt]).join('<span class="pplus">＋</span>')}</span>${sc === null ? '' : `<b class="psc" style="color:${scoreCol(sc)};border-color:${scoreCol(sc)}">${sc}<small>点</small></b>`}</div>${sc === null ? '' : `<div class="psb">${SCORE_BANDS.map(([mx, lab, col]) => `<i style="background:${col}">〜${mx}<small>${lab}</small></i>`).join('')}</div>`}</td></tr>`;   /* 第111版の後：画面にも姿勢スコアと区分けの表（保存画像と同じ） */   // 第100版：正面と横をつなぐ＋は大きめ
     for (const [v, nm] of [['front', '正面'], ['side', '横']]) {
       const live = postLive(v), rows = live ? modeRows(MODE_DEF[v], lastSide, res, hr, f) : POST[v] ? POST[v].rows : null;
       const st = live ? (frozen ? '（撮影した値）' : '（読み取り中）') : POST[v] ? '（撮影済み）' : '';   // 第99版：見出しの書き添えは「（撮影した値）」「（読み取り中）」「（撮影済み）」の3つ
@@ -2604,13 +2610,8 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   /* 第107版の後（C案）：ヘッダーの下に 線／総合判定（小さく薄緑）／結果（白の太字、長いときは折り返す）／日付｜身長 */
   const pt0 = postTotal(), res = (Array.isArray(pt0) ? pt0 : [pt0]).filter(Boolean).join(' ＋ ');
   /* 姿勢スコア（B案）：表の14項目。ズレなし0・少し0.5・大きく（3段階は左右）1 の平均 → 100 − 60×平均（40〜100点） */
-  let scSum = 0, scN = 0;
-  views.forEach(([v]) => { if (!POST[v]) return; for (const rr of POST[v].rows) { const ch = rr[4]; if (!ch) continue;
-    if (ch.rows) ch.rows.forEach(([, ix]) => { if (isNum(ix)) { scSum += ix === 1 ? 0 : 1; scN++; } });
-    else if (isNum(ch.idx)) { scSum += ch.n === 5 ? Math.abs(ch.idx - 2) / 2 : (ch.idx === 1 ? 0 : 1); scN++; } } });
-  const score = scN ? Math.round(100 - 60 * scSum / scN) : null;
-  const SB = [[59, '要改善', '#e0574f'], [69, '要ケア', '#ec8656'], [79, 'あと少し', '#e9b44c'], [89, '良い姿勢', '#9cbf5c'], [100, '美姿勢', '#5b9a4d']];
-  const scCol = score === null ? '#5b6658' : SB.find(b => score <= b[0])[2];
+  const score = postScore(), SB = SCORE_BANDS;   /* 画面と同じ計算 */
+  const scCol = score === null ? '#5b6658' : scoreCol(score);
   c.font = F(fs * 2.6, true); const scNumW = score === null ? 0 : c.measureText(String(score)).width; c.font = F(fs * 1.1, true);
   const scW = score === null ? 0 : scNumW + c.measureText('点').width + fs * 0.15 + fs * 1.6;   /* 点数のみ */
   const roomW = leftW - hx * 2 - (scW ? scW + fs : 0), resL = [];
@@ -4201,6 +4202,15 @@ function b3Show() { return modeSel.value === 'posture'; }
 // ===== 第56版：姿勢測定（正面・横）の記録 =====
 const POST = { front: null, side: null };   // 撮影した時の記録（絵・表の行・体の点・姿勢タイプ・骨盤の傾き）
 function postLive(v) { return v === pv() && (frozen || !POST[v]); }   // その向きを今の読み取りで出すか（撮影済みで撮影前なら記録を出す）
+const SCORE_BANDS = [[59, '要改善', '#e0574f'], [69, '要ケア', '#ec8656'], [79, 'あと少し', '#e9b44c'], [89, '良い姿勢', '#9cbf5c'], [100, '美姿勢', '#5b9a4d']];   // 第111版の後：姿勢スコアの区分（赤→緑）
+const scoreCol = (sc) => SCORE_BANDS.find(b => sc <= b[0])[2];
+function postScore() {   // 第111版：姿勢スコア（B案）。表の14項目、ズレなし0・少し0.5・大きく（3段階は左右）1 の平均 → 100 − 60×平均（40〜100点）。画面と保存画像で同じ
+  let sum = 0, n = 0;
+  ['front', 'side'].forEach(v => { if (!POST[v]) return; for (const rr of POST[v].rows) { const ch = rr[4]; if (!ch) continue;
+    if (ch.rows) ch.rows.forEach(([, ix]) => { if (isNum(ix)) { sum += ix === 1 ? 0 : 1; n++; } });
+    else if (isNum(ch.idx)) { sum += ch.n === 5 ? Math.abs(ch.idx - 2) / 2 : (ch.idx === 1 ? 0 : 1); n++; } } });
+  return n ? Math.round(100 - 60 * sum / n) : null;
+}
 function postTotal() {   // 第100版：総合判定＝正面の姿勢タイプ＋横の姿勢タイプ（ノーマル・—は入れない）
   if (!POST.front || !POST.side) return '撮影後に表示';
   const tp = (v) => { const r = POST[v].rows.find(r => String(r[0]).replace(/<[^>]*>/g, '').trim() === '姿勢タイプ'); return r ? String(r[1][0]).replace(/<[^>]*>/g, '').trim() : '—'; };
