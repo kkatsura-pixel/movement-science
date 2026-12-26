@@ -303,9 +303,9 @@
   .fileWrap input:disabled { cursor:default; }
   .hidden { display:none !important; }
   #status { font-size:13px; color:var(--sub); margin:6px 0 10px; min-height:1.2em; }
-  #b3Can { width:100%; height:380px; display:block; background:#f4f6f8; border-radius:8px; }
-  .b3ctl { display:flex; gap:8px; margin:6px 0; }
-  #b3Box .grfHead { background:#5b6e4f; color:#fff; font-weight:700; padding:0 10px; height:58px; font-size:17px; box-sizing:border-box; display:flex; align-items:center; border-radius:6px; margin-bottom:6px; }   /* 第100版：3Dボディスキャンの帯（正面・横の帯と同じ緑・白文字） */
+  #b3Can { width:100%; height:380px; display:block; background:#f4f6f8; border-radius:0 0 8px 8px; }   /* 第114版の後：帯とくっ付く上の角は四角 */
+  .b3ctl { display:flex; gap:8px; margin:20px 0 6px; }   /* 第114版の後：3Dの図とボタンの間を、ボタンの下と同じ余白に */
+  #b3Box .grfHead { background:#5b6e4f; color:#fff; font-weight:700; padding:0 10px; height:58px; font-size:17px; box-sizing:border-box; display:flex; align-items:center; border-radius:0; margin-bottom:0; }   /* 第114版の後：角を四角に、3Dの図とくっ付ける */   /* 第100版：3Dボディスキャンの帯（正面・横の帯と同じ緑・白文字） */
   #modeTable tr.ptotal td { font-weight:700; font-size:12px; color:#5b6e4f; }
   #modeTable tr.ptotal .ptw { display:flex; align-items:center; justify-content:space-between; gap:10px; }
   #modeTable tr.ptotal .psc { flex:none; border:2px solid; border-radius:6px; padding:2px 12px; font-size:26px; line-height:1.15; font-weight:800; }
@@ -315,6 +315,12 @@
   #modeTable tr.ptotal .psb small { display:block; color:#fff; font-size:10px; }   /* 第111版の後：姿勢スコア（画面） */   /* 第100版：総合判定（薄緑、上の「姿勢測定（正面・横）」と同じ大きさ） */
   #modeTable tr.ptotal .pplus { margin:0 0.2em; }   /* 第101版の後：＋は周りと同じ大きさ */
   .b3sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  #b3Text { font-size:16px; line-height:1.75; color:#1d2a1a; }   /* 第114版の後：保存画像と同じ形 */
+  #b3Text .b3hd { color:#5b6e4f; font-weight:700; margin-top:14px; }
+  #b3Text .b3ty { font-weight:700; margin:5px 0; }
+  #b3Text .b3ln { margin-top:5px; }
+  #b3Text .b3src { font-size:10px; line-height:1.4; color:var(--sub); margin-top:26px; }   /* 第114版の後：筋肉の一覧との余白を半分に */
+  #b3Box { margin-top:24px; }   /* 第114版の後：カメラの画面と3Dの間を今の3倍に */
   .layout { display:grid; grid-template-columns: 1fr; gap:12px; }
   .layout > * { min-width:0; }   /* 第64版：3Dの体の絵の大きさにつられて列が画面より広がらないように */
   .stage { position:relative; background:#000; border-radius:10px; overflow:hidden; aspect-ratio: 4 / 3; }
@@ -335,6 +341,16 @@
   #stage.frozen #modeGuide { display:none; }
   #modeTable tr.psec td { background:#5b6e4f; font-weight:700; color:#fff; white-space:nowrap; padding-top:8px; padding-bottom:8px; height:58px; font-size:17px;   /* 第109版の後：帯を高く、文字を大きく */ box-sizing:border-box; vertical-align:middle; }   /* 第100版：帯は「姿勢測定」のボタンと同じ緑、文字は白 */   /* 第56版：姿勢測定の正面・横の見出し */
   #modeTable td.pnone { color:#8a8f86; }
+  #modeTable.post { margin-top:40px; background:transparent; overflow:visible; }   /* 第114版の後：枠の下が切れないように */   /* 第114版の後：3Dの出典との間を空ける、保存画像と同じく背景なし */
+  #modeTable.post thead { display:none; }   /* 第114版の後：保存画像と同じく「姿勢測定（正面・横）」の帯は出さない */
+  #modeTable.post tr.pc > td:first-child, #modeTable.post tr.psub > td:first-child { white-space:nowrap; }   /* 項目名は折り返さない */
+  #modeTable.post tr.pgap td { height:28px; padding:0; }   /* 正面の表と横の帯の間を空ける */
+  #modeTable.post .nw { white-space:nowrap; }
+  #modeTable.post ~ .note:not(#evNote) { margin-top:36px; }   /* 第114版の後：保存画像と同じく、表の一番下と出典の間を空ける */
+  #modeTable.post td { border-bottom:none; font-size:16px; }   /* 第114版の後：保存画像と同じく行の線なし・文字の大きさ */
+  #modeTable.post tr.ptotal > td { padding-bottom:22px; }   /* 第114版の後：総合判定と正面の帯の間を空ける */
+  #modeTable.post tr.ptotal .ptl { display:block; font-size:12px; font-weight:500; color:#5b6e4f; }
+  #modeTable.post tr.ptotal .ptr { display:block; font-size:22px; font-weight:800; color:#1E3713; line-height:1.3; }
   /* 第106版：姿勢測定の表をチャート（5マス・3マス、真ん中のズレなしを縦1本の枠で囲む）に */
   #modeTable tr.psec .phd { display:grid; grid-template-columns:repeat(5,1fr); column-gap:12px; min-height:28px; align-items:center; text-align:center; font-size:16px; line-height:1.2; }
   #modeTable tr.psec .phd small { display:block; color:#fff; font-size:12px; font-weight:700; }
@@ -351,8 +367,8 @@
   #modeTable .psubl span { grid-column:span 2; } #modeTable .psubl span.c { grid-column:span 1; }
   #modeTable .pcf { position:absolute; left:10px; right:10px; top:0; bottom:-1px; display:grid; grid-template-columns:repeat(5,1fr); gap:6px; pointer-events:none; gap:12px; }
   #modeTable .pcf b { grid-column:3; border-left:2px solid #5b9a4d; border-right:2px solid #5b9a4d; margin:0 -6px; }   /* 第107版の後：枠は真ん中のブロックの左右にすき間の半分ずつ */
-  #modeTable .pcf.first b { border-top:2px solid #5b9a4d; border-radius:7px 7px 0 0; margin-top:16px; }
-  #modeTable .pcf.last b { border-bottom:2px solid #5b9a4d; border-radius:0 0 7px 7px; margin-bottom:1px; }   /* 第111版の後：枠の下も上と同じ余白 */
+  #modeTable .pcf.first b { border-top:2px solid #5b9a4d; border-radius:7px 7px 0 0; margin-top:2px; }   /* 第114版の後：保存画像と同じく枠の上に余裕 */
+  #modeTable .pcf.last b { border-bottom:2px solid #5b9a4d; border-radius:0 0 7px 7px; margin-bottom:-13px; }   /* 第114版の後：保存画像と同じく枠の下に余裕（上と同じ） */   /* 第111版の後：枠の下も上と同じ余白 */
   #modeTable .pcf.first.last b { border-radius:7px; }
   #modeTable td.ptxt { text-align:right; font-weight:700; font-size:16px; }
   #frozenCan { display:none; } #stage.frozen #frozenCan { display:block; }   /* 第54版：撮影した瞬間の絵 */   /* 第53版：撮影した状態では撮り方の案内を出さない */
@@ -388,6 +404,7 @@
   <div class="controls">
     <button id="startBtn" class="primary">カメラ開始</button>
     <button id="flipBtn">カメラ切替</button>
+    <button id="resetBtn" class="hidden">リセット</button>
     <label class="fileWrap" for="fileIn"><button id="fileBtn" type="button" tabindex="-1">読み込み</button><input type="file" id="fileIn" accept="video/*,image/*" aria-label="読み込み"></label>   <!-- 第87版：ラベルにして、押すと端末の選ぶ画面を開く標準の作りに -->
     <button id="modelBtn" class="hidden">画質：標準</button>   <!-- 第86版：Heavy に固定（ボタンを出さない） -->
     <select id="modelSel" aria-label="モデル" class="hidden">
@@ -412,8 +429,8 @@
     <button id="numBtn" class="toggle">画面に数字：切</button>
     <button id="gridBtn" class="toggle">グリッド：切</button>
     <button id="comBtn" class="toggle">重心：切</button>
-    <button id="handBtn" class="toggle">手測定：切</button>
-    <button id="faceBtn" class="toggle">顔測定：切</button>
+    <button id="handBtn" class="toggle hidden">手測定：切</button>
+    <button id="faceBtn" class="toggle hidden">顔測定：切</button>
     <button id="maxResetBtn" class="hidden">参考最大値をリセット</button>
   </div>
   <div class="modeRow">
@@ -421,7 +438,6 @@
       <!-- 第79版：自由測定はメニューから外した（どんな写真でも受け付けるため、腕がカメラに向く・関節が隠れる・前後の動きを正面から撮る場面の誤りを避けられない）。仕組みはページの中に残す -->
       <option value="posture">姿勢測定（正面・横）</option>
       <option value="gait">歩行解析（異常歩行チェック）</option>
-      <option value="rom">ROM</option>
       <option value="form">フォームチェック</option>
       <option value="fp">フォースプレート測定</option>
       <option value="speed">球速測定</option>
@@ -479,7 +495,7 @@
       <div id="b3Box" class="hidden">
         <div class="grfHead">3Dボディスキャン</div>
         <canvas id="b3Can"></canvas>
-        <div class="b3ctl"><button id="b3ViewS" class="toggle">横の筋肉</button><button id="b3ViewF" class="toggle">正面の筋肉</button><button id="b3Mus" class="toggle on">筋肉：入</button><button id="b3Reset">向きを戻す</button><button id="postClear">姿勢の記録を消す</button></div>
+        <div class="b3ctl"><button id="b3ViewS" class="toggle">横の筋肉</button><button id="b3ViewF" class="toggle">正面の筋肉</button><button id="b3Mus" class="toggle on">筋肉：入</button><button id="b3Reset">向きを戻す</button><button id="postClear" class="hidden">姿勢の記録を消す</button></div>
         <div id="b3Text"></div>
         <div class="note">3Dの体のデータ：BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International／BodyParts3D にない筋肉：Z-Anatomy - The libre 3D atlas of anatomy（BodyParts3D を元にした模型）, CC BY-SA 4.0</div>
       </div>
@@ -1460,14 +1476,16 @@ function renderMode(res, hr, f) {
     return `<tr><td>${n}</td><td class="big" colspan="2">${vals[0]}${mx(subs[0])}</td><td></td></tr>`;
   }).join('');
   document.getElementById('modeTable').classList.toggle('post', modeSel.value === 'posture');
+  document.getElementById('resetBtn').classList.toggle('hidden', !(modeSel.value === 'posture' && (POST.front || POST.side)));   // 第114版の後：姿勢測定で撮影した記録があるときだけ
   { const th = document.querySelectorAll('#modeTable thead th'); ['左', '右', '左右差'].forEach((t, i) => { if (th[i + 1]) th[i + 1].textContent = modeSel.value === 'posture' ? '' : t; }); }   // 第95版：姿勢測定では見出しの「左・右・左右差」を出さない
   if (modeSel.value === 'posture') {   // 第56版：正面と横を1つの表に
     document.getElementById('modeTitle').textContent = '姿勢測定（正面・横）';
-    const pt = postTotal(), sc = postScore(); let html = `<tr class="ptotal"><td colspan="4"><div class="ptw"><span>総合判定：${(Array.isArray(pt) ? pt : [pt]).join('<span class="pplus">＋</span>')}</span>${sc === null ? '' : `<b class="psc" style="color:${scoreCol(sc)};border-color:${scoreCol(sc)}">${sc}<small>点</small></b>`}</div>${sc === null ? '' : `<div class="psb">${SCORE_BANDS.map(([mx, lab, col]) => `<i style="background:${col}">〜${mx}<small>${lab}</small></i>`).join('')}</div>`}</td></tr>`;   /* 第111版の後：画面にも姿勢スコアと区分けの表（保存画像と同じ） */   // 第100版：正面と横をつなぐ＋は大きめ
+    const pt = postTotal(), sc = postScore(); let html = `<tr class="ptotal"><td colspan="4"><div class="ptw"><span><span class="ptl">総合判定</span><span class="ptr">${(Array.isArray(pt) ? pt : [pt]).join(' ＋ ').split(/(?<=・)|(?= ＋ )/).map(t => `<span class="nw">${t}</span>`).join('')}</span></span>${sc === null ? '' : `<b class="psc" style="color:${scoreCol(sc)};border-color:${scoreCol(sc)}">${sc}<small>点</small></b>`}</div>${sc === null ? '' : `<div class="psb">${SCORE_BANDS.map(([mx, lab, col]) => `<i style="background:${col}">〜${mx}<small>${lab}</small></i>`).join('')}</div>`}</td></tr>`;   /* 第111版の後：画面にも姿勢スコアと区分けの表（保存画像と同じ） */   // 第100版：正面と横をつなぐ＋は大きめ
     for (const [v, nm] of [['front', '正面'], ['side', '横']]) {
       const live = postLive(v), rows = live ? modeRows(MODE_DEF[v], lastSide, res, hr, f) : POST[v] ? POST[v].rows : null;
-      const st = live ? (frozen ? '（撮影した値）' : '（読み取り中）') : POST[v] ? '（撮影済み）' : '';   // 第99版：見出しの書き添えは「（撮影した値）」「（読み取り中）」「（撮影済み）」の3つ
+      const st = live && !frozen ? '（読み取り中）' : '';   // 第114版の後：「（撮影済み）」「（撮影した値）」は出さない   // 第99版：見出しの書き添えは「（撮影した値）」「（読み取り中）」「（撮影済み）」の3つ
       const hdl = v === 'front' ? ['右', '', 'ズレなし', '', '左'] : ['前<small>（前弯・前傾）</small>', '', 'ズレなし', '', '後<small>（後弯・後傾）</small>'];   // 第106版：帯にチャートの見出し
+      if (v === 'side') html += '<tr class="pgap"><td colspan="4"></td></tr>';
       html += `<tr class="psec"><td>${nm}${st}</td><td colspan="3"><div class="phd">${hdl.map(t => `<span>${t}</span>`).join('')}</div></td></tr>` + (rows ? rowsHtml(rows) : '<tr><td colspan="4" class="pnone">まだ撮影していません</td></tr>');
     }
     const tb = document.querySelector('#modeTable tbody'); tb.innerHTML = html;
@@ -1907,8 +1925,9 @@ function postNotes() {   // 第100版：姿勢測定の出典を、正面・横�
 }
 function evNoteSync() { const el = document.getElementById('evNote'); let t = []; try { t = noteLines(); } catch (e) {}
   try { if (modeSel.value === 'posture' && (POST.front || POST.side)) {   // 第94版：姿勢測定は保存画像と同じ行（横の前後のずれの注意書き＋撮影した向きの出典。同じ行は1回だけ）
-    t = [postNotes().join('、')]; } } catch (e) {}   /* 第101版の後：出典は「、」で区切って続けて書く（保存画像と同じ） */   /* 第100版：前後のずれ（cm）の説明の行は出さない */   // 読み込みの途中（まだ準備ができていないとき）は空
-  if (el) el.innerHTML = t.map(t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('<br>'); }   // 第75版：保存画像と同じ出典を画面にも出す
+    t = [postNotes()]; } } catch (e) {}   /* 第101版の後：出典は「、」で区切って続けて書く（保存画像と同じ） */   /* 第100版：前後のずれ（cm）の説明の行は出さない */   // 読み込みの途中（まだ準備ができていないとき）は空
+  const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  if (el) el.innerHTML = t.map(x => Array.isArray(x) ? x.map((c, k) => `<span style="white-space:nowrap">${esc(c)}${k < x.length - 1 ? '、' : ''}</span>`).join('') : esc(x)).join('<br>'); }   // 第114版の後：出典は1つずつのかたまりで折り返す（保存画像と同じ）   // 第75版：保存画像と同じ出典を画面にも出す
 function renderAllNow() { renderTables(lastRes, lastHandRes, lastFaceRes); renderMode(lastRes, lastHandRes, lastFaceRes); }
 // 止めた画面で点を指で動かす
 function canvasPoint(e) {
@@ -4388,15 +4407,16 @@ function b3Text() {
   let s = '';
   const F = B3.colView === 'front' ? b3FrontLines(B3.tilt) : b3SideLines(B3.info);   // 第96版：画面と保存画像で同じ文を使う
   if (!F) s += B3.colView === 'front' ? '<div>正面を撮影すると、姿勢タイプの筋肉が出ます。</div>' : '<div>横向きで撮影すると、姿勢タイプの筋肉が出ます。</div>';
-  else { s += `<div class="gr">${esc(F.head)}</div>`;
-    if (F.none) s += `<div>${esc(F.none)}</div>`;
-    F.blocks.forEach(b => { if (b.weak) s += `<div><span class="b3sw" style="background:#2f6fd6"></span>${esc(b.weak)}</div>`; if (b.strong) s += `<div><span class="b3sw" style="background:#d23c3c"></span>${esc(b.strong)}</div>`; });   // 第103版の後：1組にまとめた🟦🟥
-    if (F.purple) s += `<div><span class="b3sw" style="background:#8e44ad"></span>${esc('伸びている・縮んでいるの両方：' + F.purple)}</div>`;
-    if (F.srcs && F.srcs.length) s += `<div class="note">${esc(F.srcs.join('、'))}</div>`; }   // 第103版の後：出典はまとめて下に   // 第99版：紫の行
+  else { s += `<div class="b3hd">${B3.colView === 'front' ? '正面の筋肉の状態' : '横の筋肉の状態'}</div><div class="b3ty">${esc(F.head)}</div>`;   /* 第114版の後：保存画像と同じ形（見出し・太字の姿勢タイプ・行間・出典） */
+    if (F.none) s += `<div class="b3ln">${esc(F.none)}</div>`;
+    F.blocks.forEach(b => { if (b.weak) s += `<div class="b3ln"><span class="b3sw" style="background:#2f6fd6"></span>${esc(b.weak)}</div>`; if (b.strong) s += `<div class="b3ln"><span class="b3sw" style="background:#d23c3c"></span>${esc(b.strong)}</div>`; });   // 第103版の後：1組にまとめた🟦🟥
+    if (F.purple) s += `<div class="b3ln"><span class="b3sw" style="background:#8e44ad"></span>${esc('伸びている・縮んでいるの両方：' + F.purple)}</div>`;
+    if (F.srcs && F.srcs.length) s += `<div class="b3src">${F.srcs.map((c, k) => `<span style="white-space:nowrap">${esc(c)}${k < F.srcs.length - 1 ? '、' : ''}</span>`).join('')}</div>`; }   // 第103版の後：出典はまとめて下に   // 第99版：紫の行
   el.innerHTML = s;
 }
 document.getElementById('b3ViewS').onclick = () => { B3.colView = 'side'; b3Update(true); b3Reshot(); };
 document.getElementById('b3ViewF').onclick = () => { B3.colView = 'front'; b3Update(true); b3Reshot(); };
+document.getElementById('resetBtn').onclick = () => document.getElementById('postClear').onclick();   // 第114版の後：リセット（姿勢の記録を消す）はカメラ切替の横へ
 document.getElementById('postClear').onclick = () => { if (frozen) resumeBtn.onclick(); POST.front = POST.side = null; renderMode(lastRes, lastHandRes, lastFaceRes); b3Update(true); };   // 撮影した状態もやめて、撮影前に戻る
 document.getElementById('b3Mus').onclick = () => { B3.mus = !B3.mus; document.getElementById('b3Mus').textContent = '筋肉：' + (B3.mus ? '入' : '切'); document.getElementById('b3Mus').classList.toggle('on', B3.mus); b3Update(true); b3Reshot(); };
 document.getElementById('b3Reset').onclick = () => { B3.yaw = B3.home[B3.colView === 'front' ? 'front' : 'side'] || 0; B3.pitch = 0.12; B3.zoom = 1; B3.panX = 0; B3.panY = 0; b3Draw(); b3Reshot(); };
