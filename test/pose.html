@@ -1479,7 +1479,7 @@ function renderMode(res, hr, f) {
   if (md.needFace && !faceOn) g += '（「顔測定」を入にしてください）';
   const intro = modeSel.value === 'posture' && !running && !frozen;   // 第82版：姿勢測定で、まだボタンを押していないとき
   const st = (n, t) => `<div class="gst"><span class="gn">${n}</span><span>${t}</span></div>`;   // 第107版：身長・性別が未入力の間は①だけ、入力したら②③
-  if (intro) g = postNeedWho() ? st(1, '「身長」と「性別」を<wbr>入力してください')   /* 第115版の後：案内の言葉 */ : st(2, '「カメラ開始」を押します') + st(3, '縦向きにして「正面」次に「横」を撮影します');   // 第92版：姿勢測定は撮影だけ
+  if (intro) g = postNeedWho() ? st(1, '「身長」と「性別」を<wbr>入力してください')   /* 第115版の後：案内の言葉 */ : st(2, '「カメラ開始」を<wbr>押します') + st(3, '縦向きにして<wbr>「正面」次に<wbr>「横」を撮影します')   /* 第118版の後：スマホで言葉の区切りで折り返す */;   // 第92版：姿勢測定は撮影だけ
   const next = modeSel.value === 'posture' && frozen && postNext;   // 第84版：正面を撮ったあとの案内は、画像の上の青い枠に出す
   if (next) g = '次に「再開」を押して「横」を撮影してください';   // 第92版
   mg.classList.toggle('next', next);
@@ -1954,6 +1954,7 @@ function postNotes() {   // 第100版：姿勢測定の出典を、正面・横�
   return u.filter((x, i) => u.indexOf(x) === i).sort((a, b) => k(a) - k(b));
 }
 function evNoteSync() { const el = document.getElementById('evNote'); let t = []; try { t = noteLines(); } catch (e) {}
+  try { if (modeSel.value === 'posture' && t.length) t = [t]; } catch (e) {}   // 第118版の後：撮影の前も、保存画像と同じく出典を「、」でつないで続けて書く
   try { if (modeSel.value === 'posture' && (POST.front || POST.side)) {   // 第94版：姿勢測定は保存画像と同じ行（横の前後のずれの注意書き＋撮影した向きの出典。同じ行は1回だけ）
     t = [postNotes()]; } } catch (e) {}   /* 第101版の後：出典は「、」で区切って続けて書く（保存画像と同じ） */   /* 第100版：前後のずれ（cm）の説明の行は出さない */   // 読み込みの途中（まだ準備ができていないとき）は空
   const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
