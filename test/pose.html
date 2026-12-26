@@ -353,14 +353,17 @@
     #modeTable.post tr.psec td { font-size:14px; white-space:normal; height:50px; }
     #modeTable.post tr.psec .phd { font-size:11px; column-gap:6px; }
     #modeTable.post tr.psec .phd > span { white-space:nowrap; }
-    #modeTable.post tr.psec .phd small { font-size:8px; white-space:normal; }
+    #modeTable.post tr.psec .phd small { font-size:8px; white-space:nowrap; }   /* 第116版の後：（）なしで1行に（両隣の空いている場所に少しはみ出してよい） */
     #modeTable.post tr:not(.ptotal):not(.psec) > td:first-child { white-space:nowrap; }
     #modeTable.post td.ptxt { font-size:13px; }
     #modeTable.post td.big { font-size:13px; white-space:normal; }
     #modeTable.post .pbx, #modeTable.post .pcf { gap:6px; }
     #modeTable.post .pcf { left:4px; right:4px; }
     #modeTable.post .pcf b { margin:0 -3px; }
-    #modeTable.post .plab { font-size:11px; }
+    #modeTable.post .plab, #modeTable.post .plab.rev { font-size:10px; flex-direction:column; gap:0; line-height:1.15; }   /* 第116版の後：スマホでは矢印・（推定）を上、数字を下の2段に */
+    #modeTable.post tr.pc td.pcc { padding-top:32px; }
+    #modeTable.post tr.pc td.pcc, #modeTable.post tr.psub td.pcc { --P:4px; --G:6px; }
+    #modeTable.post .pp { display:none; }   /* スマホでは前弯・前傾などの（）を出さない */   /* スマホでは全部の行の上を同じだけ高く */
     #modeTable.post .psubl { font-size:10px; }
     #modeTable.post tr.ptotal .ptr { font-size:18px; }
     #modeTable.post tr.ptotal .psc { font-size:22px; padding:2px 8px; }
@@ -376,7 +379,7 @@
   /* 第106版：姿勢測定の表をチャート（5マス・3マス、真ん中のズレなしを縦1本の枠で囲む）に */
   #modeTable tr.psec .phd { display:grid; grid-template-columns:repeat(5,1fr); column-gap:12px; min-height:28px; align-items:center; text-align:center; font-size:16px; line-height:1.2; }
   #modeTable tr.psec .phd small { display:block; color:#fff; font-size:12px; font-weight:700; }
-  #modeTable tr.pc td.pcc, #modeTable tr.psub td.pcc { position:relative; padding-top:22px; }
+  #modeTable tr.pc td.pcc, #modeTable tr.psub td.pcc { position:relative; padding-top:22px; --P:10px; --G:12px; }   /* --P：左右の余白、--G：マスのすき間（数字・矢印をマスの中心に置く計算に使う） */
   #modeTable tr.psub td { border-bottom:none; padding-top:6px; padding-bottom:0; }
   #modeTable .pbx { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; }   /* 第107版の後：ブロックの間を広く */
   #modeTable .pbx i { display:block; height:10px; border-radius:3px; background:#dcd9d0; }
@@ -384,7 +387,8 @@
   #modeTable .pbx i.on.lv1 { background:#f1a9a5; }   /* 第109版の後：少しズレは薄い赤 */
   #modeTable .pbx i.on.lv0 { background:#6aa85c; }   /* 第109版の後：ズレなしは緑 */
   #modeTable .pbx i.w2 { grid-column:span 2; }
-  #modeTable .plab { position:absolute; top:3px; transform:translateX(-50%); font-size:13px; font-weight:700; white-space:nowrap; }
+  #modeTable .plab { position:absolute; top:3px; transform:translateX(-50%); font-size:13px; font-weight:700; white-space:nowrap; display:inline-flex; gap:0.3em; align-items:center; }
+  #modeTable .plab.rev { flex-direction:row-reverse; }
   #modeTable .psubl { display:grid; grid-template-columns:repeat(5,1fr); font-size:11px; color:#5b6658; text-align:center; }
   #modeTable .psubl span { grid-column:span 2; } #modeTable .psubl span.c { grid-column:span 1; }
   #modeTable .pcf { position:absolute; left:10px; right:10px; top:0; bottom:-1px; display:grid; grid-template-columns:repeat(5,1fr); gap:6px; pointer-events:none; gap:12px; }
@@ -1486,7 +1490,10 @@ function renderMode(res, hr, f) {
   document.getElementById('modeTitle').textContent = md.name;
   const pcRow = (n, ch, idx) => {   // 第106版：チャートの1行
     const bx = ch.n === 5 ? [0, 1, 2, 3, 4].map(i => `<i class="${i === idx ? 'on lv' + Math.abs(i - 2) : ''}"></i>`).join('') : [0, 1, 2].map(i => `<i class="${i !== 1 ? 'w2 ' : ''}${i === idx ? 'on lv' + (i === 1 ? 0 : 2) : ''}"></i>`).join('');   /* 第109版の後：B案（端＝赤、少し＝薄い赤、ズレなし＝緑） */
-    const lx = ch.n === 5 ? (idx + 0.5) * 20 : [20, 50, 80][idx], lab = idx === ch.idx && ch.lab ? `<span class="plab" style="left:calc(10px + (100% - 20px) * ${lx / 100})">${ch.lab}</span>` : '';
+    const lx = ch.n === 5 ? (idx + 0.5) * 20 : [20, 50, 80][idx], lab = idx === ch.idx && ch.lab ? (() => { const t = String(ch.lab); let a = '', v = t, rev = false;   /* 第116版の後：矢印・（推定）と数字を分け、スマホでは上下2段にする */
+      if (t.startsWith('←')) { a = '←'; v = t.slice(1).trim(); } else if (t.endsWith('→')) { a = '→'; v = t.slice(0, -1).trim(); rev = true; } else if (t.includes('（推定）')) { a = '（推定）'; v = t.replace('（推定）', '').trim(); rev = true; }
+      const cen = ch.n === 5 ? [idx + 0.5, idx] : [[1, 0.5], [2.5, 2], [4, 3.5]][idx];   /* 第116版の後：マスの中心（マスの幅×何個分＋すき間×何個分） */
+      return `<span class="plab${rev ? ' rev' : ''}" style="left:calc(var(--P) + (100% - 2 * var(--P) - 4 * var(--G)) * ${cen[0] / 5} + var(--G) * ${cen[1]})">${a ? `<span class="pa">${a}</span>` : ''}${v ? `<span class="pv">${v}</span>` : ''}</span>`; })() : '';
     return `<tr class="pc"><td>${n}</td><td colspan="3" class="pcc"><div class="pcf"><b></b></div>${lab}<div class="pbx">${bx}</div></td></tr>`;
   };
   const rowsHtml = (rows) => rows.map(([n, vals, subs, d, ch]) => {
@@ -1505,8 +1512,8 @@ function renderMode(res, hr, f) {
     const pt = postTotal(), sc = postScore(); let html = `<tr class="ptotal"><td colspan="4"><div class="ptw"><span><span class="ptl">総合判定</span><span class="ptr">${(Array.isArray(pt) ? pt : [pt]).join(' ＋ ').split(/(?<=・)|(?= ＋ )/).map(t => `<span class="nw">${t}</span>`).join('')}</span></span>${sc === null ? '' : `<b class="psc" style="color:${scoreCol(sc)};border-color:${scoreCol(sc)}">${sc}<small>点</small></b>`}</div>${sc === null ? '' : `<div class="psb">${SCORE_BANDS.map(([mx, lab, col]) => `<i style="background:${col}">〜${mx}<small>${lab}</small></i>`).join('')}</div>`}</td></tr>`;   /* 第111版の後：画面にも姿勢スコアと区分けの表（保存画像と同じ） */   // 第100版：正面と横をつなぐ＋は大きめ
     for (const [v, nm] of [['front', '正面'], ['side', '横']]) {
       const live = postLive(v), rows = live ? modeRows(MODE_DEF[v], lastSide, res, hr, f) : POST[v] ? POST[v].rows : null;
-      const st = live && !frozen ? '（読み取り中）' : '';   // 第114版の後：「（撮影済み）」「（撮影した値）」は出さない   // 第99版：見出しの書き添えは「（撮影した値）」「（読み取り中）」「（撮影済み）」の3つ
-      const hdl = v === 'front' ? ['右', '', 'ズレなし', '', '左'] : ['前<small>（前弯・前傾）</small>', '', 'ズレなし', '', '後<small>（後弯・後傾）</small>'];   // 第106版：帯にチャートの見出し
+      const st = '';   // 第116版の後：見出しの書き添え（「（読み取り中）」など）は全て出さない   // 第99版：見出しの書き添えは「（撮影した値）」「（読み取り中）」「（撮影済み）」の3つ
+      const hdl = v === 'front' ? ['右', '', 'ズレなし', '', '左'] : ['前<small><span class="pp">（</span><span class="nw">前弯・</span><span class="nw">前傾</span><span class="pp">）</span></small>', '', 'ズレなし', '', '後<small><span class="pp">（</span><span class="nw">後弯・</span><span class="nw">後傾</span><span class="pp">）</span></small>']   /* 第116版の後：狭いときは「・」の後でだけ折り返す */;   // 第106版：帯にチャートの見出し
       if (v === 'side') html += '<tr class="pgap"><td colspan="4"></td></tr>';
       html += `<tr class="psec"><td>${nm}${st}</td><td colspan="3"><div class="phd">${hdl.map(t => `<span>${t}</span>`).join('')}</div></td></tr>` + (rows ? rowsHtml(rows) : '<tr><td colspan="4" class="pnone">まだ撮影していません</td></tr>');
     }
