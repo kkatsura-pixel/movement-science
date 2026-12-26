@@ -291,6 +291,7 @@
   #subSel { border:2px solid #5b6e4f; }   /* 第82版：正面・横などの選択を縁取り */
   #modeGuide.intro { white-space:normal; text-align:left; background:#1E3713; border-radius:12px; padding:14px 20px; font-size:20px; font-weight:700; line-height:1.5; box-shadow:0 4px 18px rgba(0,0,0,.35); }   /* 第107版：最初の案内（濃い緑・白い太字、番号は白い丸） */
   #modeGuide .gst { display:flex; align-items:center; gap:12px; margin:4px 0; }
+  #modeGuide .gst > span:last-child { word-break:keep-all; }   /* 第115版の後：言葉の途中で折り返さない */
   #modeGuide .gn { flex:none; width:26px; height:26px; border-radius:50%; background:#fff; color:#1E3713; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; }
   .rqw { position:relative; display:inline-block; }
   .reqb { position:absolute; top:-8px; right:-6px; background:#c8453f; color:#fff; font-size:10px; font-weight:700; line-height:1; padding:3px 5px; border-radius:6px; pointer-events:none; }   /* 第107版：姿勢測定で身長・性別が未入力のときの「必須」の印 */
@@ -346,6 +347,27 @@
   #modeTable.post tr.pc > td:first-child, #modeTable.post tr.psub > td:first-child { white-space:nowrap; }   /* 項目名は折り返さない */
   #modeTable.post tr.pgap td { height:28px; padding:0; }   /* 正面の表と横の帯の間を空ける */
   #modeTable.post .nw { white-space:nowrap; }
+  .cite { display:inline-block; max-width:100%; }   /* 第115版の後：出典は1つずつのかたまりで折り返し、1行より長いものだけ中で折り返す（スマホではみ出さない） */
+  @media (max-width: 600px) {   /* 第115版の後：スマホの幅で表がはみ出さないように */
+    #modeTable.post td { font-size:13px; padding:6px 4px; }
+    #modeTable.post tr.psec td { font-size:14px; white-space:normal; height:50px; }
+    #modeTable.post tr.psec .phd { font-size:11px; column-gap:6px; }
+    #modeTable.post tr.psec .phd > span { white-space:nowrap; }
+    #modeTable.post tr.psec .phd small { font-size:8px; white-space:normal; }
+    #modeTable.post tr:not(.ptotal):not(.psec) > td:first-child { white-space:nowrap; }
+    #modeTable.post td.ptxt { font-size:13px; }
+    #modeTable.post td.big { font-size:13px; white-space:normal; }
+    #modeTable.post .pbx, #modeTable.post .pcf { gap:6px; }
+    #modeTable.post .pcf { left:4px; right:4px; }
+    #modeTable.post .pcf b { margin:0 -3px; }
+    #modeTable.post .plab { font-size:11px; }
+    #modeTable.post .psubl { font-size:10px; }
+    #modeTable.post tr.ptotal .ptr { font-size:18px; }
+    #modeTable.post tr.ptotal .psc { font-size:22px; padding:2px 8px; }
+    #modeTable.post tr.ptotal .psb { gap:4px; }
+    #modeTable.post tr.ptotal .psb i { font-size:11px; }
+    #modeTable.post tr.ptotal .psb small { font-size:9px; }
+  }
   #modeTable.post ~ .note:not(#evNote) { margin-top:36px; }   /* 第114版の後：保存画像と同じく、表の一番下と出典の間を空ける */
   #modeTable.post td { border-bottom:none; font-size:16px; }   /* 第114版の後：保存画像と同じく行の線なし・文字の大きさ */
   #modeTable.post tr.ptotal > td { padding-bottom:22px; }   /* 第114版の後：総合判定と正面の帯の間を空ける */
@@ -1452,7 +1474,7 @@ function renderMode(res, hr, f) {
   if (md.needFace && !faceOn) g += '（「顔測定」を入にしてください）';
   const intro = modeSel.value === 'posture' && !running && !frozen;   // 第82版：姿勢測定で、まだボタンを押していないとき
   const st = (n, t) => `<div class="gst"><span class="gn">${n}</span><span>${t}</span></div>`;   // 第107版：身長・性別が未入力の間は①だけ、入力したら②③
-  if (intro) g = postNeedWho() ? st(1, 'まず身長と性別を入力してください') : st(2, '「カメラ開始」を押します') + st(3, '縦向きにして「正面」次に「横」を撮影します');   // 第92版：姿勢測定は撮影だけ
+  if (intro) g = postNeedWho() ? st(1, '「身長」と「性別」を<wbr>入力してください')   /* 第115版の後：案内の言葉 */ : st(2, '「カメラ開始」を押します') + st(3, '縦向きにして「正面」次に「横」を撮影します');   // 第92版：姿勢測定は撮影だけ
   const next = modeSel.value === 'posture' && frozen && postNext;   // 第84版：正面を撮ったあとの案内は、画像の上の青い枠に出す
   if (next) g = '次に「再開」を押して「横」を撮影してください';   // 第92版
   mg.classList.toggle('next', next);
@@ -1470,7 +1492,7 @@ function renderMode(res, hr, f) {
   const rowsHtml = (rows) => rows.map(([n, vals, subs, d, ch]) => {
     if (modeSel.value === 'posture' && ch && ch.rows) return `<tr class="psub"><td></td><td colspan="3" class="pcc" style="padding-top:6px"><div class="pcf"><b></b></div><div class="psubl"><span>${ch.sub[0]}</span><span class="c"></span><span>${ch.sub[2]}</span></div></td></tr>` + ch.rows.map(([nm, ix]) => pcRow(nm, { n: 3, idx: ix, lab: '' }, ix)).join('');
     if (modeSel.value === 'posture' && ch) return pcRow(n, ch, ch.idx);
-    if (modeSel.value === 'posture' && String(n).replace(/<[^>]*>/g, '') === '姿勢タイプ') return `<tr><td style="font-weight:700">${n}</td><td colspan="3" class="ptxt">${vals[0]}</td></tr>`;   // 第106版：姿勢タイプは太字の文字
+    if (modeSel.value === 'posture' && String(n).replace(/<[^>]*>/g, '') === '姿勢タイプ') return `<tr><td style="font-weight:700">${n}</td><td colspan="3" class="ptxt">${String(vals[0]).split(/(?<=・)/).map(t => `<span class="nw">${t}</span>`).join('')}</td></tr>`;   /* 第115版の後：言葉の途中では折り返さない */   // 第106版：姿勢タイプは太字の文字
     if (vals.length === 2) return `<tr><td>${n}</td><td class="big">${vals[0]}${mx(subs[0])}</td><td class="big">${vals[1]}${mx(subs[1])}</td><td class="num diff">${d}</td></tr>`;
     if (modeSel.value === 'posture') return `<tr><td>${n}</td><td class="big" colspan="3"${/ズレ大/.test(String(vals[0]).replace(/<[^>]*>/g, '')) ? ' style="color:#d23c3c"' : ''}>${vals[0]}${mx(subs[0])}</td></tr>`;   /* 第100版：「ズレ大」は赤 */   // 第95版：姿勢測定では「左右差」の空いた列にも値を広げる（無駄な余白で折り返さないように）
     return `<tr><td>${n}</td><td class="big" colspan="2">${vals[0]}${mx(subs[0])}</td><td></td></tr>`;
@@ -1927,7 +1949,7 @@ function evNoteSync() { const el = document.getElementById('evNote'); let t = []
   try { if (modeSel.value === 'posture' && (POST.front || POST.side)) {   // 第94版：姿勢測定は保存画像と同じ行（横の前後のずれの注意書き＋撮影した向きの出典。同じ行は1回だけ）
     t = [postNotes()]; } } catch (e) {}   /* 第101版の後：出典は「、」で区切って続けて書く（保存画像と同じ） */   /* 第100版：前後のずれ（cm）の説明の行は出さない */   // 読み込みの途中（まだ準備ができていないとき）は空
   const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  if (el) el.innerHTML = t.map(x => Array.isArray(x) ? x.map((c, k) => `<span style="white-space:nowrap">${esc(c)}${k < x.length - 1 ? '、' : ''}</span>`).join('') : esc(x)).join('<br>'); }   // 第114版の後：出典は1つずつのかたまりで折り返す（保存画像と同じ）   // 第75版：保存画像と同じ出典を画面にも出す
+  if (el) el.innerHTML = t.map(x => Array.isArray(x) ? x.map((c, k) => `<span class="cite">${esc(c)}${k < x.length - 1 ? '、' : ''}</span>`).join('') : esc(x)).join('<br>'); }   // 第114版の後：出典は1つずつのかたまりで折り返す（保存画像と同じ）   // 第75版：保存画像と同じ出典を画面にも出す
 function renderAllNow() { renderTables(lastRes, lastHandRes, lastFaceRes); renderMode(lastRes, lastHandRes, lastFaceRes); }
 // 止めた画面で点を指で動かす
 function canvasPoint(e) {
@@ -4411,7 +4433,7 @@ function b3Text() {
     if (F.none) s += `<div class="b3ln">${esc(F.none)}</div>`;
     F.blocks.forEach(b => { if (b.weak) s += `<div class="b3ln"><span class="b3sw" style="background:#2f6fd6"></span>${esc(b.weak)}</div>`; if (b.strong) s += `<div class="b3ln"><span class="b3sw" style="background:#d23c3c"></span>${esc(b.strong)}</div>`; });   // 第103版の後：1組にまとめた🟦🟥
     if (F.purple) s += `<div class="b3ln"><span class="b3sw" style="background:#8e44ad"></span>${esc('伸びている・縮んでいるの両方：' + F.purple)}</div>`;
-    if (F.srcs && F.srcs.length) s += `<div class="b3src">${F.srcs.map((c, k) => `<span style="white-space:nowrap">${esc(c)}${k < F.srcs.length - 1 ? '、' : ''}</span>`).join('')}</div>`; }   // 第103版の後：出典はまとめて下に   // 第99版：紫の行
+    if (F.srcs && F.srcs.length) s += `<div class="b3src">${F.srcs.map((c, k) => `<span class="cite">${esc(c)}${k < F.srcs.length - 1 ? '、' : ''}</span>`).join('')}</div>`; }   // 第103版の後：出典はまとめて下に   // 第99版：紫の行
   el.innerHTML = s;
 }
 document.getElementById('b3ViewS').onclick = () => { B3.colView = 'side'; b3Update(true); b3Reshot(); };
