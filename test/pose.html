@@ -347,7 +347,8 @@
   #modeTable.post tr.pc > td:first-child, #modeTable.post tr.psub > td:first-child { white-space:nowrap; }   /* 項目名は折り返さない */
   #modeTable.post tr.pgap td { height:28px; padding:0; }   /* 正面の表と横の帯の間を空ける */
   #modeTable.post .nw { white-space:nowrap; }
-  .cite { display:inline-block; max-width:100%; }   /* 第115版の後：出典は1つずつのかたまりで折り返し、1行より長いものだけ中で折り返す（スマホではみ出さない） */
+  .cite { display:inline-block; max-width:100%; }
+  @media (max-width: 600px) { .reqb { top:-5px; } }   /* 第117版の後：スマホでは「必須」の印を少し下げ、上のボタンに重ならないように */   /* 第115版の後：出典は1つずつのかたまりで折り返し、1行より長いものだけ中で折り返す（スマホではみ出さない） */
   @media (max-width: 600px) {   /* 第115版の後：スマホの幅で表がはみ出さないように */
     #modeTable.post td { font-size:13px; padding:6px 4px; }
     #modeTable.post tr.psec td { font-size:14px; white-space:normal; height:50px; }
