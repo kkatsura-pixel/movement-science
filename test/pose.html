@@ -2594,7 +2594,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
     c.textAlign = 'center'; hl.forEach((t, i) => { if (!t) return; const cx = cellX(i) + CC / 2;   /* 第107版の後：見出しはブロックの真ん中 */
       if (t.length === 1) { c.font = F(fs * 1.0, true); c.fillText(t[0], cx, mid); }
       else { c.font = F(fs * 1.0, true); c.fillText(t[0], cx, mid - fs * 0.48); c.font = F(fs * 0.72, true); c.fillText(t[1], cx, mid + fs * 0.55); } });   /* 第109版の後：見出しの文字を大きく */
-    c.textBaseline = 'alphabetic'; c.textAlign = 'left'; y += bh - fs * 1.5 + lh;   // 第95版：見出しの「左・右・差」は出さない
+    c.textBaseline = 'alphabetic'; c.textAlign = 'left'; y += bh - fs * 1.5 + lh + fs * 0.57;   // 第95版：見出しの「左・右・差」は出さない／第113版の後：帯の下の余白を3Dボディスキャンの帯の下と同じに
     if (!POST[v]) { c.font = F(fs); c.fillStyle = '#8a8f86'; c.fillText('まだ撮影していません', x0, y); y += lh; return; }
     let fTop = null, fBot = null;   // 第106版：真ん中のズレなしの枠（縦1本）の上端・下端
     for (const [n, vals, subs, d, ch] of POST[v].rows) {
