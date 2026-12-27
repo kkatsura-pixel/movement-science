@@ -335,6 +335,7 @@
   td.diff { color:var(--sub); font-weight:500; }
   td small { color:var(--sub); font-size:11px; display:block; }
   .note { font-size:12px; color:var(--sub); line-height:1.6; margin-top:6px; }
+  #b3Box .note { overflow-wrap:anywhere; }   /* 出典のURL（長いので折り返す。押せるリンクにはしない） */
   .frozen { outline:4px solid var(--warn); }
   td small.mx { display:block; font-size:11px; color:#1e5aa8; font-weight:500; white-space:nowrap; }
   #tilt { position:absolute; left:8px; top:8px; padding:4px 8px; border-radius:6px; font-size:13px; background:rgba(0,0,0,.55); color:#fff; pointer-events:none; }
@@ -520,7 +521,7 @@
         <canvas id="b3Can"></canvas>
         <div class="b3ctl"><button id="b3ViewS" class="toggle">横の筋肉</button><button id="b3ViewF" class="toggle">正面の筋肉</button><button id="b3Mus" class="toggle on">筋肉：入</button><button id="b3Reset">向きを戻す</button><button id="postClear" class="hidden">姿勢の記録を消す</button></div>
         <div id="b3Text"></div>
-        <div class="note">3Dの体のデータ：BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International／BodyParts3D にない筋肉：Z-Anatomy - The libre 3D atlas of anatomy（BodyParts3D を元にした模型）, CC BY-SA 4.0</div>
+        <div class="note">3Dの体のデータ：BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International https://creativecommons.org/licenses/by/4.0/／元データ https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html／変更：骨と筋肉を取り出し、面の数を減らし、色と姿勢を変えて使用／BodyParts3D にない筋肉：Z-Anatomy - The libre 3D atlas of anatomy（Gauthier Kervyn ほか、BodyParts3D を元にした模型）, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/／元データ https://github.com/Z-Anatomy/Models-of-human-anatomy／変更：筋肉を取り出し、位置を BodyParts3D に合わせ、面の数を減らして使用／変更したデータ（CC BY-SA 4.0）https://github.com/kkatsura-pixel/movement-science/tree/main/test/bp3d</div>
       </div>
       <div id="spdBox" class="hidden">
         <div class="grfHead">球速測定</div>
@@ -2728,7 +2729,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   const atL = [], srcAll = [...new Set([].concat(FL && FL.srcs || [], SL && SL.srcs || []))];   /* 第103版の後：正面と横の出典をまとめて、「3Dの体のデータ」の行の上に */
   c.font = F(fs * 0.62);
   if (srcAll.length) atL.push(...wrapTok(citeToks(srcAll), gw));   /* 第112版の後：出典ごとのかたまりで折り返す */
-  if (at) atL.push(...wrapTok(at.split(/(?<=[\s／,])/), gw));   /* 3Dの体のデータの行は、空白・「／」・「,」の後でだけ折り返す */
+  if (at) atL.push(...wrapTok(at.split(/(?<=[ \t\n／,])/), gw));   /* 第121版の後：「CC BY-SA 4.0」の中では折り返さない（ふつうの空白だけで折り返す） */   /* 3Dの体のデータの行は、空白・「／」・「,」の後でだけ折り返す */
   const atH = atL.length ? fs * 0.3 + atL.length * fs * 0.62 * 1.4 : 0;
   /* 3Dの体は、正面の筋肉の状態・横の筋肉の状態のそれぞれを正面・横・背面の3方向から（計6体）。並びは上の写真と同じ（左＝正面、右＝横） */
   const padT = fs * 2.2, padB = fs * 0.8;   /* 人体の上（見出しの文字の分）と下の余白 */
