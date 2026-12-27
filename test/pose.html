@@ -2092,7 +2092,7 @@ async function startCamera() {
 function drawSkeleton(c, lm, w, h) {
   if (!lm) return;
   const C = window.__mp && window.__mp.PoseLandmarker ? window.__mp.PoseLandmarker.POSE_CONNECTIONS : [];
-  c.lineWidth = Math.max(2, Math.max(w, h) / 320);
+  c.lineWidth = Math.max(2.4, Math.max(w, h) / 320 * 1.2);   /* 第122版の後：線を1.2倍に（点も線に合わせて大きくなる） */
   for (const k of C) {
     const a = lm[k.start], b = lm[k.end];
     if (!a || !b || a.visibility < MIN_VIS || b.visibility < MIN_VIS) continue;
