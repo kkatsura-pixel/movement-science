@@ -402,6 +402,7 @@
   #frozenCan { display:none; } #stage.frozen #frozenCan { display:block; }   /* 第54版：撮影した瞬間の絵 */   /* 第53版：撮影した状態では撮り方の案内を出さない */
   #modeGuide { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:90%; padding:10px 16px; border-radius:8px; font-size:14px; line-height:1.6; background:rgba(30,90,168,.85); color:#fff; pointer-events:none; text-align:center; }   /* 第64版：横長にして画面の真ん中に */
   #modeTable td.big { font-size:20px; font-weight:700; text-align:right; font-variant-numeric: tabular-nums; }
+  #modeTable.motion tbody tr:last-child td { border-bottom:none; }   /* 第129版：最後の行の区切り線を消す（表の下の角が小さく見えていたため） */
   #modeTable.motion thead th { height:58px; font-size:17px; font-weight:700; vertical-align:middle; box-sizing:border-box; }   /* 第124版：動作解析の表の帯は姿勢測定と同じ高さ・文字 */
   #modeTable.post td.big { white-space:nowrap; }   /* 第95版：姿勢測定では値を折り返さない（項目名の側が折り返す） */
   .modeRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
@@ -465,9 +466,9 @@
   <div class="modeRow">
     <select id="modeSel" aria-label="測定の種類">
       <!-- 第79版：自由測定はメニューから外した（どんな写真でも受け付けるため、腕がカメラに向く・関節が隠れる・前後の動きを正面から撮る場面の誤りを避けられない）。仕組みはページの中に残す -->
-      <option value="posture">姿勢測定（正面・横）</option>
-      <option value="gait">歩行解析（異常歩行チェック）</option>
-      <option value="motion">動作解析</option>   <!-- 第124版：フォームチェック（保留）を動作解析に置き換え（フォームチェックの仕組みはページの中に残す） -->
+      <option value="posture">3D解剖姿勢測定</option>
+      <option value="gait">歩行エラー解析</option>
+      <option value="motion">フリーモーション動作解析</option>   <!-- 第124版：フォームチェック（保留）を動作解析に置き換え（フォームチェックの仕組みはページの中に残す） -->
     </select>
     <select id="subSel" aria-label="測定" class="hidden"></select>
     <label class="inlab" id="heightLab">身長 <span class="rqw"><input type="number" id="heightIn" inputmode="decimal" min="100" max="230" step="0.1" placeholder="未入力"><span class="reqb hidden" id="reqH">必須</span></span> cm</label>
@@ -537,7 +538,7 @@
         <div id="spdText"></div>
       </div>
       <div id="gaitBox" class="hidden">
-        <div class="grfHead">歩行解析（異常歩行チェック）の結果</div>
+        <div class="grfHead">歩行エラー解析の結果</div>
         <div id="gaitText"></div>
         <button id="gaitClear">歩行の結果を消す</button>
       </div>
@@ -1290,7 +1291,7 @@ const GAIT_DEF = {
     guide: '正面から、頭から足先まで全身を撮ります。かかととつま先をつけて、一直線の上を10歩、カメラに向かって歩いてください' },
 };
 const MOTION_DEF = {   // 第124版：動作解析（どんな動きでも、カメラに近い側の角度をその場で出す）
-  motion: { name: '動作解析', items: [['shoulder', '肩', 'vis'], ['elbow', '肘', 'vis'], ['trunkS', '体幹の傾き', 'vis'], ['hip', '股関節', 'vis'], ['knee', '膝', 'vis'], ['kneeVV', '膝の内外反（＋内／−外）', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis']],
+  motion: { name: 'フリーモーション動作解析', items: [['shoulder', '肩', 'vis'], ['elbow', '肘', 'vis'], ['trunkS', '体幹の傾き', 'vis'], ['hip', '股関節', 'vis'], ['knee', '膝', 'vis'], ['kneeVV', '膝の内外反（＋内／−外）', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis']],
     guide: '頭から足先まで全身が入るように撮ってください' },
 };
 const modeSel = document.getElementById('modeSel'), subSel = document.getElementById('subSel');
@@ -2462,7 +2463,7 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   drawHead(c, leftW, headMin);
   c.fillStyle = '#ffffff'; c.fillRect(0, headMin, leftW, HB - headMin);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-  c.font = F(fs * 1.7, true); c.fillStyle = '#1E3713'; c.fillText('動作解析', hx, iRes);
+  c.font = F(fs * 1.7, true); c.fillStyle = '#1E3713'; c.fillText('フリーモーション動作解析', hx, iRes);   // 第129版：名前を変更
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, hx, iEnd);
   c.drawImage(pic, 0, HB, leftW, Hp);
   // 右：緑の帯（関節・値）と表
@@ -2473,15 +2474,15 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   c.textAlign = 'left'; c.fillText('関節', x0, mid); c.textAlign = 'right'; c.fillText('値', cv, mid); c.textBaseline = 'alphabetic';
   y += bh + fs * 0.4;
   const strip = (t) => String(t).replace(/<[^>]*>/g, '');
-  for (const [n, vals, subs] of rows) {
+  rows.forEach(([n, vals, subs], ri) => {
     c.font = F(fs); c.fillStyle = '#1d2a1a'; c.textAlign = 'left'; c.fillText(strip(n), x0, y);
     c.font = F(fs * 1.2, true); c.textAlign = 'right'; c.fillText(strip(vals[0]), cv, y);
     let extra = 0; const sb = subs && subs[0] ? strip(subs[0]).split('／') : [];
     c.font = F(fs * 0.62); c.fillStyle = '#1e5aa8'; sb.forEach((t, j) => { c.fillText(t, cv, y + fs * 0.75 * (j + 1)); extra = j + 1; });
     y += lh + fs * 0.75 * extra;
-    c.strokeStyle = '#e4e1d8'; c.lineWidth = 1; c.beginPath(); c.moveTo(leftW + fs * 0.5, y - lh * 0.55); c.lineTo(leftW + panelW - fs * 0.5, y - lh * 0.55); c.stroke();
+    if (ri < rows.length - 1) { c.strokeStyle = '#e4e1d8'; c.lineWidth = 1; c.beginPath(); c.moveTo(leftW + fs * 0.5, y - lh * 0.55); c.lineTo(leftW + panelW - fs * 0.5, y - lh * 0.55); c.stroke(); }   // 第129版：最後の行の下の区切り線は引かない（画面と同じ）
     y += fs * 0.3;
-  }
+  });
   // 注釈と出典（表の下）
   y += fs * 0.8; c.textAlign = 'left'; c.font = F(fs * 0.62); c.fillStyle = '#5b6658';
   notes.forEach(t => noteWrap(c, t, panelW - fs * 2).forEach(u => { c.fillText(u, x0, y); y += fs * 0.9; }));
@@ -2575,7 +2576,7 @@ function composeImage(when, reuse, reserve) {
   };
   const gaitSection = () => {   // 第29版：歩行（異常歩行の特徴）
     if (!gtL.length) return;
-    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(modeSel.value === 'pitch' ? '投球動作解析（横）の結果' : modeSel.value === 'golf' ? 'ゴルフスイング解析（正面）の結果' : modeSel.value === 'form' ? 'フォームチェック結果' : '歩行解析（異常歩行チェック）の結果', x0, y); y += lh * 0.9;
+    y += lh * 0.4; c.font = F(fs * 0.8, true); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.fillText(modeSel.value === 'pitch' ? '投球動作解析（横）の結果' : modeSel.value === 'golf' ? 'ゴルフスイング解析（正面）の結果' : modeSel.value === 'form' ? 'フォームチェック結果' : '歩行エラー解析の結果', x0, y); y += lh * 0.9;
     const gw = panelW - fs * 2;
     gtL.forEach(o => { const t = o.t; c.font = F(fs * (o.b ? 0.9 : o.s ? 0.7 : 0.8), !!o.b); c.fillStyle = o.b ? '#1e5aa8' : o.s ? '#5b6658' : '#1d2a1a';
       let line = '';
@@ -3678,7 +3679,7 @@ async function runGait() {
     S.h = h;
     const r = gaitAnalyze(view, S, fps, n);
     gait[view] = Object.assign(r, { fps, n, miss, fpsNote, file: fileName });
-    statusEl.textContent = '歩行の解析が終わりました。下の「歩行解析（異常歩行チェック）の結果」をご覧ください。';
+    statusEl.textContent = '歩行の解析が終わりました。下の「歩行エラー解析の結果」をご覧ください。';
   } catch (e) {
     notify('歩行：' + (e && e.message ? e.message : e));
   } finally {
