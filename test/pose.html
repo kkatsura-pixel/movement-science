@@ -605,7 +605,7 @@
         <tbody></tbody>
       </table>
       <div class="note">
-        <span id="motionNote" class="hidden">角度はカメラから見た画面上の値で、参考値です<br></span>値は体の表面の形からの目安で、診断ではありません
+        <span id="motionNote" class="hidden">角度は参考値です<br></span>値は体の表面の形からの目安で、診断ではありません
       </div>
       <div class="note" id="evNote"></div>
     </div>
@@ -779,7 +779,67 @@ function freeGate(r, lm) {
   if (v !== 'front') { off(r.L, FRONT_ONLY); off(r.R, FRONT_ONLY); off(r, FRONT_ONLY_TOP); }
   return r;
 }
-function computeAll(lm, w, h, minVis) { return freeGate(computeAllRaw(lm, w, h, minVis), lm); }
+function computeAll(lm, w, h, minVis) { return motionFix(freeGate(computeAllRaw(lm, w, h, minVis), lm), lm, w, h, minVis); }
+// 第126版：動作解析では体の向きを判別し、その向きで正しく測れる値だけを出す
+// 向き：肩幅÷胴の長さ（画素で）。0.5以上＝正面、0.3以下＝横、その間＝斜め
+let motionFacingNow = null;
+function motionFacing(lm, w, h) {
+  if (!lm || ![11, 12, 23, 24].every(i => lm[i])) return null;
+  const ok = (i) => lm[i].visibility >= MIN_VIS;
+  if (!(ok(11) || ok(12)) || !(ok(23) || ok(24))) return null;
+  const X = (i) => lm[i].x * w, Y = (i) => lm[i].y * h;
+  const tor = Math.hypot((X(11) + X(12) - X(23) - X(24)) / 2, (Y(11) + Y(12) - Y(23) - Y(24)) / 2); if (!tor) return null;
+  const r = Math.hypot(X(11) - X(12), Y(11) - Y(12)) / tor;
+  return r >= 0.5 ? 'front' : (r <= 0.3 ? 'side' : 'oblique');
+}
+// 3Dの体幹の傾き：両股関節の真ん中→両肩の真ん中の線の、真上からの角度
+function trunk3D(world, lm, mv) {
+  if (!world || !lm || ![11, 12, 23, 24].every(i => world[i] && lm[i] && lm[i].visibility >= mv)) return null;
+  const m = (a, b) => ({ x: (world[a].x + world[b].x) / 2, y: (world[a].y + world[b].y) / 2, z: (world[a].z + world[b].z) / 2 });
+  const S = m(11, 12), H = m(23, 24), vx = S.x - H.x, vy = S.y - H.y, vz = S.z - H.z, n = Math.hypot(vx, vy, vz);
+  return n ? Math.acos(Math.max(-1, Math.min(1, -vy / n))) * 180 / Math.PI : null;
+}
+// 正面の膝の内外反：膝が、股関節と足首を結ぶ線から内・外にどれだけ寄ったか（すねの高さに対する角度）。＋は内
+function kneeInOut(hip, kn, an, midX) {
+  if (!hip || !kn || !an || midX === null || an.y === hip.y || Math.abs(an.y - kn.y) < 1) return null;
+  const lx = hip.x + (an.x - hip.x) * (kn.y - hip.y) / (an.y - hip.y);
+  const off = (Math.abs(kn.x - midX) < Math.abs(lx - midX) ? 1 : -1) * Math.abs(kn.x - lx);
+  return Math.atan2(off, Math.abs(an.y - kn.y)) * 180 / Math.PI;
+}
+const MOTION_LR = ['shoulder', 'elbow', 'hip', 'knee'];   // 第126版：正面では左右両方を出す項目
+const MOTION_3D_LO = 20, MOTION_3D_HI = 40, MOTION_ARM_TOWARD = 25;   // 第126版：腕・胴がカメラの方へこの角度より向いていたら、肩・肘を出さない   // 正面・斜めの膝・股関節：3Dが20°以下は通常、40°以上は3D、その間はなめらかにつなぐ（立った姿勢では3Dの値がずれるため）
+function motionFix(r, lm, w, h, minVis) {
+  if (!r || modeSel.value !== 'motion') return r;
+  const mv = minVis === undefined ? MIN_VIS : minVis, f = motionFacing(lm, w, h);
+  if (minVis === undefined) motionFacingNow = f;
+  const d3 = lastWorld ? compute3D(lastWorld, lm, mv) : null;
+  const P = (i) => lm[i] && lm[i].visibility >= mv ? { x: lm[i].x * w, y: lm[i].y * h } : null;
+  const hipL = P(23), hipR = P(24), midX = hipL && hipR ? (hipL.x + hipR.x) / 2 : null;
+  // 肩・肘：腕や胴がカメラの方へ向いていると画面上の角度は使えないので出さない（向きは3Dの点で見る）
+  const oop = (a, b) => { const A = lastWorld && lastWorld[a], B = lastWorld && lastWorld[b]; if (!A || !B) return 0; const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, n = Math.hypot(dx, dy, dz); return n ? Math.asin(Math.min(1, Math.abs(dz) / n)) * 180 / Math.PI : 0; };
+  ['L', 'R'].forEach(s => {
+    const o = r[s]; if (!o) return;
+    const L = s === 'L', SH = L ? 11 : 12, EL = L ? 13 : 14, WR = L ? 15 : 16, HP = L ? 23 : 24;
+    if (oop(SH, EL) > MOTION_ARM_TOWARD || oop(HP, SH) > MOTION_ARM_TOWARD) o.shoulder = null;
+    if (oop(SH, EL) > MOTION_ARM_TOWARD || oop(EL, WR) > MOTION_ARM_TOWARD) o.elbow = null;
+  });
+  ['L', 'R'].forEach(s => {
+    const o = r[s]; if (!o) return;
+    if (f === 'side') { o.kneeVV = null; return; }
+    o.ankle = null;
+    for (const k of ['knee', 'hip']) {   // 3Dが20°以下は通常、40°以上は3D、その間は少しずつ混ぜる。混ぜる間で通常の値が不確かなら「—」
+      const v3 = d3 && d3[s] ? d3[s][k] : null, v2 = o[k];
+      if (!isNum(v3) || v3 <= MOTION_3D_LO) continue;
+      if (v3 >= MOTION_3D_HI) { o[k] = v3; continue; }
+      const a = (v3 - MOTION_3D_LO) / (MOTION_3D_HI - MOTION_3D_LO);
+      o[k] = isNum(v2) ? v2 * (1 - a) + v3 * a : null;
+    }
+    o.trunkS = trunk3D(lastWorld, lm, mv);
+    const L = s === 'L';
+    o.kneeVV = f === 'front' ? kneeInOut(L ? hipL : hipR, P(L ? 25 : 26), P(L ? 27 : 28), midX) : null;
+  });
+  return r;
+}
 function computeAllRaw(lm, w, h, minVis) {   // minVis を SURE_VIS にすると「確か」な点だけで計算する
   const g = (i) => pt(lm, i, w, h, minVis);
   const COM = comPoint(lm, w, h);   // 第19版：重心（奥側の点も位置の推定を使う）
@@ -1126,7 +1186,7 @@ function drawNumbers(c, lm, r, w, h, mirror, list) {
   const fs = Math.max(14, Math.round(h / 28));
   c.font = `bold ${fs}px -apple-system, "Hiragino Sans", sans-serif`; c.textAlign = 'left'; c.textBaseline = 'middle';
   const items = list || NUM_POINTS.flatMap(([k]) => [[k, 'L'], [k, 'R']]);
-  const placed = {};
+  const placed = {}, boxes = [];
   for (const [k, side] of items) {
     {
       const at = k === 'trunkS' ? [23, 24] : NUM_AT[k]; if (!at) continue;
@@ -1136,9 +1196,14 @@ function drawNumbers(c, lm, r, w, h, mirror, list) {
       if (k === 'trunkS') { const sh = lm[side === 'L' ? 11 : 12]; p = sh && p ? { x: (sh.x + p.x) / 2, y: (sh.y + p.y) / 2, visibility: Math.min(sh.visibility, p.visibility) } : null; }   /* 第124版：肩と股関節の真ん中 */
       if (!p || p.visibility < MIN_VIS || !isNum(v)) continue;
       const pk = k === 'trunkS' ? 'mid' : idx, stack = placed[pk] = (placed[pk] || 0) + 1;   // 同じ点に2つ以上出すときは縦にずらす
-      const t = fmt(v, SIGNED.has(k), PERCENT.has(k) ? '%' : '°'), x = p.x * w + fs * 0.4, y = p.y * h - fs * 0.6 + (stack - 1) * fs * 1.3;
-      c.save(); c.translate(x, y); if (mirror) c.scale(-1, 1);   // 左右反転の画面でも、文字は正しい向きにする
+      const t = fmt(v, SIGNED.has(k), PERCENT.has(k) ? '%' : '°'), x = p.x * w + fs * 0.4; let y = p.y * h - fs * 0.6 + (stack - 1) * fs * 1.3;
       const tw = c.measureText(t).width;
+      if (modeSel.value === 'motion') {   // 第126版：動作解析では、ほかの数字と重なるときは下にずらす（正面では関節の点が近づくため）
+        const L0 = mirror ? x - tw - 6 : x - 3, hit = (b) => L0 < b.r && L0 + tw + 9 > b.l && y - fs * 0.6 < b.b && y + fs * 0.6 > b.t;
+        for (let n = 0; n < 12 && boxes.some(hit); n++) y += fs * 0.35;
+        boxes.push({ l: L0, r: L0 + tw + 9, t: y - fs * 0.6, b: y + fs * 0.6 });
+      }
+      c.save(); c.translate(x, y); if (mirror) c.scale(-1, 1);   // 左右反転の画面でも、文字は正しい向きにする
       c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(mirror ? -tw - 6 : -3, -fs * 0.6, tw + 9, fs * 1.2);
       c.fillStyle = '#ffffff'; c.fillText(t, mirror ? -tw - 1 : 1, 0);
       c.restore();
@@ -1225,7 +1290,7 @@ const GAIT_DEF = {
     guide: '正面から、頭から足先まで全身を撮ります。かかととつま先をつけて、一直線の上を10歩、カメラに向かって歩いてください' },
 };
 const MOTION_DEF = {   // 第124版：動作解析（どんな動きでも、カメラに近い側の角度をその場で出す）
-  motion: { name: '動作解析', items: [['shoulder', '肩', 'vis'], ['elbow', '肘', 'vis'], ['trunkS', '体幹の傾き', 'vis'], ['hip', '股関節', 'vis'], ['knee', '膝', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis']],
+  motion: { name: '動作解析', items: [['shoulder', '肩', 'vis'], ['elbow', '肘', 'vis'], ['trunkS', '体幹の傾き', 'vis'], ['hip', '股関節', 'vis'], ['knee', '膝', 'vis'], ['kneeVV', '膝の内外反（＋内／−外）', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis']],
     guide: '頭から足先まで全身が入るように撮ってください' },
 };
 const modeSel = document.getElementById('modeSel'), subSel = document.getElementById('subSel');
@@ -1283,6 +1348,7 @@ function itemValue(it, side, res, hr, f) {
   const [k, , type] = it;
   if (type === 'one') return [res ? res[k] : null];
   if (type === 'lr') return [res ? res.L[k] : null, res ? res.R[k] : null];
+  if (type === 'sideL' || type === 'sideR') return [res && res[type === 'sideL' ? 'L' : 'R'] ? res[type === 'sideL' ? 'L' : 'R'][k] : null];   // 第126版：左右を決めて1行ずつ
   if (type === 'vis') { if (k === 'head') return [res ? res[side === 'R' ? 'headR' : 'headL'] : null]; return [res && side ? res[side][k] : null]; }
   if (type === 'face') return [f ? f[k] : null];
   if (type === 'hand') return [hr && hr.L ? hr.L[k] : null, hr && hr.R ? hr.R[k] : null];
@@ -1308,7 +1374,10 @@ function alignEval(side, res) {
 function modeRows(md, side, res, hr, f) {
   const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min');
   const hMax = projStats(statHand, 'max'), fMax = projStats(statFace, 'max'), fMin = projStats(statFace, 'min');
-  const items = md.items.slice();   // 第95版：膝の内外反の、体の回りによる止め方をやめた（真正面に立っていても回りの推定が15°を超えて隠れていたため）   // 第86版：膝の内外反は真正面（肩の線・骨盤の線の回りが15°以内）のときだけ出す
+  let items = md.items.slice();
+  if (md === MOTION_DEF.motion) items = items.filter(([k]) => !(k === 'ankle' && motionFacingNow !== 'side') && !(k === 'kneeVV' && motionFacingNow !== 'front'))   // 第126版：その向きで測れない行は出さない
+    .flatMap(it => it[0] === 'kneeVV' ? [['kneeVV', '膝の内外反 左（＋内／−外）', 'sideL'], ['kneeVV', '膝の内外反 右（＋内／−外）', 'sideR']]
+      : motionFacingNow === 'front' && MOTION_LR.includes(it[0]) ? [[it[0], it[1] + ' 左', 'sideL'], [it[0], it[1] + ' 右', 'sideR']] : [it]);   // 第126版：膝の内外反は左右両方。正面では肩・肘・股関節・膝も左右両方   // 第95版：膝の内外反の、体の回りによる止め方をやめた（真正面に立っていても回りの推定が15°を超えて隠れていたため）   // 第86版：膝の内外反は真正面（肩の線・骨盤の線の回りが15°以内）のときだけ出す
   if (comOn && !Object.values(ROM_DEF).includes(md)) {   // 第19版：重心（入のとき。ROM以外の、向きが決まっている測定）
     if (md.facing === 'side' && md !== MODE_DEF.side) items.push(['comAP', md === MODE_DEF.side ? '重心の前後の位置' : '重心の前後の位置（かかと0％〜つま先100％）', 'vis']);   // 第99版：姿勢測定の横は書き添えを消した
     if (md.facing === 'front' && md !== MODE_DEF.front) items.push(['comML', md === MODE_DEF.front ? '重心の左右の位置' : '重心の左右の位置（両くるぶしの真ん中0、くるぶしの上で±100％、＋右）', 'one']);   // 第95版：姿勢測定の正面は言葉で出すので書き添えを消した   // 第98版：姿勢測定の正面では表に出さない（足を閉じ気味に立つとほとんど「—」になるため。重心の印は写真の上に出す）
@@ -1445,7 +1514,8 @@ function romEvalRows(md, side) {
 function modeNumList(md, side) {
   const out = [];
   for (const [k, , type] of md.items) {
-    if (k === 'trunkS' && md === MOTION_DEF.motion && side) { out.push([k, side]); continue; }   /* 第124版：動作解析では体幹の傾きを肩と股関節の真ん中に出す */
+    if (k === 'trunkS' && md === MOTION_DEF.motion && side) { out.push([k, side]); continue; }
+    if (md === MOTION_DEF.motion && (k === 'kneeVV' || (motionFacingNow === 'front' && MOTION_LR.includes(k)))) { out.push([k, 'L'], [k, 'R']); continue; }   // 第126版：膝の内外反、正面の肩・肘・股関節・膝は左右両方に出す   /* 第124版：動作解析では体幹の傾きを肩と股関節の真ん中に出す */
     if (!NUM_AT[k]) continue;
     if (type === 'lr') { out.push([k, 'L'], [k, 'R']); }
     else if (type === 'vis' && side) out.push([k, side]);
@@ -2335,7 +2405,7 @@ function stamp() {
 }
 // 保存画像の注意書き
 function noteWrap(c, t, w) { const out = []; let cur = ''; for (const ch of t) { if (cur && c.measureText(cur + ch).width > w) { out.push(cur); cur = ch; } else cur += ch; } if (cur) out.push(cur); return out; }
-const MOTION_NOTE = '角度はカメラから見た画面上の値で、参考値です';   // 第124版：動作解析の注釈（画面と保存画像の両方）
+const MOTION_NOTE = '角度は参考値です';   // 第126版：正面では3Dの値も出すため、言葉を変えた   // 第124版：動作解析の注釈（画面と保存画像の両方）
 const NOTE0 = '値は体の表面の形からの目安で、診断ではありません';   // 第100版：「・」と「。」を外した   // 第75版：画面の下と同じ行を保存画像にも
 function noteLines() {
   const t = ['体の点：Bazarevsky ら 2020'];   // 第78版：体の点（MediaPipe BlazePose）の出典は常に出す
