@@ -402,6 +402,14 @@
   #frozenCan { display:none; } #stage.frozen #frozenCan { display:block; }   /* 第54版：撮影した瞬間の絵 */   /* 第53版：撮影した状態では撮り方の案内を出さない */
   #modeGuide { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:90%; padding:10px 16px; border-radius:8px; font-size:14px; line-height:1.6; background:rgba(30,90,168,.85); color:#fff; pointer-events:none; text-align:center; }   /* 第64版：横長にして画面の真ん中に */
   #modeTable td.big { font-size:20px; font-weight:700; text-align:right; font-variant-numeric: tabular-nums; }
+  #mgBox { background:#fff; border-radius:10px; overflow:hidden; margin:24px 0; }   /* 第130版：角度の推移（上下の余白は姿勢測定の3Dの枠と同じ） */
+  #mgBox .mgHead { background:#5b6e4f; color:#fff; font-weight:700; font-size:17px; height:58px; display:flex; align-items:center; padding:0 20px; }
+  #mgLeg { padding:20px 22px 10px; line-height:2; }
+  #mgLeg .mgl { display:inline-flex; align-items:center; gap:6px; margin:0 22px 4px 0; font-size:14px; color:#1d2a1a; }
+  #mgBox .mgCanWrap { padding:6px 22px 0; }
+  #mgCan { width:100%; display:block; }
+  #mgBox .mgNote { padding:10px 22px 20px; font-size:12px; color:#5b6658; }
+  #modeTable.motion tbody tr { cursor:pointer; }   /* 第130版：行を押すと、その項目の線を出したり消したりする */
   #modeTable.motion tbody tr:last-child td { border-bottom:none; }   /* 第129版：最後の行の区切り線を消す（表の下の角が小さく見えていたため） */
   #modeTable.motion thead th { height:58px; font-size:17px; font-weight:700; vertical-align:middle; box-sizing:border-box; }   /* 第124版：動作解析の表の帯は姿勢測定と同じ高さ・文字 */
   #modeTable.post td.big { white-space:nowrap; }   /* 第95版：姿勢測定では値を折り返さない（項目名の側が折り返す） */
@@ -581,6 +589,7 @@
         <div class="note">点線＝体重、赤い縦線＝今の位置</div>
         <div id="grfText"></div>
       </div>
+      <div id="mgBox" class="hidden"><div class="mgHead">角度の推移</div><div id="mgLeg"></div><div class="mgCanWrap"><canvas id="mgCan"></canvas></div><div class="mgNote">赤い縦線＝今の位置</div></div>   <!-- 第130版：フリーモーション動作解析の「角度の推移」 -->
       <table id="modeTable" class="hidden">
         <thead><tr><th id="modeTitle">測定</th><th>左</th><th>右</th><th>左右差</th></tr></thead>
         <tbody></tbody>
@@ -808,7 +817,7 @@ function kneeInOut(hip, kn, an, midX) {
   return Math.atan2(off, Math.abs(an.y - kn.y)) * 180 / Math.PI;
 }
 const MOTION_LR = ['shoulder', 'elbow', 'hip', 'knee'];   // 第126版：正面では左右両方を出す項目
-const MOTION_3D_LO = 20, MOTION_3D_HI = 40, MOTION_ARM_TOWARD = 25;   // 第126版：腕・胴がカメラの方へこの角度より向いていたら、肩・肘を出さない   // 正面・斜めの膝・股関節：3Dが20°以下は通常、40°以上は3D、その間はなめらかにつなぐ（立った姿勢では3Dの値がずれるため）
+const MOTION_3D_LO = 20, MOTION_3D_HI = 50, MOTION_ARM_TOWARD = 25;   // 第126版：腕・胴がカメラの方へこの角度より向いていたら、肩・肘を出さない   // 正面・斜めの膝・股関節：3Dが20°以下は通常、40°以上は3D、その間はなめらかにつなぐ（立った姿勢では3Dの値がずれるため）
 function motionFix(r, lm, w, h, minVis) {
   if (!r || modeSel.value !== 'motion') return r;
   const mv = minVis === undefined ? MIN_VIS : minVis, f = motionFacing(lm, w, h);
@@ -828,12 +837,10 @@ function motionFix(r, lm, w, h, minVis) {
     const o = r[s]; if (!o) return;
     if (f === 'side') { o.kneeVV = null; return; }
     o.ankle = null;
-    for (const k of ['knee', 'hip']) {   // 3Dが20°以下は通常、40°以上は3D、その間は少しずつ混ぜる。混ぜる間で通常の値が不確かなら「—」
-      const v3 = d3 && d3[s] ? d3[s][k] : null, v2 = o[k];
+    for (const k of ['knee', 'hip']) {   // 第130版：3Dが20°以下は通常、50°以上は3D、その間は「—」（浅く曲げた場面では3Dの値が大きく出て、左右も食い違うため）
+      const v3 = d3 && d3[s] ? d3[s][k] : null;
       if (!isNum(v3) || v3 <= MOTION_3D_LO) continue;
-      if (v3 >= MOTION_3D_HI) { o[k] = v3; continue; }
-      const a = (v3 - MOTION_3D_LO) / (MOTION_3D_HI - MOTION_3D_LO);
-      o[k] = isNum(v2) ? v2 * (1 - a) + v3 * a : null;
+      o[k] = v3 >= MOTION_3D_HI ? v3 : null;
     }
     o.trunkS = trunk3D(lastWorld, lm, mv);
     const L = s === 'L';
@@ -1090,7 +1097,7 @@ function projStats(st, which) {
   return out;
 }
 let statBody = null, statHand = null, statFace = null, stat3D = null;
-function resetStats() { statBody = null; statHand = null; statFace = null; stat3D = null; }
+function resetStats() { mgClear(); statBody = null; statHand = null; statFace = null; stat3D = null; }
 // 参考最大値の小さな表示。＋−のある項目は「参考最大／参考最小」
 function mxText(maxV, minV, signed) {
   if (maxV === '—' || !['rom', 'motion'].includes(modeSel.value)) return '';   /* 第124版：動作解析でも出す */   // 第60版：参考最大・参考最小は ROM のときだけ出す
@@ -1387,6 +1394,7 @@ function modeRows(md, side, res, hr, f) {
   if (md === MODE_DEF.side) { const ic = items.findIndex(it => it[0] === 'comCm'), ik = items.findIndex(it => it[0] === 'knCm'); if (ic > -1 && ik > -1 && ic > ik + 1) items.splice(ik + 1, 0, items.splice(ic, 1)[0]); }   // 第106版：重心の前後のズレは膝の前後のズレのすぐ後（猫背などの3マスの前）
   if (md === MODE_DEF.front) items.unshift(['ftype', '姿勢タイプ', 'ftype']);   // 第95版：いつも出す（肩も骨盤も「大」でなければ「ノーマル」）。横と同じ名前   // 第86版：肩か股関節が「大」のときだけ出す
   if (backPts && backPts.ax && !items.some(it => it[2] === 'back')) items.push(['kyph', '猫背（横向きのみ）', 'back'], ['lord', '腰の反り（＋反り／−丸まり。横向きのみ）', 'back'], ['sac', '仙骨の傾き（＋前傾。横向きのみ）', 'back']);   // 第17.3版：横向きで撮影したときは、どの測定でも出す
+  if (md === MOTION_DEF.motion) motionRowKeys = items.map(([k, nm, ty]) => [k, ty === 'sideL' ? 'L' : ty === 'sideR' ? 'R' : 'V', nm]);   // 第130版：行と線の項目を結びつける
   return items.map((it) => {
     const [k, name, type] = it, sg = (SIGNED.has(k) || k === 'kneeVV') && k !== 'comAP', u = PERCENT.has(k) ? '%' : '°';
     if (type === 'ftype') return [name, [!frozen ? '撮影後に表示' : frontFix === null ? '読み取り中' : !frontFix ? '—' : (frontTypeName() || 'ノーマル')], [''], ''];   // 第95版：撮影前は「撮影後に表示」、読めないときは「—」
@@ -1604,7 +1612,16 @@ function renderMode(res, hr, f) {
       const flush = () => { if (grp.length) { grp[0].classList.add('first'); grp[grp.length - 1].classList.add('last'); } grp = []; };
       [...tb.rows].forEach(tr => { if (tr.classList.contains('psec')) flush(); const f = tr.querySelector('.pcf'); if (f) grp.push(f); else if (!tr.classList.contains('psec')) flush(); }); flush(); }
   } else document.querySelector('#modeTable tbody').innerHTML = rowsHtml(modeRows(md, lastSide, res, hr, f));
+  mgDraw();   // 第130版
 }
+// 第130版：フリーモーション動作解析の表の行を押すと、その項目の線を出したり消したりする（行は毎回作り直すので、表に1つだけ付ける）
+document.querySelector('#modeTable tbody').addEventListener('click', (e) => {
+  if (modeSel.value !== 'motion') return;
+  const tr = e.target.closest('tr'); if (!tr) return;
+  const i = [...tr.parentNode.rows].indexOf(tr), rk = motionRowKeys[i]; if (!rk || !MG_COL[rk[0]]) return;
+  const key = rk[0] + '|' + rk[1]; if (mgOn.has(key)) mgOn.delete(key); else mgOn.add(key);
+  mgLegKey = ''; mgDraw();
+});
 function facingWarning(lm) {
   const md = currentMode(); if (!md || !md.facing) return null;
   const fc = facingOf(lm);
@@ -2115,6 +2132,66 @@ const SMOOTH_N = 15;   // ぶれ抑え：強で固定
 let fileMode = false, fileUrl = null, fileName = '';   // 第13版：動画を読み込んだとき
 let imgMode = false, imgStream = null, imgTimer = null, imgShootT = null;   // 第52版：写真を読み込んだとき（写真を描いた絵を、カメラの映像の代わりに流す）
 const vidPlaying = () => !video.paused;
+// ===== 第130版：フリーモーション動作解析の「角度の推移」 =====
+// 測れた値だけを線にする（測れていないコマは線を切る）。動画は動画の時刻、カメラは直近10秒。表の行を押すと、その項目の線を出したり消したりする
+const MG_COL = { trunkS: '#e08a2e', hip: '#1e5aa8', knee: '#3a9d5d', shoulder: '#8a5cc2', elbow: '#a0522d', ankle: '#2a9d8f', kneeVV: '#6b7466' };
+const MG_WIN = 10;
+let mgData = new Map(), mgT0 = null, motionRowKeys = [];
+const mgOn = new Set(['trunkS|V', 'hip|V', 'hip|L', 'hip|R', 'knee|V', 'knee|L', 'knee|R']);   // 初めに出す線：体幹の傾き・股関節・膝（正面は左右）
+function mgClear() { mgData = new Map(); mgT0 = null; }
+function mgNow() { if (fileMode) return video.currentTime; const n = performance.now() / 1000; if (mgT0 === null) mgT0 = n; return n - mgT0; }
+function mgActive() { return modeSel.value === 'motion' && !imgMode; }
+function mgPush(res) {
+  if (!mgActive() || !res) return;
+  const t = mgNow(), pick = (o) => { const q = {}; for (const k of Object.keys(MG_COL)) q[k] = o && isNum(o[k]) ? o[k] : null; return q; };
+  mgData.set(Math.round(t * 20), { t, side: lastSide || 'L', L: pick(res.L), R: pick(res.R) });
+  if (!fileMode) for (const [k, q] of mgData) if (q.t < t - MG_WIN) mgData.delete(k);
+}
+function mgLines() {   // 今の表の行のうち、線を出す項目
+  return motionRowKeys.filter(([k, sd]) => MG_COL[k] && mgOn.has(k + '|' + sd)).map(([k, sd, name]) => ({ k, sd, name: String(name).replace(/<[^>]*>/g, '').replace(/（[^）]*）/g, '').trim(), col: MG_COL[k], dash: sd === 'R' }));
+}
+function mgPlot(c, W, H, k, lines) {   // k：文字や線の大きさの倍率（画面は1）
+  const S = [...mgData.values()].sort((a, b) => a.t - b.t), now = mgNow();
+  const t0 = fileMode ? 0 : Math.max(0, now - MG_WIN), t1 = fileMode ? Math.max(video.duration || 0, S.length ? S[S.length - 1].t : 0, 0.1) : Math.max(now, MG_WIN);
+  const val = (q, l) => l.sd === 'V' ? q[q.side][l.k] : q[l.sd][l.k];
+  let lo = 0, hi = 150; for (const q of S) for (const l of lines) { const v = val(q, l); if (isNum(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+  const ymin = Math.floor(lo / 30) * 30, ymax = Math.ceil(hi / 30) * 30;
+  const L = 44 * k, R = W - 10 * k, Tp = 12 * k, B = H - 30 * k;
+  const X = (t) => L + (R - L) * (t - t0) / (t1 - t0), Y = (v) => B - (B - Tp) * (v - ymin) / (ymax - ymin);
+  c.font = (12 * k) + 'px -apple-system, "Hiragino Sans", sans-serif'; c.fillStyle = '#5b6658'; c.strokeStyle = '#e4e1d8'; c.lineWidth = 1 * k;
+  for (let v = ymin; v <= ymax; v += 30) { c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(R, Y(v)); c.stroke(); c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(v + '°', L - 10 * k, Y(v)); }
+  const span = t1 - t0, step = span <= 12 ? 1 : span <= 30 ? 5 : span <= 120 ? 10 : 30;
+  c.textAlign = 'center'; c.textBaseline = 'top'; for (let t = Math.ceil(t0 / step) * step; t <= t1 + 1e-6; t += step) c.fillText(t + '秒', X(t), B + 9 * k);
+  c.save(); c.beginPath(); c.rect(L, 0, R - L, H); c.clip();
+  for (const l of lines) { c.strokeStyle = l.col; c.lineWidth = 2.5 * k; c.setLineDash(l.dash ? [6 * k, 5 * k] : []); c.beginPath(); let on = false, prev = null;
+    for (const q of S) { const v = val(q, l); if (!isNum(v) || (prev !== null && q.t - prev > 0.5)) { on = false; } if (isNum(v)) { if (!on) { c.moveTo(X(q.t), Y(v)); on = true; } else c.lineTo(X(q.t), Y(v)); } prev = q.t; } c.stroke(); }
+  c.setLineDash([]); c.strokeStyle = '#d23c3c'; c.lineWidth = 2 * k; c.beginPath(); c.moveTo(X(now), Tp); c.lineTo(X(now), B); c.stroke(); c.restore();
+}
+let mgLegKey = '';
+function mgDraw() {   // 画面のグラフ
+  const box = document.getElementById('mgBox'); if (!box) return;
+  const show = mgActive() && mgData.size > 0; box.classList.toggle('hidden', !show); if (!show) return;
+  const lines = mgLines(), key = lines.map(l => l.k + l.sd).join(',');
+  if (key !== mgLegKey) { mgLegKey = key; document.getElementById('mgLeg').innerHTML = lines.map(l => `<span class="mgl"><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="${l.col}" stroke-width="3"${l.dash ? ' stroke-dasharray="5 4"' : ''}/></svg>${l.name}</span>`).join(''); }
+  const cv = document.getElementById('mgCan'), W = cv.clientWidth; if (!W) return;
+  const H = Math.round(Math.min(300, Math.max(200, W * 0.5))), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px'; }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); mgPlot(c, W, H, 1, lines);
+}
+function mgBlock(c, gx, top, cw, fs, draw) {   // 保存画像・録画のグラフ（四角い枠）。高さを返す
+  const k = fs / 15, padX = 22 * k, F = (sz, b) => `${b ? 'bold ' : ''}${Math.round(sz)}px -apple-system, "Hiragino Sans", sans-serif`, lines = mgLines();
+  c.font = F(14 * k); const items = lines.map(l => ({ ...l, w: 26 * k + 6 * k + c.measureText(l.name).width + 22 * k }));
+  const rows = []; let cur = [], x = 0; for (const it of items) { if (x + it.w > cw - padX * 2 && cur.length) { rows.push(cur); cur = []; x = 0; } cur.push(it); x += it.w; } if (cur.length) rows.push(cur);
+  const bandH = 2.8 * fs, legH = 20 * k + Math.max(1, rows.length) * 28 * k + 10 * k, plotH = Math.round(Math.min(300, Math.max(200, (cw - padX * 2) * 0.5 / k)) * k), noteH = 42 * k;
+  const gH = bandH + legH + 6 * k + plotH + noteH; if (!draw) return gH;
+  c.fillStyle = '#fff'; c.fillRect(gx, top, cw, gH); c.fillStyle = '#5b6e4f'; c.fillRect(gx, top, cw, bandH);
+  c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('角度の推移', gx + fs * 0.5, top + bandH / 2);
+  let y = top + bandH + 34 * k; c.font = F(14 * k);
+  for (const r of rows) { let xx = gx + padX; for (const it of r) { c.strokeStyle = it.col; c.lineWidth = 3 * k; c.setLineDash(it.dash ? [5 * k, 4 * k] : []); c.beginPath(); c.moveTo(xx, y); c.lineTo(xx + 24 * k, y); c.stroke(); c.setLineDash([]); c.fillStyle = '#1d2a1a'; c.textBaseline = 'middle'; c.fillText(it.name, xx + 32 * k, y); xx += it.w; } y += 28 * k; }
+  const py = top + bandH + legH + 6 * k; c.save(); c.translate(gx + padX, py); mgPlot(c, cw - padX * 2, plotH, k, lines); c.restore();
+  c.font = F(12 * k); c.fillStyle = '#5b6658'; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText('赤い縦線＝今の位置', gx + padX, py + plotH + 10 * k); c.textBaseline = 'alphabetic';
+  return gH;
+}
 // 第126版：動作解析では、そのコマで出せない値（点が不確かなど）は、前のコマの値を残さず「—」にする
 function nowOnly(sm, raw) {
   if (!sm || modeSel.value !== 'motion') return sm;
@@ -2263,6 +2340,7 @@ function loop() {
     else { last3D = null; sm3D.clear(); sm3DSure.clear(); }
     const rawRes = lm ? computeAll(lm, w, h) : null, rawSure = lm ? computeAll(lm, w, h, SURE_VIS) : null;
     lastRes = nowOnly(smBody.push(rawRes, N), rawRes);
+    mgPush(lastRes);   // 第130版：角度の推移
     const sureRes = nowOnly(smBodySure.push(rawSure, N), rawSure);   // 参考最大値用（確かな点だけ）
     if (handOn && handLandmarker) {
       const hres = handLandmarker.detectForVideo(video, now);
@@ -2456,7 +2534,11 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   const notes = [MOTION_NOTE, NOTE0].concat(noteLines());
   // 左上の白い部分：「動作解析」と日時（姿勢測定の「総合判定」の位置）
   const iy0 = Math.max(h1B + fs * 1.0, headMin), iRes = iy0 + fs * 1.2 + fs * 1.7, iEnd = iRes + fs * 0.7 + fs * 0.8, HB = Math.ceil(iEnd + fs * 1.2);
-  const oW = leftW + panelW, oH = Math.ceil(Math.max(HB + Hp, fs * 3 + rows.length * lh * 2.2 + notes.length * fs * 1.2 + fs * 8));
+  const gOn = mgActive() && (mgData.size > 0 || !!reuse), gTop = fs * 0.5, gW = panelW - fs;   // 第130版：角度の推移（録画中は最初から枠を出して形を変えない）
+  const gH = gOn ? mgBlock(document.createElement('canvas').getContext('2d'), 0, 0, gW, fs, false) : 0, gGap = gOn ? Math.round(fs * 2.8 * 0.92) : 0, gOff = gOn ? gH + gGap : 0;   // 表との間は姿勢測定と同じ（帯の高さの約0.9倍）
+  // 第130版：録画では、表が一番長くなる場合（正面の11行、どの行にも参考の2行）の高さを最初から取っておく（途中で行が増えても下が切れないように）
+  const recH = C ? Math.ceil(fs * 1.6 + gOff + fs * 2.8 + fs * 0.4 + 11 * (lh + fs * 1.5 + fs * 0.3) + fs * 0.8 + notes.length * 2 * fs * 0.9 + fs) : 0;
+  const oW = leftW + panelW, oH = Math.ceil(Math.max(HB + Hp, recH, gOff + fs * 3 + rows.length * lh * 2.2 + notes.length * fs * 1.2 + fs * 8));
   let out = C && C.out; if (!out || out.width !== oW || out.height < oH) { out = document.createElement('canvas'); out.width = oW; out.height = oH; if (C) C.out = out; }
   const c = out.getContext('2d'); if (c) c.setTransform(1, 0, 0, 1, 0, 0); if (!c) throw new Error('画面の絵を作れませんでした（メモリ不足の可能性）');
   c.fillStyle = '#000'; c.fillRect(0, 0, leftW, out.height); c.fillStyle = '#f4f2ec'; c.fillRect(leftW, 0, panelW, out.height);
@@ -2467,8 +2549,9 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, hx, iEnd);
   c.drawImage(pic, 0, HB, leftW, Hp);
   // 右：緑の帯（関節・値）と表
+  if (gOn) mgBlock(c, leftW + fs * 0.5, gTop, gW, fs, true);
   const x0 = leftW + fs, cv = leftW + panelW - fs * 1.5, bh = fs * 2.8;
-  let y = fs * 1.6;
+  let y = fs * 1.6 + gOff;
   c.fillStyle = '#5b6e4f'; c.fillRect(leftW + fs * 0.5, y - fs * 1.1, panelW - fs, bh);
   const mid = y - fs * 1.1 + bh / 2; c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textBaseline = 'middle';
   c.textAlign = 'left'; c.fillText('関節', x0, mid); c.textAlign = 'right'; c.fillText('値', cv, mid); c.textBaseline = 'alphabetic';
@@ -2487,7 +2570,8 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   y += fs * 0.8; c.textAlign = 'left'; c.font = F(fs * 0.62); c.fillStyle = '#5b6658';
   notes.forEach(t => noteWrap(c, t, panelW - fs * 2).forEach(u => { c.fillText(u, x0, y); y += fs * 0.9; }));
   const H = Math.ceil(Math.max(HB + Hp, y + fs));
-  if (C) { out.usedH = H; return out; }   // 録画中：作った絵をそのまま使う（下は録る高さで切る）
+  c.fillStyle = '#f4f2ec'; c.fillRect(0, HB + Hp, leftW, out.height - HB - Hp);   // 第130版：映像の下に空きができたら、右側と同じ背景色（録画の下の余白も）
+  if (C) { out.usedH = Math.max(H, recH); return out; }   // 録画中：作った絵をそのまま使う（下は録る高さで切る）
   const fin = document.createElement('canvas'); fin.width = out.width; fin.height = H; fin.getContext('2d').drawImage(out, 0, 0); fin.usedH = H;
   return fin;
 }
