@@ -2113,6 +2113,13 @@ const SMOOTH_N = 15;   // ぶれ抑え：強で固定
 let fileMode = false, fileUrl = null, fileName = '';   // 第13版：動画を読み込んだとき
 let imgMode = false, imgStream = null, imgTimer = null, imgShootT = null;   // 第52版：写真を読み込んだとき（写真を描いた絵を、カメラの映像の代わりに流す）
 const vidPlaying = () => !video.paused;
+// 第126版：動作解析では、そのコマで出せない値（点が不確かなど）は、前のコマの値を残さず「—」にする
+function nowOnly(sm, raw) {
+  if (!sm || modeSel.value !== 'motion') return sm;
+  if (!raw) return null;
+  const cut = (o, r) => { if (!o) return; for (const k of Object.keys(o)) { if (o[k] && typeof o[k] === 'object') cut(o[k], r ? r[k] : null); else if (!r || !isNum(r[k])) o[k] = null; } };
+  cut(sm, raw); return sm;
+}
 const smoothN = () => (fileMode && !vidPlaying()) ? 1 : SMOOTH_N;   // 動画を止めているときは、そのコマだけの値
 const mirrored = () => !fileMode && !imgMode && facing === 'user';
 function clearSmoothing() { smBody.clear(); smHand.clear(); smFace.clear(); smBodySure.clear(); sm3D.clear(); sm3DSure.clear(); }
@@ -2252,8 +2259,9 @@ function loop() {
     lastWorld = pk ? pk.world : null;   // 第20版：3Dの点
     if (t3On) { last3D = sm3D.push(lm ? compute3D(lastWorld, lm) : null, N); stat3D = updStats(stat3D, sm3DSure.push(lm ? compute3D(lastWorld, lm, SURE_VIS) : null, N)); }
     else { last3D = null; sm3D.clear(); sm3DSure.clear(); }
-    lastRes = smBody.push(lm ? computeAll(lm, w, h) : null, N);
-    const sureRes = smBodySure.push(lm ? computeAll(lm, w, h, SURE_VIS) : null, N);   // 参考最大値用（確かな点だけ）
+    const rawRes = lm ? computeAll(lm, w, h) : null, rawSure = lm ? computeAll(lm, w, h, SURE_VIS) : null;
+    lastRes = nowOnly(smBody.push(rawRes, N), rawRes);
+    const sureRes = nowOnly(smBodySure.push(rawSure, N), rawSure);   // 参考最大値用（確かな点だけ）
     if (handOn && handLandmarker) {
       const hres = handLandmarker.detectForVideo(video, now);
       lastHands = hres.landmarks && hres.landmarks.length ? hres.landmarks : null;
@@ -2423,7 +2431,8 @@ function noteLines() {
   return t;
 }
 // 第124版の後：動作解析の保存画像。左＝ヘッダー・「動作解析」と日時・映像（線と数値）、右＝緑の帯の表と注釈（姿勢測定の保存画像と同じ作り）
-function composeMotion(when) {
+function composeMotion(when, reuse) {   // 第126版：reuse があれば録画中（描く絵を使い回し、毎回作り直さない）
+  const C = reuse ? (composeMotion.cache = composeMotion.cache || {}) : null;
   const vw = vidW() || 1280, vh = vidH() || 960;
   const Hp = Math.max(960, vh), leftW = Math.round(vw * Hp / vh), fs = Math.round(Hp / 34), lh = Math.round(fs * 1.5), panelW = Math.round(Hp * 1.25);
   const F = (sz, bold) => `${bold ? 'bold ' : ''}${Math.round(sz)}px -apple-system, "Hiragino Sans", sans-serif`;
@@ -2432,7 +2441,8 @@ function composeMotion(when) {
   const hx = ebT ? (ebT.getBoundingClientRect().left - hdR.left) * hk : fs;
   const h1B = h1T ? (h1T.getBoundingClientRect().bottom - hdR.top) * hk : fs * 4;
   // 映像（点と線・数字）をいったん元の大きさで描く
-  const pic = document.createElement('canvas'); pic.width = vw; pic.height = vh; const pc = pic.getContext('2d');
+  let pic = C && C.pic; if (!pic || pic.width !== vw || pic.height !== vh) { pic = document.createElement('canvas'); pic.width = vw; pic.height = vh; if (C) C.pic = pic; }
+  const pc = pic.getContext('2d'); pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, vw, vh);
   pc.save(); if (mirrored()) { pc.translate(vw, 0); pc.scale(-1, 1); }
   try { pc.drawImage(frameSrc(), 0, 0, vw, vh); } catch (e) {}
   if (gridOn) drawGrid(pc, vw, vh);
@@ -2444,8 +2454,9 @@ function composeMotion(when) {
   const notes = [MOTION_NOTE, NOTE0].concat(noteLines());
   // 左上の白い部分：「動作解析」と日時（姿勢測定の「総合判定」の位置）
   const iy0 = Math.max(h1B + fs * 1.0, headMin), iRes = iy0 + fs * 1.2 + fs * 1.7, iEnd = iRes + fs * 0.7 + fs * 0.8, HB = Math.ceil(iEnd + fs * 1.2);
-  const out = document.createElement('canvas'); out.width = leftW + panelW; out.height = Math.ceil(Math.max(HB + Hp, fs * 3 + rows.length * lh * 2.2 + notes.length * fs * 1.2 + fs * 8));
-  const c = out.getContext('2d'); if (!c) throw new Error('画面の絵を作れませんでした（メモリ不足の可能性）');
+  const oW = leftW + panelW, oH = Math.ceil(Math.max(HB + Hp, fs * 3 + rows.length * lh * 2.2 + notes.length * fs * 1.2 + fs * 8));
+  let out = C && C.out; if (!out || out.width !== oW || out.height < oH) { out = document.createElement('canvas'); out.width = oW; out.height = oH; if (C) C.out = out; }
+  const c = out.getContext('2d'); if (c) c.setTransform(1, 0, 0, 1, 0, 0); if (!c) throw new Error('画面の絵を作れませんでした（メモリ不足の可能性）');
   c.fillStyle = '#000'; c.fillRect(0, 0, leftW, out.height); c.fillStyle = '#f4f2ec'; c.fillRect(leftW, 0, panelW, out.height);
   drawHead(c, leftW, headMin);
   c.fillStyle = '#ffffff'; c.fillRect(0, headMin, leftW, HB - headMin);
@@ -2474,13 +2485,14 @@ function composeMotion(when) {
   y += fs * 0.8; c.textAlign = 'left'; c.font = F(fs * 0.62); c.fillStyle = '#5b6658';
   notes.forEach(t => noteWrap(c, t, panelW - fs * 2).forEach(u => { c.fillText(u, x0, y); y += fs * 0.9; }));
   const H = Math.ceil(Math.max(HB + Hp, y + fs));
+  if (C) { out.usedH = H; return out; }   // 録画中：作った絵をそのまま使う（下は録る高さで切る）
   const fin = document.createElement('canvas'); fin.width = out.width; fin.height = H; fin.getContext('2d').drawImage(out, 0, 0); fin.usedH = H;
   return fin;
 }
 // 止めた映像・点と線・角度の表を、1枚の画像にする（左に映像、右に表。表が長いときは縦に伸ばす）
 function composeImage(when, reuse, reserve) {
   const rsv = reserve && modeSel.value === 'rom';   // 第60版：参考値の2行分を空けるのは ROM のときだけ
-  if (modeSel.value === 'motion' && !reuse && !reserve) return composeMotion(when);   // 第124版の後：動作解析の保存画像は姿勢測定と同じ作り（録画は今まで通り）
+  if (modeSel.value === 'motion') return composeMotion(when, reuse || reserve);   // 第124版の後：動作解析の保存画像は姿勢測定と同じ作り／第126版：録画も保存画像と同じ作り
   if (modeSel.value === 'posture' && !reuse && !reserve) return composePosture(when);   // 第56版：姿勢測定は正面・横をまとめた絵   // reuse：録画中に使い回す絵（第23版）／reserve：参考値の2行分を常に空ける（第25版・録画用）
   const vw = vidW() || 1280, vh = vidH() || 960;
   const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
