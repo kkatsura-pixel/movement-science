@@ -289,7 +289,7 @@
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1 5l4-4 4 4M1 9l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #modeSel option { color:#1d2a1a; background:#fff; font-weight:400; }
   #subSel { border:2px solid #5b6e4f; }   /* 第82版：正面・横などの選択を縁取り */
-  #modeGuide.intro { white-space:normal; text-align:left; background:#1E3713; border-radius:12px; padding:14px 20px; font-size:20px; font-weight:700; line-height:1.5; box-shadow:0 4px 18px rgba(0,0,0,.35); }   /* 第107版：最初の案内（濃い緑・白い太字、番号は白い丸） */
+  #modeGuide.intro, #modeGuide.mo { white-space:normal; text-align:left; background:#1E3713; border-radius:12px; padding:14px 20px; font-size:20px; font-weight:700; line-height:1.5; box-shadow:0 4px 18px rgba(0,0,0,.35); }   /* 第107版：最初の案内（濃い緑・白い太字、番号は白い丸） */
   #modeGuide .gst { display:flex; align-items:center; gap:12px; margin:4px 0; }
   #modeGuide .gst > span:last-child { word-break:keep-all; }   /* 第115版の後：言葉の途中で折り返さない */
   #modeGuide .gn { flex:none; width:26px; height:26px; border-radius:50%; background:#fff; color:#1E3713; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; }
@@ -1560,6 +1560,7 @@ function renderMode(res, hr, f) {
   if (next) g = '次に「再開」を押して「横」を撮影してください';   // 第92版
   mg.classList.toggle('next', next);
   mg.classList.toggle('intro', intro);
+  mg.classList.toggle('mo', modeSel.value === 'motion');   // 第128版：動作解析の案内も姿勢測定と同じデザイン
   if (intro && statusEl.textContent === '「カメラ開始」か「読み込み」を押してください') statusEl.textContent = '';   // 第82版：案内（③）と同じ文は出さない
   if (!postNeedWho() && statusEl.textContent === '身長と性別を入力してください') { statusEl.textContent = ''; const ge = document.getElementById('guide'); if (ge.textContent === '身長と性別を入力してください') { ge.textContent = ''; ge.classList.add('hidden'); } }   // 第107版：入力したら「入力してください」の知らせを消す
   { const nw = postNeedWho(); document.getElementById('reqH').classList.toggle('hidden', !(nw && !heightCm())); document.getElementById('reqS').classList.toggle('hidden', !(nw && !['m', 'f'].includes(document.getElementById('sexSel').value))); }   // 第107版
