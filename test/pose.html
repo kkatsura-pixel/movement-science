@@ -1388,7 +1388,7 @@ function modeRows(md, side, res, hr, f) {
     const vals = cur.map(v => md === MODE_DEF.side && k === 'comAP' ? (isNum(v) ? (Math.round(v) >= 0 ? '前' : '後') + '　' + Math.abs(Math.round(v)) + '%' : fmt(v, sg, u)) : fmt(v, sg, u));   // 第99版：姿勢測定の横の重心の前後の位置は「前　48%」（かかと0%から前へ。かかとより後ろなら「後」）
     const subs = mxv.map((v, i) => mxText(fmt(v, sg, u), fmt(mnv[i], sg, u), sg && type !== 'hand'));
     const d = cur.length === 2 ? diff(cur[0], cur[1], u) : '';
-    const label = type === 'vis' && side && md !== MODE_DEF.side && md !== MOTION_DEF.motion ? `${name}（${side === 'L' ? '左' : '右'}側）` : name;   /* 第124版：動作解析は見出しに「カメラに近い側」とあるので付けない */   // 第99版：姿勢測定の横は（左側）を付けない
+    const label = type === 'vis' && side && md !== MODE_DEF.side && md !== MOTION_DEF.motion ? `${name}（${side === 'L' ? '左' : '右'}側）` : name;   /* 第124版：動作解析は（右側）などを付けない */   // 第99版：姿勢測定の横は（左側）を付けない
     return [label, vals, subs, d];
   }).concat(Object.values(ROM_DEF).includes(md) ? romEvalRows(md, side) : []).concat(md === ROM_DEF.trFlex ? trfRows() : []);   // 第48版
 }
@@ -1513,10 +1513,10 @@ function renderMode(res, hr, f) {
   }).join('');
   document.getElementById('modeTable').classList.toggle('post', modeSel.value === 'posture');
   document.getElementById('resetBtn').classList.toggle('hidden', !(modeSel.value === 'posture' && (POST.front || POST.side)));   // 第114版の後：姿勢測定で撮影した記録があるときだけ
-  { const th = document.querySelectorAll('#modeTable thead th'), mo = modeSel.value === 'motion'; ['左', '右', '左右差'].forEach((t, i) => { if (th[i + 1]) th[i + 1].textContent = modeSel.value === 'posture' ? '' : mo ? (i === 0 ? '値' : '') : t; }); }   /* 第124版：動作解析は「値」だけ */
+  { const th = document.querySelectorAll('#modeTable thead th'), mo = modeSel.value === 'motion'; ['左', '右', '左右差'].forEach((t, i) => { if (th[i + 1]) th[i + 1].textContent = modeSel.value === 'posture' ? '' : mo ? (i === 1 ? '値' : '') : t; if (th[i + 1]) th[i + 1].style.textAlign = mo && i === 1 ? 'right' : ''; }); }   /* 第124版の後：「値」は数値の列の右端にそろえる */   /* 第124版：動作解析は「値」だけ */
   document.getElementById('modeTable').classList.toggle('motion', modeSel.value === 'motion');
   document.getElementById('motionNote').classList.toggle('hidden', modeSel.value !== 'motion');
-  if (modeSel.value === 'motion') document.getElementById('modeTitle').textContent = '関節（カメラに近い側）';   // 第95版：姿勢測定では見出しの「左・右・左右差」を出さない
+  if (modeSel.value === 'motion') document.getElementById('modeTitle').textContent = '関節';   // 第95版：姿勢測定では見出しの「左・右・左右差」を出さない
   if (modeSel.value === 'posture') {   // 第56版：正面と横を1つの表に
     document.getElementById('modeTitle').textContent = '姿勢測定（正面・横）';
     const pt = postTotal(), sc = postScore(); let html = `<tr class="ptotal"><td colspan="4"><div class="ptw"><span><span class="ptl">総合判定</span><span class="ptr">${(Array.isArray(pt) ? pt : [pt]).join(' ＋ ').split(/(?<=・)|(?= ＋ )/).map(t => `<span class="nw">${t}</span>`).join('')}</span></span>${sc === null ? '' : `<b class="psc" style="color:${scoreCol(sc)};border-color:${scoreCol(sc)}">${sc}<small>点</small></b>`}</div>${sc === null ? '' : `<div class="psb">${SCORE_BANDS.map(([mx, lab, col]) => `<i style="background:${col}">〜${mx}<small>${lab}</small></i>`).join('')}</div>`}</td></tr>`;   /* 第111版の後：画面にも姿勢スコアと区分けの表（保存画像と同じ） */   // 第100版：正面と横をつなぐ＋は大きめ
@@ -1554,7 +1554,7 @@ function bodyUiSync() {
   document.getElementById('heightLab').classList.toggle('hidden', !needH);
   document.getElementById('weightLab').classList.toggle('hidden', m !== 'fp');
   document.getElementById('sexSel').classList.toggle('hidden', !needS);
-  document.getElementById('maxResetBtn').classList.toggle('hidden', m !== 'rom' && m !== 'motion');
+  document.getElementById('maxResetBtn').classList.toggle('hidden', m !== 'rom');   /* 第124版の後：動作解析では出さない（押し直しで自動でリセットされるため） */
 }
 function fpUiSync() { bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', modeSel.value === 'posture');   /* 第92版：姿勢測定は撮影だけ（読み込みのボタンを出さない。仕組みはページの中に残す） */ document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
 modeSel.onchange = () => { if (modeSel.value === 'motion' && !numOn) document.getElementById('numBtn').click();   /* 第124版：動作解析では関節に数値を出す */ trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); if (imgMode) imgAutoShoot(); frontPrepSoon(); };
@@ -2352,9 +2352,65 @@ function noteLines() {
   }
   return t;
 }
+// 第124版の後：動作解析の保存画像。左＝ヘッダー・「動作解析」と日時・映像（線と数値）、右＝緑の帯の表と注釈（姿勢測定の保存画像と同じ作り）
+function composeMotion(when) {
+  const vw = vidW() || 1280, vh = vidH() || 960;
+  const Hp = Math.max(960, vh), leftW = Math.round(vw * Hp / vh), fs = Math.round(Hp / 34), lh = Math.round(fs * 1.5), panelW = Math.round(Hp * 1.25);
+  const F = (sz, bold) => `${bold ? 'bold ' : ''}${Math.round(sz)}px -apple-system, "Hiragino Sans", sans-serif`;
+  const hdT = document.querySelector('header.top'), hdR = hdT.getBoundingClientRect(), hk = leftW / hdR.width;
+  const headMin = Math.ceil(hdR.height * hk), h1T = hdT.querySelector('h1'), ebT = hdT.querySelector('.eyebrow');
+  const hx = ebT ? (ebT.getBoundingClientRect().left - hdR.left) * hk : fs;
+  const h1B = h1T ? (h1T.getBoundingClientRect().bottom - hdR.top) * hk : fs * 4;
+  // 映像（点と線・数字）をいったん元の大きさで描く
+  const pic = document.createElement('canvas'); pic.width = vw; pic.height = vh; const pc = pic.getContext('2d');
+  pc.save(); if (mirrored()) { pc.translate(vw, 0); pc.scale(-1, 1); }
+  try { pc.drawImage(frameSrc(), 0, 0, vw, vh); } catch (e) {}
+  if (gridOn) drawGrid(pc, vw, vh);
+  drawSkeleton(pc, lastLm, vw, vh);
+  if (numOn) { const md0 = currentMode(); drawNumbers(pc, lastLm, lastRes, vw, vh, mirrored(), md0 ? modeNumList(md0, lastSide) : null); }
+  if (comOn && lastLm) drawCom(pc, lastLm, vw, vh, mirrored());
+  pc.restore();
+  const md = currentMode(), rows = modeRows(md, lastSide, lastRes, lastHandRes, lastFaceRes);
+  const notes = [MOTION_NOTE, NOTE0].concat(noteLines());
+  // 左上の白い部分：「動作解析」と日時（姿勢測定の「総合判定」の位置）
+  const iy0 = Math.max(h1B + fs * 1.0, headMin), iRes = iy0 + fs * 1.2 + fs * 1.7, iEnd = iRes + fs * 0.7 + fs * 0.8, HB = Math.ceil(iEnd + fs * 1.2);
+  const out = document.createElement('canvas'); out.width = leftW + panelW; out.height = Math.ceil(Math.max(HB + Hp, fs * 3 + rows.length * lh * 2.2 + notes.length * fs * 1.2 + fs * 8));
+  const c = out.getContext('2d'); if (!c) throw new Error('画面の絵を作れませんでした（メモリ不足の可能性）');
+  c.fillStyle = '#000'; c.fillRect(0, 0, leftW, out.height); c.fillStyle = '#f4f2ec'; c.fillRect(leftW, 0, panelW, out.height);
+  drawHead(c, leftW, headMin);
+  c.fillStyle = '#ffffff'; c.fillRect(0, headMin, leftW, HB - headMin);
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  c.font = F(fs * 1.7, true); c.fillStyle = '#1E3713'; c.fillText('動作解析', hx, iRes);
+  c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, hx, iEnd);
+  c.drawImage(pic, 0, HB, leftW, Hp);
+  // 右：緑の帯（関節・値）と表
+  const x0 = leftW + fs, cv = leftW + panelW - fs * 1.5, bh = fs * 2.8;
+  let y = fs * 1.6;
+  c.fillStyle = '#5b6e4f'; c.fillRect(leftW + fs * 0.5, y - fs * 1.1, panelW - fs, bh);
+  const mid = y - fs * 1.1 + bh / 2; c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textBaseline = 'middle';
+  c.textAlign = 'left'; c.fillText('関節', x0, mid); c.textAlign = 'right'; c.fillText('値', cv, mid); c.textBaseline = 'alphabetic';
+  y += bh + fs * 0.4;
+  const strip = (t) => String(t).replace(/<[^>]*>/g, '');
+  for (const [n, vals, subs] of rows) {
+    c.font = F(fs); c.fillStyle = '#1d2a1a'; c.textAlign = 'left'; c.fillText(strip(n), x0, y);
+    c.font = F(fs * 1.2, true); c.textAlign = 'right'; c.fillText(strip(vals[0]), cv, y);
+    let extra = 0; const sb = subs && subs[0] ? strip(subs[0]).split('／') : [];
+    c.font = F(fs * 0.62); c.fillStyle = '#1e5aa8'; sb.forEach((t, j) => { c.fillText(t, cv, y + fs * 0.75 * (j + 1)); extra = j + 1; });
+    y += lh + fs * 0.75 * extra;
+    c.strokeStyle = '#e4e1d8'; c.lineWidth = 1; c.beginPath(); c.moveTo(leftW + fs * 0.5, y - lh * 0.55); c.lineTo(leftW + panelW - fs * 0.5, y - lh * 0.55); c.stroke();
+    y += fs * 0.3;
+  }
+  // 注釈と出典（表の下）
+  y += fs * 0.8; c.textAlign = 'left'; c.font = F(fs * 0.62); c.fillStyle = '#5b6658';
+  notes.forEach(t => noteWrap(c, t, panelW - fs * 2).forEach(u => { c.fillText(u, x0, y); y += fs * 0.9; }));
+  const H = Math.ceil(Math.max(HB + Hp, y + fs));
+  const fin = document.createElement('canvas'); fin.width = out.width; fin.height = H; fin.getContext('2d').drawImage(out, 0, 0); fin.usedH = H;
+  return fin;
+}
 // 止めた映像・点と線・角度の表を、1枚の画像にする（左に映像、右に表。表が長いときは縦に伸ばす）
 function composeImage(when, reuse, reserve) {
   const rsv = reserve && modeSel.value === 'rom';   // 第60版：参考値の2行分を空けるのは ROM のときだけ
+  if (modeSel.value === 'motion' && !reuse && !reserve) return composeMotion(when);   // 第124版の後：動作解析の保存画像は姿勢測定と同じ作り（録画は今まで通り）
   if (modeSel.value === 'posture' && !reuse && !reserve) return composePosture(when);   // 第56版：姿勢測定は正面・横をまとめた絵   // reuse：録画中に使い回す絵（第23版）／reserve：参考値の2行分を常に空ける（第25版・録画用）
   const vw = vidW() || 1280, vh = vidH() || 960;
   const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
@@ -2448,7 +2504,7 @@ function composeImage(when, reuse, reserve) {
   const md = currentMode();
   if (md) {   // 測定の種類を選んでいるときは、その測定の項目だけを載せる
     c.font = F(fs, true); c.fillStyle = '#1e5aa8'; c.fillText('測定：' + md.name, x0, y); y += lh * 1.1;
-    if (!md.noTable) { if (md === MOTION_DEF.motion) header('関節（カメラに近い側）', ['', '値', '']); else header('項目', ['左', '右', '差']); }   // 第40版：ゴルフは表なし／第124版：動作解析は画面と同じ見出し
+    if (!md.noTable) { if (md === MOTION_DEF.motion) header('関節', ['', '値', '']); else header('項目', ['左', '右', '差']); }   // 第40版：ゴルフは表なし／第124版：動作解析は画面と同じ見出し
     if (!md.noTable) for (const [n, vals, subs, d] of modeRows(md, lastSide, lastRes, lastHandRes, lastFaceRes)) {
       if (vals.length === 2) row(n, [vals[0], vals[1], d], [subs[0], subs[1], '']);
       else row(n, ['', vals[0], ''], ['', subs[0], '']);
