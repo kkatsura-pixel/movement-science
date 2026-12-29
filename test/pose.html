@@ -2627,11 +2627,14 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   if (comOn && lastLm) drawCom(pc, lastLm, vw, vh, mirrored());
   pc.restore();
   const md = currentMode(), rows = modeRows(md, lastSide, lastRes, lastHandRes, lastFaceRes);
-  const notes = [MOTION_NOTE, NOTE0].concat(noteLines());
+  const gt = modeSel.value === 'gait', notes = (gt ? [NOTE0] : [MOTION_NOTE, NOTE0]).concat(noteLines());   // 第140版：歩行も同じ作り（注釈は画面と同じ）
+  const gL = gt ? gaitImgLines() : [], gLs = (o) => o.b ? fs : o.s ? fs * 0.62 : fs * 0.8, gLh = (o) => o.b ? lh : o.s ? fs * 0.9 : fs * 1.2;   // 第140版：歩行の結果（画面の「歩行エラー解析の結果」と同じ）
+  const gTxtW = panelW - fs * 2, gWrap = (o) => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(gLs(o), !!o.b); return noteWrap(cc, o.t, gTxtW); };
+  const gBoxH = gL.length ? Math.ceil(fs * 2.8 + fs * 0.9 + gL.reduce((a, o) => a + gWrap(o).length * gLh(o), 0) + fs * 0.6) : 0;
   // 左上の白い部分：「動作解析」と日時（姿勢測定の「総合判定」の位置）
   const iy0 = Math.max(h1B + fs * 1.0, headMin), iRes = iy0 + fs * 1.2 + fs * 1.7, iEnd = iRes + fs * 0.7 + fs * 0.8, HB = Math.ceil(iEnd + fs * 1.2);
   const gOn = mgActive() && (mgData.size > 0 || !!reuse), gTop = fs * 0.5, gW = panelW - fs;   // 第130版：角度の推移（録画中は最初から枠を出して形を変えない）
-  const gH = gOn ? mgBlock(document.createElement('canvas').getContext('2d'), 0, 0, gW, fs, false) : 0, gGap = gOn ? Math.round(fs * 2.8 * 0.92) : 0, gOff = gOn ? gH + gGap : 0;   // 表との間は姿勢測定と同じ（帯の高さの約0.9倍）
+  const gH = gOn ? mgBlock(document.createElement('canvas').getContext('2d'), 0, 0, gW, fs, false) : gBoxH, gGap = gOn || gBoxH ? Math.round(fs * 2.8 * 0.92) : 0, gOff = gOn || gBoxH ? gH + gGap : 0;   // 表との間は姿勢測定と同じ（帯の高さの約0.9倍）
   // 第130版：録画では、表が一番長くなる場合（正面の11行、どの行にも参考の2行）の高さを最初から取っておく（途中で行が増えても下が切れないように）
   const recH = C ? Math.ceil(fs * 1.6 + gOff + fs * 2.8 + fs * 0.4 + 11 * (lh + fs * 1.5 + fs * 0.3) + fs * 0.8 + notes.length * 2 * fs * 0.9 + fs) : 0;
   const oW = leftW + panelW, oH = Math.ceil(Math.max(HB + Hp, recH, gOff + fs * 3 + rows.length * lh * 2.2 + notes.length * fs * 1.2 + fs * 8));
@@ -2641,11 +2644,17 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   drawHead(c, leftW, headMin);
   c.fillStyle = '#ffffff'; c.fillRect(0, headMin, leftW, HB - headMin);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-  c.font = F(fs * 1.7, true); c.fillStyle = '#1E3713'; c.fillText('フリーモーション動作解析', hx, iRes);   // 第129版：名前を変更
+  c.font = F(fs * 1.7, true); c.fillStyle = '#1E3713'; c.fillText(gt ? modeSel.options[modeSel.selectedIndex].textContent : 'フリーモーション動作解析', hx, iRes);   // 第129版：名前を変更
   c.font = F(fs * 0.8); c.fillStyle = '#5b6658'; c.fillText(when, hx, iEnd);
   c.drawImage(pic, 0, HB, leftW, Hp);
   // 右：緑の帯（関節・値）と表
   if (gOn) mgBlock(c, leftW + fs * 0.5, gTop, gW, fs, true);
+  if (gBoxH) {   // 第140版：歩行の結果の枠（白地に緑の帯の見出し）
+    const bx = leftW + fs * 0.5; c.fillStyle = '#ffffff'; c.fillRect(bx, gTop, gW, gBoxH); c.fillStyle = '#5b6e4f'; c.fillRect(bx, gTop, gW, fs * 2.8);
+    c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('歩行エラー解析の結果', leftW + fs, gTop + fs * 1.4); c.textBaseline = 'alphabetic';
+    let gy = gTop + fs * 2.8 + fs * 0.9 + fs * 0.4;
+    gL.forEach(o => { c.font = F(gLs(o), !!o.b); c.fillStyle = o.s ? '#5b6658' : '#1d2a1a'; gWrap(o).forEach(u => { c.fillText(u, leftW + fs, gy); gy += gLh(o); }); });
+  }
   const x0 = leftW + fs, cv = leftW + panelW - fs * 1.5, bh = fs * 2.8;
   let y = fs * 1.6 + gOff;
   c.fillStyle = '#5b6e4f'; c.fillRect(leftW + fs * 0.5, y - fs * 1.1, panelW - fs, bh);
@@ -2674,7 +2683,7 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
 // 止めた映像・点と線・角度の表を、1枚の画像にする（左に映像、右に表。表が長いときは縦に伸ばす）
 function composeImage(when, reuse, reserve) {
   const rsv = reserve && modeSel.value === 'rom';   // 第60版：参考値の2行分を空けるのは ROM のときだけ
-  if (modeSel.value === 'motion') return composeMotion(when, reuse || reserve);   // 第124版の後：動作解析の保存画像は姿勢測定と同じ作り／第126版：録画も保存画像と同じ作り
+  if (modeSel.value === 'motion' || modeSel.value === 'gait') return composeMotion(when, reuse || reserve);   // 第140版：歩行も動作解析と同じ作り   // 第124版の後：動作解析の保存画像は姿勢測定と同じ作り／第126版：録画も保存画像と同じ作り
   if (modeSel.value === 'posture' && !reuse && !reserve) return composePosture(when);   // 第56版：姿勢測定は正面・横をまとめた絵   // reuse：録画中に使い回す絵（第23版）／reserve：参考値の2行分を常に空ける（第25版・録画用）
   const vw = vidW() || 1280, vh = vidH() || 960;
   const fs = Math.round(vh / 34), lh = Math.round(fs * 1.5);
