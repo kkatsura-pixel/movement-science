@@ -3432,6 +3432,9 @@ async function loadImageFile(f) {
 fileIn.onchange = async () => {
   const f = fileIn.files && fileIn.files[0]; fileIn.value = '';
   if (!f) return;
+  await openMedia(f);
+};
+async function openMedia(f) {   // 第141版：読み込みの処理（歩行のカメラの録画のあとにも使う）
   postAutoSide();   // 第82版
   if ((f.type || '').startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(f.name || '')) { await loadImageFile(f); return; }   // 第52版：写真
   if (imgMode) exitImage();
@@ -3467,7 +3470,16 @@ fileIn.onchange = async () => {
     fileMode = false; document.getElementById('vidBar').classList.add('hidden');
     statusEl.textContent = '動画を読み込めませんでした：' + (e && e.message ? e.message : e) + '（「カメラ開始」でカメラに戻れます）';
   }
-};
+}
+async function gaitAfterRec(blob, mt) {   // 第141版：歩行のカメラの録画のあと、その動画を読み込んで歩行の解析にかける
+  const f = new File([blob], 'walk_' + stamp().file.replace('pose_', '').replace('.png', mt.includes('mp4') ? '.mp4' : '.webm'), { type: mt });
+  await openMedia(f); if (!fileMode) return;
+  if (!isFinite(video.duration)) { const sk = waitEvent(video, 'seeked', 10000); video.currentTime = 1e9; await sk.catch(() => {}); const s0 = waitEvent(video, 'seeked', 10000); video.currentTime = 0; await s0.catch(() => {}); }   // 録った動画は長さが分からないことがあるため
+  await runGait();
+  if (!fileMode || rec || !gaitAny()) return;   // 第141版：解析が終わったら、デザインの入った動画を自動で作る（終わると「ビデオを保存」が出る）
+  const s0 = waitEvent(video, 'seeked', 10000); video.currentTime = 0; await s0.catch(() => {});
+  await startRec();
+}
 playBtn.onclick = () => {
   if (!fileMode || frozen) return;
   recMsgHold = false;
@@ -5282,6 +5294,7 @@ function recType() {   // iPadのSafariは mp4。使えないときは webm
   return ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
 }
 function drawRec() {   // 1秒に約30回、保存画像と同じ形の絵を録画用の画面に描く
+  if (rec.gaitCam) return;   // 第141版：歩行のカメラの録画は映像そのものを録るので、絵は描かない
   const now = performance.now();
   if (now - rec.last < 1000 / 30 - 2) return;
   rec.last = now;
@@ -5293,7 +5306,8 @@ function drawRec() {   // 1秒に約30回、保存画像と同じ形の絵を録
 let recStopNote = '';   // 第23版：録画を途中で止めた理由
 async function startRec() {
   const cam = !fileMode;   // 第135版：カメラの録画（フリーモーション動作解析）
-  if (frozen || rec || (cam && (modeSel.value !== 'motion' || imgMode || !running))) return;
+  if (frozen || rec || (cam && (!['motion', 'gait'].includes(modeSel.value) || imgMode || !running))) return;   // 第141版：歩行もカメラで録画できる
+  const gaitCam = cam && modeSel.value === 'gait' && !!stream;   // 第141版：歩行はカメラの映像そのものを録る（録ったあと歩行の解析にかけるため）
   if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) { statusEl.textContent = 'この端末のブラウザでは録画できません'; return; }
   if (!cam && (video.ended || (isFinite(video.duration) && video.currentTime >= video.duration - 0.05))) {   // 最後まで行っていたら、最初から
     const sk = waitEvent(video, 'seeked', 5000); video.currentTime = 0; await sk.catch(() => {});
@@ -5308,21 +5322,22 @@ async function startRec() {
   cv.width = Math.round(first.width * scale / 2) * 2; cv.height = Math.round(srcH * scale / 2) * 2;
   const ctx2 = cv.getContext('2d');
   ctx2.fillStyle = '#f4f2ec'; ctx2.fillRect(0, 0, cv.width, cv.height); ctx2.drawImage(first, 0, 0, first.width, srcH, 0, 0, first.width * scale, srcH * scale);
-  let mr; const stream = cv.captureStream(30);
-  try { mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8000000 } : { videoBitsPerSecond: 8000000 }); }
-  catch (e) { stream.getTracks().forEach(t => t.stop()); statusEl.textContent = '録画を始められませんでした：' + (e && e.message ? e.message : e); return; }
+  let mr; const recStream = gaitCam ? stream : cv.captureStream(30);
+  try { mr = new MediaRecorder(recStream, type ? { mimeType: type, videoBitsPerSecond: 8000000 } : { videoBitsPerSecond: 8000000 }); }
+  catch (e) { if (!gaitCam) recStream.getTracks().forEach(t => t.stop()); statusEl.textContent = '録画を始められませんでした：' + (e && e.message ? e.message : e); return; }
   const chunks = [], t0 = cam ? performance.now() / 1000 : video.currentTime; let tEnd = t0;
   mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   mr.onstop = () => {
-    stream.getTracks().forEach(t => t.stop());
+    if (!gaitCam) recStream.getTracks().forEach(t => t.stop());
     const mt = (mr.mimeType || type || 'video/webm').split(';')[0];
     recBlob = new Blob(chunks, { type: mt });
     recName = s.file.replace('pose_', 'analysis_').replace('.png', mt.includes('mp4') ? '.mp4' : '.webm');
     if (!recBlob.size) { recBlob = null; statusEl.textContent = '録画できませんでした（中身が空でした）'; recMsgHold = true; return; }
+    if (gaitCam) { const b = recBlob; recBlob = null; gaitAfterRec(b, mt); return; }   // 第141版：歩行は録った動画をそのまま読み込んで解析する
     const sv = cam ? camVidSaveBtn : vidSaveBtn; sv.classList.remove('hidden'); sv.disabled = false;
     statusEl.textContent = (recStopNote ? recStopNote + '。' : '') + (cam ? `録画しました（${fmtSec(tEnd - t0)}）。「ビデオを保存」で保存できます。` : `録画しました（動画の ${fmtSec(t0)}〜${fmtSec(tEnd)}）。「ビデオを保存」で保存できます。`); recMsgHold = true;
   };
-  rec = { cv, ctx: ctx2, scale, when: s.text, mr, last: performance.now(), setEnd: (t) => { tEnd = t; }, work: document.createElement('canvas'), srcH, cam, t0 };
+  rec = { cv, ctx: ctx2, scale, when: s.text, mr, last: performance.now(), setEnd: (t) => { tEnd = t; }, work: document.createElement('canvas'), srcH, cam, t0, gaitCam };
   recStopNote = '';
   recMsgHold = false;
   setRecUI(true);
