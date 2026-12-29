@@ -289,7 +289,12 @@
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1 5l4-4 4 4M1 9l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #modeSel option { color:#1d2a1a; background:#fff; font-weight:400; }
   #subSel { border:2px solid var(--accent); }   /* 第133版：縁取りを項目選択と同じ濃緑に */   /* 第82版：正面・横などの選択を縁取り */
-  #modeGuide.intro, #modeGuide.mo { white-space:normal; text-align:left; background:#5b6e4f; border-radius:12px; padding:14px 20px; font-size:20px; font-weight:700; line-height:1.5; box-shadow:0 4px 18px rgba(0,0,0,.35); }   /* 第107版：最初の案内（白い太字、番号は白い丸）／第134版：色を濃い緑から薄緑に */
+  #modeGuide.intro, #modeGuide.mo, #modeGuide.next { white-space:normal; text-align:left; background:rgba(91,110,79,.78); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.18); border-radius:12px; padding:10px 16px; font-size:15px; font-weight:600; line-height:1.5; box-shadow:0 2px 10px rgba(0,0,0,.25); width:max-content; max-width:86%; text-wrap:balance; }   /* 第136版：小さく・文字に合わせた幅・薄緑を少し透かして後ろをぼかす */
+  #modeGuide .gn { width:20px !important; height:20px !important; font-size:12px !important; }
+  #modeGuide .gst { gap:10px !important; }
+  #modeGuide .gst > span:last-child { text-wrap:balance; }
+  #modeGuide .hk { margin-left:-0.5em; }
+  @media (max-width:480px) { #modeGuide.intro, #modeGuide.mo, #modeGuide.next { font-size:14px; padding:9px 14px; max-width:92%; } }   /* 第107版：最初の案内（白い太字、番号は白い丸）／第134版：色を濃い緑から薄緑に */
   #modeGuide .gst { display:flex; align-items:center; gap:12px; margin:4px 0; }
   #modeGuide .gst > span:last-child { word-break:keep-all; }   /* 第115版の後：言葉の途中で折り返さない */
   #modeGuide .gn { flex:none; width:26px; height:26px; border-radius:50%; background:#fff; color:#5b6e4f; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; }
@@ -1305,7 +1310,7 @@ const GAIT_DEF = {
 };
 const MOTION_DEF = {   // 第124版：動作解析（どんな動きでも、カメラに近い側の角度をその場で出す）
   motion: { name: 'フリーモーション動作解析', items: [['shoulder', '肩', 'vis'], ['elbow', '肘', 'vis'], ['trunkS', '体幹の傾き', 'vis'], ['hip', '股関節', 'vis'], ['knee', '膝', 'vis'], ['kneeVV', '膝の内外反（＋内／−外）', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis']],
-    guide: '頭から足先まで全身が入るように撮ってください' },
+    guide: '全身が入るように撮ってください' },   // 第136版：言葉を短く
 };
 const modeSel = document.getElementById('modeSel'), subSel = document.getElementById('subSel');
 // 床反力の値を出す動き：フォースプレート測定で選んだ動き、またはフォームチェックのスクワット・デッドリフト。それ以外は null（どの動きでも出る値だけ）
@@ -1569,10 +1574,10 @@ function renderMode(res, hr, f) {
   if (md.needHand && !handOn) g += '（「手測定」を入にしてください）';
   if (md.needFace && !faceOn) g += '（「顔測定」を入にしてください）';
   const intro = modeSel.value === 'posture' && !running && !frozen;   // 第82版：姿勢測定で、まだボタンを押していないとき
-  const st = (n, t) => `<div class="gst"><span class="gn">${n}</span><span>${t}</span></div>`;   // 第107版：身長・性別が未入力の間は①だけ、入力したら②③
-  if (intro) g = postNeedWho() ? st(1, '「身長」と「性別」を<wbr>入力してください')   /* 第115版の後：案内の言葉 */ : st(2, '「カメラ開始」を<wbr>押します') + st(3, '縦向きにして<wbr>「正面」次に<wbr>「横」を撮影します')   /* 第118版の後：スマホで言葉の区切りで折り返す */;   // 第92版：姿勢測定は撮影だけ
+  const st = (n, t) => `<div class="gst"><span class="gn">${n}</span><span>${t.startsWith('「') ? '<span class="hk">「</span>' + t.slice(1) : t}</span></div>`;   // 第136版：行の頭の「「」は半文字分左に寄せて揃える   // 第107版：身長・性別が未入力の間は①だけ、入力したら②③
+  if (intro) g = postNeedWho() ? st(1, '「身長」と「性別」を<wbr>入力してください')   /* 第115版の後：案内の言葉 */ : st(2, '「カメラ開始」を<wbr>押します') + st(3, '縦向きで<wbr>「正面」と<wbr>「横」を撮影します')   /* 第118版の後：スマホで言葉の区切りで折り返す */;   // 第92版：姿勢測定は撮影だけ
   const next = modeSel.value === 'posture' && frozen && postNext;   // 第84版：正面を撮ったあとの案内は、画像の上の青い枠に出す
-  if (next) g = '次に「再開」を押して「横」を撮影してください';   // 第92版
+  if (next) g = '「再開」を押して「横」を撮影してください';   // 第136版：言葉を短く（iPhoneでも1行）   // 第92版
   mg.classList.toggle('next', next);
   mg.classList.toggle('intro', intro);
   mg.classList.toggle('mo', modeSel.value === 'motion');   // 第128版：動作解析の案内も姿勢測定と同じデザイン
