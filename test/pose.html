@@ -1577,14 +1577,14 @@ function renderMode(res, hr, f) {
   const st = (n, t) => `<div class="gst"><span class="gn">${n}</span><span>${t.startsWith('「') ? '<span class="hk">「</span>' + t.slice(1) : t}</span></div>`;   // 第136版：行の頭の「「」は半文字分左に寄せて揃える   // 第107版：身長・性別が未入力の間は①だけ、入力したら②③
   if (intro) g = postNeedWho() ? st(1, '「身長」と「性別」を<wbr>入力してください')   /* 第115版の後：案内の言葉 */ : st(2, '「カメラ開始」を<wbr>押します') + st(3, '縦向きで<wbr>「正面」と<wbr>「横」を撮影します')   /* 第118版の後：スマホで言葉の区切りで折り返す */;   // 第92版：姿勢測定は撮影だけ
   const next = modeSel.value === 'posture' && frozen && postNext;   // 第84版：正面を撮ったあとの案内は、画像の上の青い枠に出す
-  if (next) g = '「再開」を押して「横」を撮影してください';   // 第136版：言葉を短く（iPhoneでも1行）   // 第92版
+  if (next) g = '<span class="hk">「</span>再開」を押して「横」を撮影してください';   // 第137版：行の頭の「「」を半文字分左に寄せて揃える   // 第136版：言葉を短く（iPhoneでも1行）   // 第92版
   mg.classList.toggle('next', next);
   mg.classList.toggle('intro', intro);
   mg.classList.toggle('mo', modeSel.value === 'motion');   // 第128版：動作解析の案内も姿勢測定と同じデザイン
   if (intro && statusEl.textContent === '「カメラ開始」か「読み込み」を押してください') statusEl.textContent = '';   // 第82版：案内（③）と同じ文は出さない
   if (!postNeedWho() && statusEl.textContent === '身長と性別を入力してください') { statusEl.textContent = ''; const ge = document.getElementById('guide'); if (ge.textContent === '身長と性別を入力してください') { ge.textContent = ''; ge.classList.add('hidden'); } }   // 第107版：入力したら「入力してください」の知らせを消す
   { const nw = postNeedWho(); document.getElementById('reqH').classList.toggle('hidden', !(nw && !heightCm())); document.getElementById('reqS').classList.toggle('hidden', !(nw && !['m', 'f'].includes(document.getElementById('sexSel').value))); }   // 第107版
-  if (intro) mg.innerHTML = g; else mg.textContent = g; mg.classList.toggle('hidden', !next && running && (Date.now() >= guideUntil || capActive()));   // 第92版：姿勢測定の撮影中は、画面の下の案内（2行）だけを出す   // 第64版：カメラ・動画が動き出してから4秒で消す
+  if (intro || next) mg.innerHTML = g; else mg.textContent = g; mg.classList.toggle('hidden', !next && running && (Date.now() >= guideUntil || capActive()));   // 第92版：姿勢測定の撮影中は、画面の下の案内（2行）だけを出す   // 第64版：カメラ・動画が動き出してから4秒で消す
   document.getElementById('modeTitle').textContent = md.name;
   const pcRow = (n, ch, idx) => {   // 第106版：チャートの1行
     const bx = ch.n === 5 ? [0, 1, 2, 3, 4].map(i => `<i class="${i === idx ? 'on lv' + Math.abs(i - 2) : ''}"></i>`).join('') : [0, 1, 2].map(i => `<i class="${i !== 1 ? 'w2 ' : ''}${i === idx ? 'on lv' + (i === 1 ? 0 : 2) : ''}"></i>`).join('');   /* 第109版の後：B案（端＝赤、少し＝薄い赤、ズレなし＝緑） */
@@ -2827,7 +2827,7 @@ async function freezeNow() {
   grabFrame();   // 第54版：撮影した瞬間の映像を絵に写し取る
   if (modeSel.value === 'posture') b3FaceShot();   // 第57版：3Dの体を、撮影した画像と同じ向きにする
   document.getElementById('stage').classList.add('frozen');
-  shootBtn.classList.add('hidden'); resumeBtn.classList.remove('hidden');
+  shootBtn.textContent = '再開'; shootBtn.disabled = false;   // 第137版：撮影した後は「撮影」のボタンが「再開」に変わる（別の「再開」ボタンは出さない）
   saveBtn.classList.remove('hidden'); saveBtn.disabled = true;
   statusEl.textContent = '撮影しました（画像を準備中…）';
   const s = stamp(); shotName = s.file; shotWhen = s.text; shotMsg = '';
@@ -3158,6 +3158,7 @@ function capFitCheck() {   // 撮った直後：体が枠に合っているか�
   return '';
 }
 shootBtn.onclick = () => {
+  if (frozen) { resumeBtn.onclick(); return; }   // 第137版：撮影した後は「再開」として働く
   if (postNeedWho()) { notify('身長と性別を入力してください'); return; }   // 第107版：入るまで撮影しない
   if (!running || frozen || counting) return;
   if (capActive() && !capReady()) { capSync(); return; }   // 第92版
@@ -3191,7 +3192,7 @@ resumeBtn.onclick = () => {
   shotSeq++; clearSmoothing(); resetStats(); recMsgHold = false;
   frozen = false; clearShotExtras(); shotBlob = null; if (!fileMode) video.play(); else { lastTime = -1; }
   document.getElementById('stage').classList.remove('frozen');
-  resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden');
+  resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden'); shootBtn.textContent = '撮影';
   guideShow4();
   postAutoSide();   // 第83版：正面を撮ったあと「再開」を押したときも、横の撮影に入る
 };
@@ -3290,7 +3291,7 @@ document.getElementById('startBtn').onclick = async () => {
     shootBtn.disabled = false;
     if (!running) { running = true; loop(); }
     guideShow4();
-    document.getElementById('startBtn').textContent = '再開始';
+    document.getElementById('startBtn').textContent = 'リセット';   // 第137版：「再開始」を「リセット」に（「再開」と紛らわしいため）
   } catch (e) {
     statusEl.textContent = '開始できませんでした：' + (e && e.message ? e.message : e);
   }
@@ -3382,7 +3383,7 @@ async function loadImageFile(f) {
     if (!landmarker) await loadModel(document.getElementById('modelSel').value);
     if (counting) { clearInterval(counting); counting = null; countEl.classList.add('hidden'); shootBtn.disabled = false; }
     if (frozen) { frozen = false; shotSeq++; clearShotExtras(); shotBlob = null; document.getElementById('stage').classList.remove('frozen');
-                  resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden'); }
+                  resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden'); shootBtn.textContent = '撮影'; }
     const url = URL.createObjectURL(f), img = new Image();
     try {
       await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('この写真は読み込めませんでした')); img.src = url; });
@@ -3423,7 +3424,7 @@ fileIn.onchange = async () => {
     if (!landmarker) await loadModel(document.getElementById('modelSel').value);
     if (counting) { clearInterval(counting); counting = null; countEl.classList.add('hidden'); shootBtn.disabled = false; }
     if (frozen) { frozen = false; shotSeq++; clearShotExtras(); shotBlob = null; document.getElementById('stage').classList.remove('frozen');
-                  resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden'); }
+                  resumeBtn.classList.add('hidden'); saveBtn.classList.add('hidden'); shootBtn.classList.remove('hidden'); shootBtn.textContent = '撮影'; }
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     video.srcObject = null;
     if (fileUrl) URL.revokeObjectURL(fileUrl);
