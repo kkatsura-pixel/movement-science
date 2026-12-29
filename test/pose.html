@@ -3130,7 +3130,7 @@ function capSync() {
   st.classList.toggle('capPort', modeSel.value === 'posture' && !fileMode && !imgMode && !!stream && capPortrait());   // 縦向きの映像のときは、画面の枠も縦長にする（撮った後もそのまま）
   if (st.classList.contains('capPort')) { st.style.setProperty('--ar', `${w} / ${h}`); st.style.setProperty('--arn', (w / h).toFixed(4)); }
   const ok = capTiltOk(), v = subSel.value === 'side' ? 'side' : 'front';
-  if (!counting) shootBtn.disabled = on && !capReady();
+  if (!counting) shootBtn.disabled = (!stream && !fileMode && !imgMode) || (on && !capReady());   // 第139版：カメラ開始（または読み込み）の前は押せない
   cg.classList.toggle('hidden', !port); if (port && cg.textContent !== CAP_TEXT[v]) cg.textContent = CAP_TEXT[v];
   const msg = on && !port ? 'iPad を縦向きにしてください' : on && tiltRoll === null && performance.now() - (capSync.t0 || 0) > 3000 ? capWhy() : '';
   if (!on) capSync.t0 = performance.now();
@@ -5334,10 +5334,24 @@ function stopRec() {
   setRecUI(false); clearSmoothing(); lastTime = -1;   // 止めたコマは、ぶれ抑えなしで出し直す
 }
 recBtn.onclick = () => { if (rec) stopRec(); else startRec(); };
-camRecBtn.onclick = () => { if (rec) stopRec(); else startRec(); };   // 第135版：カメラの録画
+camRecBtn.onclick = () => {   // 第139版：タイマーを選んでいるときは、数えてから録画を始める（セルフ録画）
+  if (rec) { stopRec(); return; }
+  if (counting) return;
+  const sec = parseInt(document.getElementById('timerSel').value, 10);
+  if (!sec) { startRec(); return; }
+  let n = sec; countEl.textContent = n; countEl.classList.remove('hidden'); camRecBtn.disabled = true;
+  statusEl.textContent = `${sec}秒後に録画します`;
+  counting = setInterval(() => {
+    n -= 1;
+    if (n > 0) { countEl.textContent = n; return; }
+    clearInterval(counting); counting = null; countEl.classList.add('hidden'); camRecBtn.disabled = false;
+    startRec();
+  }, 1000);
+};   // 第135版：カメラの録画
 function camRecSync() {   // 第135版：フリーモーション動作解析のカメラのときだけ出す（撮影して止めている間は出さない）
-  const show = !!rec && rec.cam || (modeSel.value === 'motion' && !fileMode && !imgMode && !frozen);
-  camRecBtn.classList.toggle('hidden', !show); camRecBtn.disabled = !rec && !running;
+  const show = !!rec && rec.cam || (['motion', 'gait'].includes(modeSel.value) && !fileMode && !imgMode && !frozen);
+  shootBtn.classList.toggle('hidden', modeSel.value === 'gait');
+  camRecBtn.classList.toggle('hidden', !show); camRecBtn.disabled = (!rec && !running) || !!counting;
   if (!show || fileMode) camVidSaveBtn.classList.add('hidden');
 }
 camRecSync();
