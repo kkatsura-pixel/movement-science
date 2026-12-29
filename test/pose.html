@@ -2957,6 +2957,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   };
   /* 第106版：チャートの位置（項目名の右から右端まで）。5つの列、真ん中＝ズレなし */
   const CX0 = leftW + panelW * 0.40, CW = leftW + panelW - fs - CX0, CG = fs * 0.6, CC = (CW - CG * 4) / 5, cellX = (i) => CX0 + i * (CC + CG);   /* 第107版の後：ブロックの間を広く */
+  const PG = fs * 0.5;   // 第143版：姿勢タイプの下に足す余白
   const chartRow = (name, ch) => {   // 1行：項目名＋数字と矢印＋枠。戻り値＝枠の範囲（上・下）
     y += fs * 0.75;   // 数字の分
     c.font = F(fs); c.fillStyle = '#1d2a1a'; c.textAlign = 'left'; const nmw = c.measureText(name).width, room = CX0 - x0 - fs * 0.5; if (nmw > room) c.font = F(fs * room / nmw);
@@ -2977,7 +2978,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   const citeToks = (arr) => arr.map((t, k) => k < arr.length - 1 ? t + '、' : t);
   views.forEach(([v, nm]) => {
     /* 第106版：帯の中にチャートの見出し（正面＝右・ズレなし・左、横＝前（前弯・前傾）・ズレなし・後（後弯・後傾）） */
-    if (v === 'side') y += moreGap + fs * 1.2;   /* 正面と横の間をもう少し広く */
+    if (v === 'side') y += moreGap + fs * 1.2 - (POST.front ? PG : 0);   /* 正面と横の間をもう少し広く */   /* 第143版：正面のチャートを下げた分だけ詰める（全体の高さは同じ） */
     const two = v === 'side', bh = fs * 2.8;   /* 第109版の後：帯を高く */   /* 第107版の後：正面・横・3Dの帯は同じ高さ */
     y += lh * 0.2; c.fillStyle = '#5b6e4f'; c.fillRect(leftW + fs * 0.5, y - fs * 1.1, panelW - fs, bh);   /* 第100版：帯はボタンと同じ緑、文字は白 */
     const by0 = y - fs * 1.1, mid = by0 + bh / 2;
@@ -2994,7 +2995,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
         c.font = F(fs * 0.6); c.fillStyle = '#5b6658'; c.textAlign = 'center'; c.fillText(ch.sub[0], cellX(0) + CC + CG / 2, y - fs * 0.35); c.fillText(ch.sub[2], cellX(3) + CC + CG / 2, y - fs * 0.35); c.textAlign = 'left';
         ch.rows.forEach(([nm2, ix]) => { const t = chartRow(nm2, { n: 3, idx: ix, lab: '' }); if (fTop === null) fTop = t[0]; fBot = t[1]; });
       } else if (ch) { const t = chartRow(n, ch); if (fTop === null) fTop = t[0]; fBot = t[1]; }
-      else if (strip(n) === '姿勢タイプ') { y += fs * 0.35; c.font = F(fs, true);   /* 第108版の後：「姿勢タイプ」の文字も太字 */ c.fillStyle = '#1d2a1a'; c.textAlign = 'left'; c.fillText(strip(n), x0, y); c.font = F(fs, true); c.textAlign = 'right'; c.fillText(strip(vals[0]), CX0 + CW, y); c.textAlign = 'left'; y += lh * 1.15; }
+      else if (strip(n) === '姿勢タイプ') { y += fs * 0.35; c.font = F(fs, true);   /* 第108版の後：「姿勢タイプ」の文字も太字 */ c.fillStyle = '#1d2a1a'; c.textAlign = 'left'; c.fillText(strip(n), x0, y); c.font = F(fs, true); c.textAlign = 'right'; c.fillText(strip(vals[0]), CX0 + CW, y); c.textAlign = 'left'; y += lh * 1.15 + PG; }   /* 第143版：姿勢タイプとチャートの間を少し広く */
       else if (vals.length === 2) row(n, [vals[0], vals[1], d], [subs[0], subs[1], '']); else row(n, ['', vals[0], ''], ['', subs[0], '']);
     }
     if (fTop !== null) { const fx = cellX(2) - CG / 2, fw = CC + CG;   /* 第107版の後：枠は真ん中のブロックの左右にすき間の半分ずつ（正確に真ん中） */ c.strokeStyle = '#5b9a4d'; c.lineWidth = Math.max(2, fs * 0.07);
@@ -3022,7 +3023,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   const bandY = iEnd + fs * 1.0, bandH = fs * 2.0;
   c.font = F(fs * 0.8); const cTop = Math.min(iLab - c.measureText('総合判定').actualBoundingBoxAscent, score === null ? Infinity : iy0 + fs * 1.0), cBot = score === null ? iEnd + fs * 0.3 : bandY + bandH, cPad = fs * 1.2, infoBot = iy0 + (cBot - cTop) + cPad * 2;   /* 総合判定の固まりの上と下の白い余白を同じにする */   /* 区分けの表は日付の下に横いっぱい */
   c.font = F(fs * 0.62); const noteAsc = c.measureText('値').actualBoundingBoxAscent;
-  const needBy = noteL.length ? tblBot + fs * 2.3 + noteAsc + (noteL.length - 1) * fs * 0.9 + fs * 1.4 : y + fs;   /* 第112版の後：表の一番下と出典の間は必ず fs×2.3（約85px）。足りなければ左の総合判定のところを広げる */
+  const needBy = noteL.length ? tblBot + fs * 2.3 - (POST.side ? PG : 0) + noteAsc + (noteL.length - 1) * fs * 0.9 + fs * 1.4 : y + fs;   /* 第112版の後：表の一番下と出典の間は必ず fs×2.3（約85px）。足りなければ左の総合判定のところを広げる */
   const HB = Math.max(Math.ceil(headMin()), Math.ceil(infoBot), Math.ceil(needBy) - Hp);
   drawHead(c, leftW, HB); pics(HB);
   c.fillStyle = '#ffffff'; c.fillRect(0, Math.ceil(headMin()), leftW, HB - Math.ceil(headMin()));   /* 第109版の後：試しに真っ白 */   /* 第109版の後：ヘッダーの下は右側と同じ明るい背景、線なし */
@@ -3054,7 +3055,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
     for (const ch of t) { const room = gw - (first && sw ? sz * 1.3 : 0); if (c.measureText(line + ch).width > room && line) { put(line); line = ch; } else line += ch; }
     if (line) put(line); };
   c.fillStyle = '#5b6e4f'; c.fillRect(x0 - fs * 0.5, y - fs * 1.1, gw + fs, fs * 2.8); c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('3Dボディスキャン', x0, y + fs * 0.3); c.textBaseline = 'alphabetic'; y += fs * 1.3 + lh * 1.6;   /* 第109版の後：帯を高く、文字を大きく */   /* 第107版の後：帯の高さを正面・横とそろえ、下に余白 */   /* 第100版：正面・横と同じ緑の帯・白文字 */
-  const put = (F) => { y += fs * 0.3; wrap(F.head, fs, '#1d2a1a', true); y += fs * 0.3; if (F.none) wrap(F.none, fs, '#1d2a1a');   // 第96版：画面と同じ文
+  const put = (F) => { y += fs * 0.3; wrap(F.head, fs, '#1d2a1a', true); y += fs * 0.3 + PG;   /* 第143版：姿勢タイプと筋肉の名前の間を少し広く */ if (F.none) wrap(F.none, fs, '#1d2a1a');   // 第96版：画面と同じ文
     F.blocks.forEach(b => { y += fs * 0.3; if (b.weak) wrap(b.weak, fs, '#1d2a1a', false, '#2f6fd6'); if (b.strong) { y += fs * 0.3; wrap(b.strong, fs, '#1d2a1a', false, '#d23c3c'); }   /* 第101版の後：基本の文字は表と同じ大きさ */ });   /* 第103版の後：出典は3Dボディスキャンの段の一番下にまとめる */   /* 出典の行と次の行が重ならないように */ if (F.purple) y += fs * 0.3; if (F.purple) wrap('伸びている・縮んでいるの両方：' + F.purple, fs, '#1d2a1a', false, '#8e44ad'); };   // 第99版：紫の行
   /* 第100版：説明も3Dの絵と同じく正面が先、横が後 */
   wrap('正面の筋肉の状態', fs, '#5b6e4f', true);   /* 第100版 */
@@ -3062,7 +3063,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   if (!POST.front) wrap('正面を撮影していません。', fs, '#8a8f86');
   else if (!FL) wrap('正面の傾きを読み取れませんでした。', fs, '#8a8f86');
   else put(FL);
-  const fEndB = lastB, fEndSz = lastSz; y += fs * 2.8; wrap('横の筋肉の状態', fs, '#5b6e4f', true);
+  const fEndB = lastB, fEndSz = lastSz; y += fs * 2.8 - (FL ? PG : 0);   /* 第143版：下げた分だけ詰める（全体の高さは同じ） */ wrap('横の筋肉の状態', fs, '#5b6e4f', true);
   const asc = (sz, b) => { c.font = F(sz, b); return c.measureText('筋').actualBoundingBoxAscent; }, dsc = (sz) => { c.font = F(sz); return c.measureText('筋').actualBoundingBoxDescent; };
   const G3 = (lastB - asc(fs, true)) - (fEndB + dsc(fEndSz));   /* 正面の筋肉の状態の最後の行と「横の筋肉の状態」の間の余白 */   /* 第107版の後：正面と横の間をもっと広く */   /* 第103版の後：正面と横の間に余白 */
   const SL = POST.side && b3SideLines(POST.side.type);
