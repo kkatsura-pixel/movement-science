@@ -413,7 +413,8 @@
   #modeTable.motion tbody tr:last-child td { border-bottom:none; }   /* 第129版：最後の行の区切り線を消す（表の下の角が小さく見えていたため） */
   #modeTable.motion thead th { height:58px; font-size:17px; font-weight:700; vertical-align:middle; box-sizing:border-box; }   /* 第124版：動作解析の表の帯は姿勢測定と同じ高さ・文字 */
   #modeTable.post td.big { white-space:nowrap; }   /* 第95版：姿勢測定では値を折り返さない（項目名の側が折り返す） */
-  .modeRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .modeRow { display:flex; flex-wrap:wrap; gap:10px 8px; align-items:center; margin-bottom:10px; }   /* 第132版：折り返したときの行の間を、ほかの行の間（10px）と同じに */
+  button:focus, select:focus { outline:none; }   /* 第132版：押した後に付く青い枠を出さない */
   #canvas.editable { cursor:grab; }
   button.recb { border-color:#b3261e; color:#b3261e; }
   button.recb.on { background:#b3261e; color:#fff; }
