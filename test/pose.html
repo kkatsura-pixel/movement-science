@@ -467,6 +467,7 @@
     <button id="numBtn" class="toggle">画面に数字：切</button>
     <button id="gridBtn" class="toggle">グリッド：切</button>
     <button id="comBtn" class="toggle">重心：切</button>
+    <button id="formChkBtn" class="toggle hidden">フォームチェック：なし</button>   <!-- 第131版：フリーモーション動作解析の参考フォーム（青い影）。押すたびに なし→スクワット（横）→デッドリフト（横） -->
     <button id="handBtn" class="toggle hidden">手測定：切</button>
     <button id="faceBtn" class="toggle hidden">顔測定：切</button>
     <button id="maxResetBtn" class="hidden">参考最大値をリセット</button>
@@ -1097,7 +1098,7 @@ function projStats(st, which) {
   return out;
 }
 let statBody = null, statHand = null, statFace = null, stat3D = null;
-function resetStats() { mgClear(); statBody = null; statHand = null; statFace = null; stat3D = null; }
+function resetStats() { mgClear(); shClear(); statBody = null; statHand = null; statFace = null; stat3D = null; }
 // 参考最大値の小さな表示。＋−のある項目は「参考最大／参考最小」
 function mxText(maxV, minV, signed) {
   if (maxV === '—' || !['rom', 'motion'].includes(modeSel.value)) return '';   /* 第124版：動作解析でも出す */   // 第60版：参考最大・参考最小は ROM のときだけ出す
@@ -1646,7 +1647,7 @@ function bodyUiSync() {
   document.getElementById('maxResetBtn').classList.toggle('hidden', m !== 'rom');   /* 第124版の後：動作解析では出さない（押し直しで自動でリセットされるため） */
 }
 function fpUiSync() { bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', modeSel.value === 'posture');   /* 第92版：姿勢測定は撮影だけ（読み込みのボタンを出さない。仕組みはページの中に残す） */ document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
-modeSel.onchange = () => { if (modeSel.value === 'motion' && !numOn) document.getElementById('numBtn').click();   /* 第124版：動作解析では関節に数値を出す */ trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); if (imgMode) imgAutoShoot(); frontPrepSoon(); };
+modeSel.onchange = () => { if (modeSel.value === 'motion' && !numOn) document.getElementById('numBtn').click(); formChkSync();   /* 第124版：動作解析では関節に数値を出す */ trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); if (imgMode) imgAutoShoot(); frontPrepSoon(); };
 fillSub();   // 第81版：ページを開いたときにも、最初の測定（姿勢測定）の正面・横を入れる（第79版で自由測定を外した後、空のままで姿勢測定が記録されなかった）
 subSel.onchange = () => { postNext = false; trf = { stand: null, flex: null }; if (modeSel.value === 'posture') postViewChanged(); fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); };
 
@@ -2313,11 +2314,82 @@ function drawCom(c, lm, w, h, mirror) {
   c.restore();
   drawLabel(c, '重心', p.x + r * 2.6, p.y, Math.max(12, Math.round(r * 1.1)), mirror, 'rgba(180,30,30,.85)');
 }
+// ===== 第131版：参考フォーム（青い影）。横から撮ったスクワット・デッドリフトで、その人の骨の長さのまま理想の形を描く =====
+// スクワット：Myer ら 2014（体幹がすねと平行）＋肩が足の真ん中の真上。その人の今の股関節の高さと同じ高さの形
+// デッドリフト：棒（手首）が足の真ん中の真上・すねや太ももが棒に触れる・肩が棒の真上・腕まっすぐ・背骨まっすぐ。その人の今の手首の高さと同じ高さの形
+let shLen = { s: [], t: [], tr: [], a: [], n: [] }, shKind = null;   // shKind：フォームチェックのボタンで選んだ種目（null＝なし／'sq'／'dl'）
+function shClear() { shLen = { s: [], t: [], tr: [], a: [], n: [] }; }
+const FORMCHK = [[null, 'なし'], ['sq', 'スクワット（横）'], ['dl', 'デッドリフト（横）']];
+function formChkSync() { const b = document.getElementById('formChkBtn'); if (!b) return; b.classList.toggle('hidden', modeSel.value !== 'motion'); b.textContent = 'フォームチェック：' + FORMCHK.find(q => q[0] === shKind)[1]; b.classList.toggle('on', !!shKind); }
+function shPts(lm, w, h) {
+  const sd = visibleSide(lm), L = sd === 'L', Q = (i) => lm[i] && lm[i].visibility >= MIN_VIS ? { x: lm[i].x * w, y: lm[i].y * h } : null;
+  return { A: Q(L ? 27 : 28), K: Q(L ? 25 : 26), H: Q(L ? 23 : 24), S: Q(L ? 11 : 12), E: Q(L ? 13 : 14), W: Q(L ? 15 : 16), Ear: Q(L ? 7 : 8), He: Q(L ? 29 : 30), T: Q(L ? 31 : 32) };
+}
+const shD = (a, b) => a && b ? Math.hypot(a.x - b.x, a.y - b.y) : null;
+function shUpdate(lm, w, h) {
+  if (modeSel.value !== 'motion' || !lm || motionFacingNow !== 'side') return;
+  const p = shPts(lm, w, h), add = (k, v) => { if (v) { shLen[k].push(v); if (shLen[k].length > 300) shLen[k].shift(); } };
+  add('s', shD(p.A, p.K)); add('t', shD(p.K, p.H)); add('tr', shD(p.H, p.S)); add('n', shD(p.S, p.Ear));
+  if (p.E && p.W) add('a', shD(p.S, p.E) + shD(p.E, p.W));
+}
+const shP = (a) => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[Math.floor((b.length - 1) * 0.85)]; };
+function shadowShape(lm, w, h) {
+  if (modeSel.value !== 'motion' || !lm || motionFacingNow !== 'side' || !shKind) return null;
+  const p = shPts(lm, w, h), Ls = shP(shLen.s), Lt = shP(shLen.t), Ltr = shP(shLen.tr), Ln = shP(shLen.n);
+  if (!p.A || !p.He || !p.T || !Ls || !Lt || !Ltr) return null;
+  const dir = Math.sign(p.T.x - p.He.x); if (!dir) return null;
+  const mx = ((p.He.x + p.T.x) / 2 - p.A.x) * dir;   // 足の真ん中（足首から前へ）
+  const R = (rx, ry) => ({ x: p.A.x + rx * dir, y: p.A.y - ry }), rad = Math.PI / 180;
+  let best = null;
+  if (shKind === 'sq') {
+    if (!p.H) return null;
+    const hh = Math.min(p.A.y - p.H.y, Ls + Lt);
+    for (let sdeg = 0; sdeg <= 60; sdeg += 0.5) {
+      const s = sdeg * rad, ct = (hh - Ls * Math.cos(s)) / Lt; if (ct > 1 || ct < -0.2) continue;
+      const t = Math.acos(ct), sx = Ls * Math.sin(s) - Lt * Math.sin(t) + Ltr * Math.sin(s), e = Math.abs(sx - mx);
+      if (!best || e < best.e) best = { e, s, t, r: s };
+    }
+  } else {
+    const La = shP(shLen.a); if (!p.W || !La) return null;
+    const wy = Math.min(p.A.y - p.W.y, Ls + Lt + Ltr - La), Sx = mx, Sy = wy + La, rb = Ls * 0.06;
+    for (let sdeg = 0; sdeg <= 40; sdeg += 0.5) for (let tdeg = 0; tdeg <= 120; tdeg += 0.5) {
+      const s = sdeg * rad, t = tdeg * rad, kx = Ls * Math.sin(s), ky = Ls * Math.cos(s), hx = kx - Lt * Math.sin(t), hy = ky + Lt * Math.cos(t);
+      if (Sy <= hy) continue;
+      const e1 = Math.abs(Math.hypot(Sx - hx, Sy - hy) - Ltr);
+      let e2 = 0;
+      if (wy <= ky) { const lx = kx * wy / ky; e2 = Math.abs(Sx - lx - rb); }
+      else if (wy <= hy) { const lx = kx + (hx - kx) * (wy - ky) / (hy - ky); e2 = Math.abs(Sx - lx - rb); }
+      const e = e1 + e2; if (!best || e < best.e) best = { e, s, t, Sx, Sy, hx, hy };
+    }
+    if (best) best.r = Math.atan2(best.Sx - best.hx, best.Sy - best.hy);
+  }
+  if (!best) return null;
+  const K = R(Ls * Math.sin(best.s), Ls * Math.cos(best.s)), Hh = { x: K.x - Lt * Math.sin(best.t) * dir, y: K.y - Lt * Math.cos(best.t) };
+  const S = { x: Hh.x + Ltr * Math.sin(best.r) * dir, y: Hh.y - Ltr * Math.cos(best.r) };
+  const ux = (S.x - Hh.x) / Ltr, uy = (S.y - Hh.y) / Ltr, nl = Ln || Ltr * 0.3, Hd = { x: S.x + ux * nl, y: S.y + uy * nl };
+  let arm = null;
+  if (shKind === 'dl') { const La = shP(shLen.a); arm = [S, { x: S.x, y: S.y + La }]; }
+  else if (p.S && p.E && p.W && p.H) {   // スクワットの腕：その人の今の腕の形を、影の胴に合わせて回す
+    const a0 = Math.atan2(p.S.y - p.H.y, p.S.x - p.H.x), a1 = Math.atan2(S.y - Hh.y, S.x - Hh.x), da = a1 - a0;
+    const rot = (q) => { const dx = q.x - p.S.x, dy = q.y - p.S.y; return { x: S.x + dx * Math.cos(da) - dy * Math.sin(da), y: S.y + dx * Math.sin(da) + dy * Math.cos(da) }; };
+    arm = [S, rot(p.E), rot(p.W)];
+  }
+  return { foot: [p.He, p.T], leg: [p.A, K, Hh, S], arm, head: Hd, hr: nl * 0.55, lw: Ls * 0.24 };
+}
+function drawShadow(c, lm, w, h) {
+  const g = shadowShape(lm, w, h); if (!g) return;
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(40,120,255,.42)'; c.fillStyle = 'rgba(40,120,255,.42)'; c.lineWidth = g.lw;
+  const line = (a) => { c.beginPath(); c.moveTo(a[0].x, a[0].y); a.slice(1).forEach(q => c.lineTo(q.x, q.y)); c.stroke(); };
+  line(g.foot); line(g.leg); if (g.arm) line(g.arm);
+  c.beginPath(); c.arc(g.head.x, g.head.y, g.hr, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
 function drawPose(lm, hands, face) {
   canvas.width = vidW(); canvas.height = vidH();   // 第55版：撮影した状態では写し取った絵の大きさ
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (gridOn) drawGrid(ctx, canvas.width, canvas.height);
   drawPlumb(ctx, lm, canvas.width, canvas.height);
+  drawShadow(ctx, lm, canvas.width, canvas.height);   // 第131版：青い影
   drawSkeleton(ctx, lm, canvas.width, canvas.height);
   drawHands(ctx, hands, canvas.width, canvas.height);
   drawFace(ctx, face, canvas.width, canvas.height);
@@ -2341,6 +2413,7 @@ function loop() {
     const rawRes = lm ? computeAll(lm, w, h) : null, rawSure = lm ? computeAll(lm, w, h, SURE_VIS) : null;
     lastRes = nowOnly(smBody.push(rawRes, N), rawRes);
     mgPush(lastRes);   // 第130版：角度の推移
+    shUpdate(lm, w, h);   // 第131版：青い影の骨の長さ
     const sureRes = nowOnly(smBodySure.push(rawSure, N), rawSure);   // 参考最大値用（確かな点だけ）
     if (handOn && handLandmarker) {
       const hres = handLandmarker.detectForVideo(video, now);
@@ -2501,7 +2574,9 @@ function noteLines() {
     t.push('猫背・腰の反り：Stolinski ら 2017');
   }
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：Ludwig ら 2024');
-  if (t3On) t.push('3Dの角度：Grishchenko ら 2022');   // 第76版：MediaPipe の3Dの点（BlazePose GHUM Holistic）
+  if (t3On) t.push('3Dの角度：Grishchenko ら 2022');
+  if (modeSel.value === 'motion' && shKind === 'sq') t.push('参考フォーム：Myer ら 2014');   // 第131版：青い影（体幹がすねと平行）
+  if (modeSel.value === 'motion' && shKind === 'dl') t.push('参考フォーム：NSCA 2016、Holmes 2020、Sjöberg ら 2020');   // 第131版：青い影（棒が足の真ん中の上・肩が棒の真上・腰を丸めない）   // 第76版：MediaPipe の3Dの点（BlazePose GHUM Holistic）
   if (comOn) t.push(modeSel.value === 'posture' ? '重心：de Leva 1996／区切り：Meyer 1853' : '重心：de Leva 1996');   /* 第112版の後：重心の前後のズレの区切りの出典 */
   if (modeSel.value === 'posture' && pv() === 'side') t.push('前後のズレの基準線：Haas ら 2016');   /* 第112版の後：外くるぶしの2cm前の線 */
   if (modeSel.value === 'posture' && pv() === 'front') t.push('膝の内外反の区切り：Bellemans ら 2012');   /* 第112版の後：0±3°（健康な若い大人の立位レントゲン） */
@@ -2526,6 +2601,7 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   pc.save(); if (mirrored()) { pc.translate(vw, 0); pc.scale(-1, 1); }
   try { pc.drawImage(frameSrc(), 0, 0, vw, vh); } catch (e) {}
   if (gridOn) drawGrid(pc, vw, vh);
+  drawShadow(pc, lastLm, vw, vh);   // 第131版：青い影
   drawSkeleton(pc, lastLm, vw, vh);
   if (numOn) { const md0 = currentMode(); drawNumbers(pc, lastLm, lastRes, vw, vh, mirrored(), md0 ? modeNumList(md0, lastSide) : null); }
   if (comOn && lastLm) drawCom(pc, lastLm, vw, vh, mirrored());
@@ -3157,6 +3233,11 @@ function cycleSel(selId, btnId, label) {
 }
 cycleSel('modelSel', 'modelBtn', '画質'); cycleSel('timerSel', 'timerBtn', 'タイマー');
 bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', modeSel.value === 'posture');   // 第92版：開いたときも姿勢測定なら読み込みを出さない
+document.getElementById('formChkBtn').onclick = () => {   // 第131版：フォームチェック（青い影）の切り替え
+  const i = FORMCHK.findIndex(q => q[0] === shKind); shKind = FORMCHK[(i + 1) % FORMCHK.length][0]; formChkSync();
+  if (fileMode || frozen) drawPose(lastLm, lastHands, lastFace); if (frozen) makeShot(); renderMode(lastRes, lastHandRes, lastFaceRes);
+};
+formChkSync();
 document.getElementById('comBtn').onclick = () => {   // 第19版：重心の入／切
   comOn = !comOn; const b = document.getElementById('comBtn');
   b.textContent = comOn ? '重心：入' : '重心：切'; b.classList.toggle('on', comOn); bodyUiSync();
