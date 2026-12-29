@@ -461,6 +461,8 @@
   </div>
   <div class="controls">
     <button id="shootBtn" class="shoot" disabled>撮影</button>
+    <button id="camRecBtn" class="recb hidden" disabled>録画開始</button>   <!-- 第135版：フリーモーション動作解析のカメラの録画 -->
+    <button id="camVidSaveBtn" class="hidden">ビデオを保存</button>
     <button id="timerBtn">タイマー：なし</button>
     <select id="timerSel" aria-label="タイマー" class="hidden">
       <option value="0">なし</option>
@@ -1651,7 +1653,7 @@ function bodyUiSync() {
   document.getElementById('bodyRow').classList.toggle('hidden', ['heightLab', 'weightLab', 'loadLab', 'sexSel'].every(id => document.getElementById(id).classList.contains('hidden')));   // 第133版：中身が空の行は消す（間隔を揃えるため）
 }
 function fpUiSync() { bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', modeSel.value === 'posture');   /* 第92版：姿勢測定は撮影だけ（読み込みのボタンを出さない。仕組みはページの中に残す） */ document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('bodyRow').classList.toggle('hidden', ['heightLab', 'weightLab', 'loadLab', 'sexSel'].every(id => document.getElementById(id).classList.contains('hidden'))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
-modeSel.onchange = () => { if (modeSel.value === 'motion' && !numOn) document.getElementById('numBtn').click(); formChkSync();   /* 第124版：動作解析では関節に数値を出す */ trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); if (imgMode) imgAutoShoot(); frontPrepSoon(); };
+modeSel.onchange = () => { if (modeSel.value === 'motion' && !numOn) document.getElementById('numBtn').click(); formChkSync(); if (typeof camRecSync === 'function') camRecSync();   /* 第124版：動作解析では関節に数値を出す */ trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); if (imgMode) imgAutoShoot(); frontPrepSoon(); };
 fillSub();   // 第81版：ページを開いたときにも、最初の測定（姿勢測定）の正面・横を入れる（第79版で自由測定を外した後、空のままで姿勢測定が記録されなかった）
 subSel.onchange = () => { postNext = false; trf = { stand: null, flex: null }; if (modeSel.value === 'posture') postViewChanged(); fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); };
 
@@ -2140,7 +2142,7 @@ const vidPlaying = () => !video.paused;
 // ===== 第130版：フリーモーション動作解析の「角度の推移」 =====
 // 測れた値だけを線にする（測れていないコマは線を切る）。動画は動画の時刻、カメラは直近10秒。表の行を押すと、その項目の線を出したり消したりする
 const MG_COL = { trunkS: '#e08a2e', hip: '#1e5aa8', knee: '#3a9d5d', shoulder: '#8a5cc2', elbow: '#a0522d', ankle: '#2a9d8f', kneeVV: '#6b7466' };
-const MG_WIN = 10;
+const MG_WIN = 10, CAM_REC_MAX = 10;   // 第135版：カメラの録画は最長10秒
 let mgData = new Map(), mgT0 = null, motionRowKeys = [];
 const mgOn = new Set(['trunkS|V', 'hip|V', 'hip|L', 'hip|R', 'knee|V', 'knee|L', 'knee|R']);   // 初めに出す線：体幹の傾き・股関節・膝（正面は左右）
 function mgClear() { mgData = new Map(); mgT0 = null; }
@@ -2150,14 +2152,15 @@ function mgPush(res) {
   if (!mgActive() || !res) return;
   const t = mgNow(), pick = (o) => { const q = {}; for (const k of Object.keys(MG_COL)) q[k] = o && isNum(o[k]) ? o[k] : null; return q; };
   mgData.set(Math.round(t * 20), { t, side: lastSide || 'L', L: pick(res.L), R: pick(res.R) });
-  if (!fileMode) for (const [k, q] of mgData) if (q.t < t - MG_WIN) mgData.delete(k);
+  if (!fileMode && !rec) for (const [k, q] of mgData) if (q.t < t - MG_WIN) mgData.delete(k);   // 第135版：カメラで録画中は、録画を始めてからの全部を残す
 }
 function mgLines() {   // 今の表の行のうち、線を出す項目
   return motionRowKeys.filter(([k, sd]) => MG_COL[k] && mgOn.has(k + '|' + sd)).map(([k, sd, name]) => ({ k, sd, name: String(name).replace(/<[^>]*>/g, '').replace(/（[^）]*）/g, '').trim(), col: MG_COL[k], dash: sd === 'R' }));
 }
 function mgPlot(c, W, H, k, lines) {   // k：文字や線の大きさの倍率（画面は1）
   const S = [...mgData.values()].sort((a, b) => a.t - b.t), now = mgNow();
-  const t0 = fileMode ? 0 : Math.max(0, now - MG_WIN), t1 = fileMode ? Math.max(video.duration || 0, S.length ? S[S.length - 1].t : 0, 0.1) : Math.max(now, MG_WIN);
+  const camRec = !fileMode && !!rec;   // 第135版：カメラで録画中は、録画を始めてから今までを横幅いっぱいに
+  const t0 = fileMode || camRec ? 0 : Math.max(0, now - MG_WIN), t1 = fileMode ? Math.max(video.duration || 0, S.length ? S[S.length - 1].t : 0, 0.1) : camRec ? CAM_REC_MAX : Math.max(now, MG_WIN);
   const val = (q, l) => l.sd === 'V' ? q[q.side][l.k] : q[l.sd][l.k];
   let lo = 0, hi = 150; for (const q of S) for (const l of lines) { const v = val(q, l); if (isNum(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
   const ymin = Math.floor(lo / 30) * 30, ymax = Math.ceil(hi / 30) * 30;
@@ -2437,11 +2440,12 @@ function loop() {
     renderMode(lastRes, lastHandRes, lastFaceRes);
     const gt = [guideText(lastLm), lastLm ? facingWarning(lastLm) : null].filter(Boolean).join('／'), ge = document.getElementById('guide');
     if (!(recMsgHold && ge.classList.contains('note'))) { ge.classList.remove('note'); ge.textContent = gt || ''; ge.classList.toggle('hidden', !gt); }   // 第21版：床反力の解析後の案内は、次の操作まで残す
-    if (rec) statusEl.textContent = '録画中…（最後まで行くか「録画停止」で止まります）' + (lm ? '' : '　体が映っていません');
+    if (rec) statusEl.textContent = (rec.cam ? '録画中…（残り' + Math.max(0, Math.ceil(CAM_REC_MAX - (performance.now() / 1000 - rec.t0))) + '秒）' : '録画中…（最後まで行くか「録画停止」で止まります）') + (lm ? '' : '　体が映っていません');
     else if (!counting && !recMsgHold) statusEl.textContent = (fileMode ? '動画：' : imgMode ? '写真：' : '') + (lm ? '読み取り中' : '体が映っていません');
   }
   if (fileMode) { updVidBar(); if (grf) renderGrf(); }
-  pickHintSync();
+  pickHintSync(); if (typeof camRecSync === 'function') camRecSync();
+  if (rec && rec.cam && performance.now() / 1000 - rec.t0 >= CAM_REC_MAX) stopRec();   // 第135版：カメラの録画は10秒で自動で止める
   if (rec) {
     try { drawRec(); }
     catch (e) {   // 第23版：録画中に絵を作れなくなったら、録画を止めてボタンを戻す（それまでの録画は保存できる）
@@ -2578,7 +2582,7 @@ function noteLines() {
     t.push('猫背・腰の反り：Stolinski ら 2017');
   }
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：Ludwig ら 2024');
-  if (t3On) t.push('3Dの角度：Grishchenko ら 2022');
+  if (t3On || modeSel.value === 'motion') t.push('3Dの角度：Grishchenko ら 2022');   // 第135版：フリーモーション動作解析は正面・斜めで3Dを使うので、いつも出す
   if (modeSel.value === 'motion' && shKind === 'sq') t.push('参考フォーム：Myer ら 2014');   // 第131版：青い影（体幹がすねと平行）
   if (modeSel.value === 'motion' && shKind === 'dl') t.push('参考フォーム：NSCA 2016、Holmes 2020、Sjöberg ら 2020');   // 第131版：青い影（棒が足の真ん中の上・肩が棒の真上・腰を丸めない）   // 第76版：MediaPipe の3Dの点（BlazePose GHUM Holistic）
   if (comOn) t.push(modeSel.value === 'posture' ? '重心：de Leva 1996／区切り：Meyer 1853' : '重心：de Leva 1996');   /* 第112版の後：重心の前後のズレの区切りの出典 */
@@ -5247,12 +5251,14 @@ document.getElementById('spdDist').addEventListener('input', () => { renderSpd()
 function spdReset() { pitchReset(); if (typeof renderPitch === 'function') renderPitch(); if (typeof golfReset === 'function') { golfReset(); renderGolf(); } spd.fps = null; spd.fpsNote = ''; spd.rel = null; spd.plate = null; FRAME = 1 / 30; renderSpd(); }   // 新しい動画・カメラに戻るとき
 // ===== 第15版：解析の様子を録画する =====
 const recBtn = document.getElementById('recBtn'), vidSaveBtn = document.getElementById('vidSaveBtn');
+const camRecBtn = document.getElementById('camRecBtn'), camVidSaveBtn = document.getElementById('camVidSaveBtn');   // 第135版
 let rec = null, recBlob = null, recName = '', recMsgHold = false;   // recMsgHold：録画後の案内を、次の操作まで消さない
 const REC_LOCK = ['playBtn', 'stepBack', 'stepFwd', 'rateSel', 'seek', 'camBackBtn', 'fileBtn', 'fileIn', 'shootBtn', 'startBtn', 'flipBtn',
                   'modelSel', 'modelBtn', 'handBtn', 'faceBtn', 'timerSel', 'timerBtn', 'modeSel', 'subSel', 'maxResetBtn', 'vidSaveBtn', 'heightIn', 'sexSel', 'grfBtn', 'weightIn', 'loadIn', 'spdRel', 'spdPlate', 'spdClear', 'spdDist', 'gaitBtn', 'gaitClear', 'formBtn', 'formClear', 'trfStand', 'trfFlex', 'pitchPk', 'pitchFp', 'pitchBr', 'pitchClr', 'pitchHand', 'golf_ad', 'golf_top', 'golf_imp', 'golf_fin', 'golfClr', 'golfHand', 'golfClub'];
 function setRecUI(on) {   // 録画のあいだは、表の形や再生位置が変わる操作をできなくする
   REC_LOCK.forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   recBtn.textContent = on ? '録画停止' : '録画開始'; recBtn.classList.toggle('on', on);
+  camRecBtn.textContent = on ? '録画停止' : '録画開始'; camRecBtn.classList.toggle('on', on);   // 第135版
 }
 function recType() {   // iPadのSafariは mp4。使えないときは webm
   if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
@@ -5269,12 +5275,14 @@ function drawRec() {   // 1秒に約30回、保存画像と同じ形の絵を録
 }
 let recStopNote = '';   // 第23版：録画を途中で止めた理由
 async function startRec() {
-  if (!fileMode || frozen || rec) return;
+  const cam = !fileMode;   // 第135版：カメラの録画（フリーモーション動作解析）
+  if (frozen || rec || (cam && (modeSel.value !== 'motion' || imgMode || !running))) return;
   if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) { statusEl.textContent = 'この端末のブラウザでは録画できません'; return; }
-  if (video.ended || (isFinite(video.duration) && video.currentTime >= video.duration - 0.05)) {   // 最後まで行っていたら、最初から
+  if (!cam && (video.ended || (isFinite(video.duration) && video.currentTime >= video.duration - 0.05))) {   // 最後まで行っていたら、最初から
     const sk = waitEvent(video, 'seeked', 5000); video.currentTime = 0; await sk.catch(() => {});
   }
-  recBlob = null; vidSaveBtn.classList.add('hidden');
+  recBlob = null; vidSaveBtn.classList.add('hidden'); camVidSaveBtn.classList.add('hidden');
+  if (cam) mgClear();   // 第135版：カメラの録画では、グラフを録画の始まりから描く
   const s = stamp(), type = recType();
   // 第24版：録る高さは、実際に描いた高さ＋少しの余白まで（下の空白は録らない）。縦横とも最大1920（大きすぎるとiPadで録画の中身が空になるため）
   const first = composeImage(s.text, null, true), srcH = Math.min(first.height, (first.usedH || first.height) + Math.round(first.height * 0.02));
@@ -5286,7 +5294,7 @@ async function startRec() {
   let mr; const stream = cv.captureStream(30);
   try { mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8000000 } : { videoBitsPerSecond: 8000000 }); }
   catch (e) { stream.getTracks().forEach(t => t.stop()); statusEl.textContent = '録画を始められませんでした：' + (e && e.message ? e.message : e); return; }
-  const chunks = [], t0 = video.currentTime; let tEnd = t0;
+  const chunks = [], t0 = cam ? performance.now() / 1000 : video.currentTime; let tEnd = t0;
   mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   mr.onstop = () => {
     stream.getTracks().forEach(t => t.stop());
@@ -5294,30 +5302,39 @@ async function startRec() {
     recBlob = new Blob(chunks, { type: mt });
     recName = s.file.replace('pose_', 'analysis_').replace('.png', mt.includes('mp4') ? '.mp4' : '.webm');
     if (!recBlob.size) { recBlob = null; statusEl.textContent = '録画できませんでした（中身が空でした）'; recMsgHold = true; return; }
-    vidSaveBtn.classList.remove('hidden'); vidSaveBtn.disabled = false;
-    statusEl.textContent = (recStopNote ? recStopNote + '。' : '') + `録画しました（動画の ${fmtSec(t0)}〜${fmtSec(tEnd)}）。「ビデオを保存」で保存できます。`; recMsgHold = true;
+    const sv = cam ? camVidSaveBtn : vidSaveBtn; sv.classList.remove('hidden'); sv.disabled = false;
+    statusEl.textContent = (recStopNote ? recStopNote + '。' : '') + (cam ? `録画しました（${fmtSec(tEnd - t0)}）。「ビデオを保存」で保存できます。` : `録画しました（動画の ${fmtSec(t0)}〜${fmtSec(tEnd)}）。「ビデオを保存」で保存できます。`); recMsgHold = true;
   };
-  rec = { cv, ctx: ctx2, scale, when: s.text, mr, last: performance.now(), setEnd: (t) => { tEnd = t; }, work: document.createElement('canvas'), srcH };
+  rec = { cv, ctx: ctx2, scale, when: s.text, mr, last: performance.now(), setEnd: (t) => { tEnd = t; }, work: document.createElement('canvas'), srcH, cam, t0 };
   recStopNote = '';
   recMsgHold = false;
   setRecUI(true);
   mr.start(1000);
-  clearSmoothing(); applyRate();
+  clearSmoothing();
+  if (cam) { statusEl.textContent = '録画中…（残り' + CAM_REC_MAX + '秒）'; return; }
+  applyRate();
   try { await playVid(); } catch (e) { stopRec(); statusEl.textContent = '再生できませんでした'; return; }
   statusEl.textContent = '録画中…（最後まで行くか「録画停止」で止まります）';
 }
 function stopRec() {
   if (!rec) return;
   const r = rec; rec = null;
-  pauseVid();
-  r.setEnd(video.currentTime);
+  if (r.cam) r.setEnd(performance.now() / 1000); else { pauseVid(); r.setEnd(video.currentTime); }
   statusEl.textContent = '録画を仕上げています…'; recMsgHold = true;
   try { r.mr.requestData(); } catch (e) {}
   try { r.mr.stop(); } catch (e) {}
   setRecUI(false); clearSmoothing(); lastTime = -1;   // 止めたコマは、ぶれ抑えなしで出し直す
 }
 recBtn.onclick = () => { if (rec) stopRec(); else startRec(); };
-video.addEventListener('ended', () => { if (rec) stopRec(); });
+camRecBtn.onclick = () => { if (rec) stopRec(); else startRec(); };   // 第135版：カメラの録画
+function camRecSync() {   // 第135版：フリーモーション動作解析のカメラのときだけ出す（撮影して止めている間は出さない）
+  const show = !!rec && rec.cam || (modeSel.value === 'motion' && !fileMode && !imgMode && !frozen);
+  camRecBtn.classList.toggle('hidden', !show); camRecBtn.disabled = !rec && !running;
+  if (!show || fileMode) camVidSaveBtn.classList.add('hidden');
+}
+camRecSync();
+video.addEventListener('ended', () => { if (rec && !rec.cam) stopRec(); });
+camVidSaveBtn.onclick = () => vidSaveBtn.onclick();   // 第135版
 vidSaveBtn.onclick = async () => {
   if (!recBlob) return;
   const file = new File([recBlob], recName, { type: recBlob.type });
