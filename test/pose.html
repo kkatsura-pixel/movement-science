@@ -2891,6 +2891,7 @@ async function freezeNow() {
     drawPose(lastLm, lastHands, lastFace); renderAllNow();
   }
   makeShot();
+  if (modeSel.value === 'posture' && postNext && !fileMode && !imgMode && frozen) resumeBtn.onclick();   // 第142版：カメラで正面を撮ったら、自動で横の撮影に切り替える（記録は残る）
 }
 function drawHead(c, W, H) {   // 第100版：保存画像の左上に、画面の一番上のヘッダーと同じものを描く（位置・大きさは画面の比率のまま）
   const hd = document.querySelector('header.top'), R = hd.getBoundingClientRect(), k = W / R.width;
