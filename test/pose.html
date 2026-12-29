@@ -243,7 +243,14 @@
   #grfBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
   #grfBox .grfHead { font-size:14px; font-weight:700; color:var(--ink); margin-bottom:4px; }
   #pickHint { font-size:14px; color:var(--sub); margin:-4px 0 8px; }
-  #gaitBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
+  #gaitBox { background:#fff; border-radius:10px; overflow:hidden; margin:24px 0 36px; padding:0; }
+  #gaitBox .grfHead { background:#5b6e4f; color:#fff; font-weight:700; font-size:17px; height:58px; display:flex; align-items:center; padding:0 20px; margin:0; }
+  #gaitBox #gaitText { padding:10px 22px 0; }
+  #gaitBox #gaitClear { margin:6px 22px 20px; }
+  #modeTable thead th { white-space:nowrap; }
+  #modeTable.motion, #modeTable.gaitT { margin-top:24px; }
+  #modeTable.gaitT thead th { height:58px; font-size:17px; font-weight:700; vertical-align:middle; box-sizing:border-box; }
+  #modeTable.gaitT tbody tr:last-child td { border-bottom:none; }
   #gaitText { font-size:14px; line-height:1.6; font-variant-numeric: tabular-nums; }
   #gaitText .gi { margin:8px 0; padding-top:6px; border-top:1px solid var(--line); }
   #gaitText .gr { font-weight:700; }
@@ -407,7 +414,7 @@
   #frozenCan { display:none; } #stage.frozen #frozenCan { display:block; }   /* 第54版：撮影した瞬間の絵 */   /* 第53版：撮影した状態では撮り方の案内を出さない */
   #modeGuide { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:90%; padding:10px 16px; border-radius:8px; font-size:14px; line-height:1.6; background:rgba(30,90,168,.85); color:#fff; pointer-events:none; text-align:center; }   /* 第64版：横長にして画面の真ん中に */
   #modeTable td.big { font-size:20px; font-weight:700; text-align:right; font-variant-numeric: tabular-nums; }
-  #mgBox { background:#fff; border-radius:10px; overflow:hidden; margin:24px 0; }   /* 第130版：角度の推移（上下の余白は姿勢測定の3Dの枠と同じ） */
+  #mgBox { background:#fff; border-radius:10px; overflow:hidden; margin:24px 0 36px; }   /* 第130版：角度の推移（上下の余白は姿勢測定の3Dの枠と同じ） */
   #mgBox .mgHead { background:#5b6e4f; color:#fff; font-weight:700; font-size:17px; height:58px; display:flex; align-items:center; padding:0 20px; }
   #mgLeg { padding:20px 22px 10px; line-height:2; }
   #mgLeg .mgl { display:inline-flex; align-items:center; gap:6px; margin:0 22px 4px 0; font-size:14px; color:#1d2a1a; }
@@ -1301,12 +1308,10 @@ const GOLF_DEF = {   // 第38版：ゴルフスイング分析
     guide: 'ゴルファーの正面から、三脚で固定し、頭から足先まで全身が入るように1スイングずつ撮ります。スローではなく、通常の速さで撮ってください' },
 };
 const GAIT_DEF = {
-  gaitSide: { name: '歩行：横から', facing: 'side', items: [['kneeS', '膝の角度（＋曲がり／−伸びすぎ）', 'vis'], ['hip', '股関節', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis'], ['trunkS', '体幹の前傾', 'vis']],
-    guide: '横から、頭から足先まで全身を撮ります。カメラを腰の高さで水平に固定し、体が画面の高さの半分以上に写る距離で、画面の端から端まで歩いてください（左右の脚を見るため、行きと帰りの2本を撮ると確かです）' },
+  gaitSide: { name: '歩行：横から', facing: 'side', items: [['kneeS', '膝（＋曲がり／−伸びすぎ）', 'vis'], ['hip', '股関節', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis'], ['trunkS', '体幹の傾き', 'vis']],
+    guide: '全身を入れて横に歩いてください' },
   gaitFront: { name: '歩行：正面（または後ろ）から', facing: 'front', items: [['pelvisTilt', '骨盤の高さの左右差（＋右が下）', 'one'], ['trunk', '体幹の傾き', 'one']],
-    guide: '正面（または後ろ）から、頭から足先まで全身を撮ります。カメラを腰の高さで水平に固定し、床の上をカメラに向かって（または離れて）まっすぐ歩いてください。体が画面の高さの半分以上に写る範囲（カメラから2〜4mほど）を歩いた動画が確かです（トレッドミルでは区切りを見つけられません）' },
-  gaitTandem: { name: '歩行：継ぎ足歩行（正面から）', facing: 'front', items: [['pelvisTilt', '骨盤の高さの左右差（＋右が下）', 'one'], ['trunk', '体幹の傾き', 'one']],
-    guide: '正面から、頭から足先まで全身を撮ります。かかととつま先をつけて、一直線の上を10歩、カメラに向かって歩いてください' },
+    guide: '全身を入れて正面に歩いてください' },
 };
 const MOTION_DEF = {   // 第124版：動作解析（どんな動きでも、カメラに近い側の角度をその場で出す）
   motion: { name: 'フリーモーション動作解析', items: [['shoulder', '肩', 'vis'], ['elbow', '肘', 'vis'], ['trunkS', '体幹の傾き', 'vis'], ['hip', '股関節', 'vis'], ['knee', '膝', 'vis'], ['kneeVV', '膝の内外反（＋内／−外）', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis']],
@@ -1551,7 +1556,7 @@ function guideExtra(md) {   // 第44版：測定の種類ごとの撮り方の�
   if (inD(PITCH_DEF)) return '。明るい場所で撮ってください（暗いと腕の動きがぶれて、点が崩れやすくなります）';
   if (inD(GOLF_DEF)) return '。カメラはゴルファーの真正面（斜めにしない）・腰の高さに置き、脚がクラブに隠れないようにしてください';
   if (inD(FP_DEF)) return '。カメラは固定し、体がカメラに近づいたり遠ざかったりしないようにしてください。明るい場所で、足首が見える服と靴で撮ってください';   // 第72版：床反力の撮り方を案内へ
-  if (inD(GAIT_DEF)) return '。明るい場所で、足首が見える服と靴で撮ってください';
+  if (inD(GAIT_DEF)) return '';
   return '';
 }
 // 第64版：撮り方の案内は、カメラ開始・読み込み・測定の切り替え・再開のたびに4秒だけ出す（中身はその測定に合わせる）
@@ -1580,7 +1585,7 @@ function renderMode(res, hr, f) {
   if (next) g = '<span class="hk">「</span>再開」を押して「横」を撮影してください';   // 第137版：行の頭の「「」を半文字分左に寄せて揃える   // 第136版：言葉を短く（iPhoneでも1行）   // 第92版
   mg.classList.toggle('next', next);
   mg.classList.toggle('intro', intro);
-  mg.classList.toggle('mo', modeSel.value === 'motion');   // 第128版：動作解析の案内も姿勢測定と同じデザイン
+  mg.classList.toggle('mo', ['motion', 'gait'].includes(modeSel.value));   // 第128版：動作解析の案内も姿勢測定と同じデザイン
   if (intro && statusEl.textContent === '「カメラ開始」か「読み込み」を押してください') statusEl.textContent = '';   // 第82版：案内（③）と同じ文は出さない
   if (!postNeedWho() && statusEl.textContent === '身長と性別を入力してください') { statusEl.textContent = ''; const ge = document.getElementById('guide'); if (ge.textContent === '身長と性別を入力してください') { ge.textContent = ''; ge.classList.add('hidden'); } }   // 第107版：入力したら「入力してください」の知らせを消す
   { const nw = postNeedWho(); document.getElementById('reqH').classList.toggle('hidden', !(nw && !heightCm())); document.getElementById('reqS').classList.toggle('hidden', !(nw && !['m', 'f'].includes(document.getElementById('sexSel').value))); }   // 第107版
@@ -1604,10 +1609,11 @@ function renderMode(res, hr, f) {
   }).join('');
   document.getElementById('modeTable').classList.toggle('post', modeSel.value === 'posture');
   document.getElementById('resetBtn').classList.toggle('hidden', !(modeSel.value === 'posture' && (POST.front || POST.side)));   // 第114版の後：姿勢測定で撮影した記録があるときだけ
-  { const th = document.querySelectorAll('#modeTable thead th'), mo = modeSel.value === 'motion'; ['左', '右', '左右差'].forEach((t, i) => { if (th[i + 1]) th[i + 1].textContent = modeSel.value === 'posture' ? '' : mo ? (i === 1 ? '値' : '') : t; if (th[i + 1]) th[i + 1].style.textAlign = mo && i === 1 ? 'right' : ''; }); }   /* 第124版の後：「値」は数値の列の右端にそろえる */   /* 第124版：動作解析は「値」だけ */
+  { const th = document.querySelectorAll('#modeTable thead th'), mo = ['motion', 'gait'].includes(modeSel.value); ['左', '右', '左右差'].forEach((t, i) => { if (th[i + 1]) th[i + 1].textContent = modeSel.value === 'posture' ? '' : mo ? (i === 1 ? '値' : '') : t; if (th[i + 1]) th[i + 1].style.textAlign = mo && i === 1 ? 'right' : ''; }); }   /* 第124版の後：「値」は数値の列の右端にそろえる */   /* 第124版：動作解析は「値」だけ */
   document.getElementById('modeTable').classList.toggle('motion', modeSel.value === 'motion');
+  document.getElementById('modeTable').classList.toggle('gaitT', modeSel.value === 'gait');
   document.getElementById('motionNote').classList.toggle('hidden', modeSel.value !== 'motion');
-  if (modeSel.value === 'motion') document.getElementById('modeTitle').textContent = '関節';   // 第95版：姿勢測定では見出しの「左・右・左右差」を出さない
+  if (['motion', 'gait'].includes(modeSel.value)) document.getElementById('modeTitle').textContent = '関節';   // 第95版：姿勢測定では見出しの「左・右・左右差」を出さない
   if (modeSel.value === 'posture') {   // 第56版：正面と横を1つの表に
     document.getElementById('modeTitle').textContent = '姿勢測定（正面・横）';
     const pt = postTotal(), sc = postScore(); let html = `<tr class="ptotal"><td colspan="4"><div class="ptw"><span><span class="ptl">総合判定</span><span class="ptr">${(Array.isArray(pt) ? pt : [pt]).join(' ＋ ').split(/(?<=・)|(?= ＋ )/).map(t => `<span class="nw">${t}</span>`).join('')}</span></span>${sc === null ? '' : `<b class="psc" style="color:${scoreCol(sc)};border-color:${scoreCol(sc)}">${sc}<small>点</small></b>`}</div>${sc === null ? '' : `<div class="psb">${SCORE_BANDS.map(([mx, lab, col]) => `<i style="background:${col}">〜${mx}<small>${lab}</small></i>`).join('')}</div>`}</td></tr>`;   /* 第111版の後：画面にも姿勢スコアと区分けの表（保存画像と同じ） */   // 第100版：正面と横をつなぐ＋は大きめ
@@ -2588,6 +2594,7 @@ function noteLines() {
   }
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：Ludwig ら 2024');
   if (t3On || modeSel.value === 'motion') t.push('3Dの角度：Grishchenko ら 2022');   // 第135版：フリーモーション動作解析は正面・斜めで3Dを使うので、いつも出す
+  if (modeSel.value === 'gait') { t.push('点の揺れを抑える処理：Winter ら 1974'); t.push('着地の見つけ方：Zeni ら 2008'); t.push('判定の基準：G.A.I.T.（Daly ら 2009）、Westhoff ら 2005、Chung 2010、Patterson ら 2012、Read ら 2003（EVGS）、Malays J Med Sci 2021、Seber 2000、Burnfield・Cesar、Egerton ら 2012、UPDRS（Fahn・Elton 1987）、Stolze ら 2002'); }   // 第135版：フリーモーション動作解析は正面・斜めで3Dを使うので、いつも出す
   if (modeSel.value === 'motion' && shKind === 'sq') t.push('参考フォーム：Myer ら 2014');   // 第131版：青い影（体幹がすねと平行）
   if (modeSel.value === 'motion' && shKind === 'dl') t.push('参考フォーム：NSCA 2016、Holmes 2020、Sjöberg ら 2020');   // 第131版：青い影（棒が足の真ん中の上・肩が棒の真上・腰を丸めない）   // 第76版：MediaPipe の3Dの点（BlazePose GHUM Holistic）
   if (comOn) t.push(modeSel.value === 'posture' ? '重心：de Leva 1996／区切り：Meyer 1853' : '重心：de Leva 1996');   /* 第112版の後：重心の前後のズレの区切りの出典 */
@@ -3345,7 +3352,7 @@ function exitFile() {   // 動画をやめる（カメラに戻る前に呼ぶ�
   recBlob = null; vidSaveBtn.classList.add('hidden');
   grfStop = true; grf = null; renderGrf();   // 第21版
   pickReset();   // 第31版
-  gaitStop = true;   // 第29版：歩行の結果は消さない（横・正面・継ぎ足の動画を順に読み込むため）
+  gaitStop = true;   // 第29版：歩行の結果は消さない（横・正面の動画を順に読み込むため）
   spdReset();   // 第26版
 }
 function waitEvent(el, ok, ms) {
@@ -3795,7 +3802,7 @@ document.getElementById('loadIn').addEventListener('input', () => { renderGrf();
 // 判定の基準：G.A.I.T.（Daly ら 2009・2022）、旧版UPDRS（Fahn・Elton 1987）、SARA（Schmitz-Hübsch 2006）と、研究の値（記録の通り）。
 const GAIT_FOOT_RATIO = 0.152 / 0.245;   // 第33版：足の長さ÷太ももの長さ（Drillis・Contini 1966 の身長比、男性）
 const GAIT_FC = 6, GAIT_PTS = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
-const gait = { side: null, front: null, tandem: null };
+const gait = { side: null, front: null };
 const GAIT_SIDE = { L: { sh: 11, el: 13, wr: 15, hip: 23, kn: 25, an: 27, he: 29, to: 31 }, R: { sh: 12, el: 14, wr: 16, hip: 24, kn: 26, an: 28, he: 30, to: 32 } };
 const GAIT_OPP = { L: 'R', R: 'L' }, GAIT_JP = { L: '左', R: '右' };
 function gFill(arr) {   // 読み取れなかったコマは、前後のコマから直線でつなぐ
@@ -3830,7 +3837,7 @@ async function runGait() {
   if (gaitBusy) { gaitStop = true; return; }
   if (!fileMode || !landmarker || rec || grfBusy) return;
   if (frozen) { notify('歩行：「再開」を押してから解析してください'); return; }
-  const view = { gaitSide: 'side', gaitFront: 'front', gaitTandem: 'tandem' }[subSel.value]; if (!view) return;
+  const view = { gaitSide: 'side', gaitFront: 'front' }[subSel.value]; if (!view) return;
   gaitBusy = true; gaitStop = false; setGaitUI(true); pauseVid(); pickPrev = null;
   const keepT = video.currentTime;
   try {
@@ -3984,9 +3991,6 @@ function gaitAnalyze(view, S, fps, n) {
       const fs = st.filter(s => s.t !== null && s.t > s.h);
       R.footSt = gMed(fs.map(s => { const m = Math.round((s.h + s.t) / 2); return footOut(m, thighAt(m)); }));
       R.footSw = gMed(fs.filter(s => s.next !== null).map(s => { const m = Math.round((s.h + s.t) / 2), th = thighAt(m), r = range(s.t, s.next, i => footOut(i, th)).filter(v => v !== null); return r.length ? Math.max(...r) : null; }));
-      if (view === 'tandem') {   // 継ぎ足歩行：着地した足の、反対の足からの横のずれ（骨盤の幅に対する比）
-        R.offs = ev[f].hs.map(i => Math.abs(S[J.an].x[i] - S[Jo.an].x[i]) / (Math.abs(S[23].x[i] - S[24].x[i]) || 1));
-      }
     }
     out.sides[f] = R;
   }
@@ -4022,7 +4026,7 @@ const GAIT_EXPL = {
 };
 const gF = (v, d = 1) => v === null || v === undefined || !isFinite(v) ? '—' : v.toFixed(d);
 function gaitItems() {
-  const S = gait.side, Fr = gait.front, T = gait.tandem, items = [];
+  const S = gait.side, Fr = gait.front, items = [];
   const need = (v) => `（${v}の動画で判定します）`;
   const per = (G, fn) => ['L', 'R'].map(f => G && G.sides[f] && G.sides[f].n ? fn(G.sides[f], f) : null);
   const join = (arr) => arr.filter(Boolean).join('／') || '左右とも、判定に必要な歩行の区切りが見つかりませんでした';
@@ -4086,9 +4090,7 @@ function gaitItems() {
   { let r = need('横から');
     if (S) r = S.strideLeg === null ? 'その場で歩いた動画（トレッドミルなど）では1歩の長さを測れないため、判定できません。床の上を横切って歩いた動画で判定します' : S.stepCV === null ? `着地が4歩以上入った、床の上を横切って歩く動画で判定します（今の動画：${S.stepN}歩）` :
       `1歩の長さのばらつき ${gF(S.stepCV)}％（${S.stepN}歩）→ ${S.stepCV > 11.5 ? '特徴あり（一歩ごとにばらつく）' : 'なし'}`;
-    if (T) { const offs = ['L', 'R'].flatMap(f => T.sides[f].offs || []);
-      r += `／参考：継ぎ足歩行 ${T.steps}歩・着地した足の横のずれ（骨盤の幅の何倍）平均 ${gF(gMean(offs), 2)}・最大 ${gF(offs.length ? Math.max(...offs) : null, 2)}`; }
-    items.push({ k: 'at', name: '失調性歩行', res: r, crit: '基準：1歩の長さのばらつき（変動係数）11.5％超（健康な人 5.5±2.0％〔Stolze 2002〕から標準偏差3つ分大きい値）。継ぎ足歩行（SARA）は参考として表示。歩数が少ないとばらつきは不確かになります' }); }
+    items.push({ k: 'at', name: '失調性歩行', res: r, crit: '基準：1歩の長さのばらつき（変動係数）11.5％超（健康な人 5.5±2.0％〔Stolze 2002〕から標準偏差3つ分大きい値）。歩数が少ないとばらつきは不確かになります' }); }
   items.forEach(it => it.expl = GAIT_EXPL[it.k]);
   return items;
 }
@@ -4098,9 +4100,9 @@ function gaitWrapCount(L, fs, panelW) {   // 保存画像で折り返したと�
     let line = ''; for (const ch of t) { if (c.measureText(line + ch).width > gw && line) { n++; line = '　' + ch; } else line += ch; } if (line) n++; });
   return n;
 }
-function gaitAny() { return !!(gait.side || gait.front || gait.tandem); }
+function gaitAny() { return !!(gait.side || gait.front); }
 function gaitSrcLines() {
-  return [['side', '横から'], ['front', '正面（後ろ）から'], ['tandem', '継ぎ足歩行']].map(([k, nm]) => { const g = gait[k];
+  return [['side', '横から'], ['front', '正面（後ろ）から']].map(([k, nm]) => { const g = gait[k];
     return g ? `${nm}：${g.file}（1秒${g.fps}コマ・着地 左${g.ev.L.hs.length}回／右${g.ev.R.hs.length}回・読み取れないコマ${g.miss}）${g.fpsNote ? '（' + g.fpsNote + '）' : ''}${k === 'side' && g.sides.L.vis !== null && g.sides.R.vis !== null ? `　奥側の脚（${g.sides.L.vis < g.sides.R.vis ? '左' : '右'}）は点が隠れやすく、精度が下がります` : ''}` : `${nm}：未解析`; });
 }
 const GAIT_NOTE = '1台のカメラの動画から点の位置で推定した値で、診断ではありません。正面の骨盤・体幹の角度は、2Dの動画での精度が研究でまちまちです。カメラは水平に固定してください。';
@@ -4156,7 +4158,7 @@ function gaitPlainLines() {   // 画面と保存画像の、わかりやすい�
   return L;
 }
 function renderGait() {
-  const box = document.getElementById('gaitBox'), show = modeSel.value === 'gait';
+  const box = document.getElementById('gaitBox'), show = modeSel.value === 'gait' && gaitAny();
   box.classList.toggle('hidden', !show); if (!show) return;
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const plain = gaitPlainLines().map(x => x.b ? `<div class="gr">${esc(x.t)}</div>` : x.s ? `<div class="note">${esc(x.t)}</div>` : `<div>${esc(x.t)}</div>`).join('');
@@ -4788,7 +4790,7 @@ document.getElementById('formBtn').onclick = () => { runForm(); };
 document.getElementById('trfStand').onclick = () => trfUse('stand');
 document.getElementById('trfFlex').onclick = () => trfUse('flex');
 document.getElementById('formClear').onclick = () => { if (formBusy) return; delete form[subSel.value]; renderForm(); if (frozen) makeShot(); };
-document.getElementById('gaitClear').onclick = () => { if (gaitBusy) return; gait.side = gait.front = gait.tandem = null; renderGait(); if (frozen) makeShot(); };
+document.getElementById('gaitClear').onclick = () => { if (gaitBusy) return; gait.side = gait.front = null; renderGait(); if (frozen) makeShot(); };
 
 // ===== 第44版：読み取りの崩れへの対策（A：止まっている場面は前後のコマの中央値、B：見えにくい点があれば拡大して読み直す） =====
 const KEY_PTS = [11, 12, 23, 24, 25, 26, 27, 28];
