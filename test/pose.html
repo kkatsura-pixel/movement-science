@@ -232,7 +232,7 @@
   main { padding:22px 20px 40px; }
   .controls { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center; }
   button, select { font-size:13px; padding:9px 10px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); font-family:inherit; }   /* 第61版：本体の選択と同じ大きさ */
-  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.primary { background:#5b6e4f; color:#fff; border-color:#5b6e4f; }   /* 第133版：項目選択と色を入れ替え（カメラ開始＝薄緑） */
   button.shoot { background:var(--warn); color:#fff; border-color:var(--warn); }
   .inlab { display:inline-flex; align-items:center; gap:6px; font-size:13px; }
   #spdBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
@@ -285,10 +285,10 @@
   .modeRow select { -webkit-appearance:none; appearance:none; padding:0 30px 0 10px; line-height:36px;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1 5l4-4 4 4M1 9l4 4 4-4' fill='none' stroke='%232b3326' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     background-repeat:no-repeat; background-position:right 10px center; background-size:10px 14px; }
-  #modeSel { background-color:#5b6e4f; color:#fff; font-weight:700; border-color:#5b6e4f;
+  #modeSel { background-color:var(--accent); color:#fff; font-weight:700; border-color:var(--accent);   /* 第133版：カメラ開始と色を入れ替え（項目選択＝濃緑） */
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1 5l4-4 4 4M1 9l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #modeSel option { color:#1d2a1a; background:#fff; font-weight:400; }
-  #subSel { border:2px solid #5b6e4f; }   /* 第82版：正面・横などの選択を縁取り */
+  #subSel { border:2px solid var(--accent); }   /* 第133版：縁取りを項目選択と同じ濃緑に */   /* 第82版：正面・横などの選択を縁取り */
   #modeGuide.intro, #modeGuide.mo { white-space:normal; text-align:left; background:#1E3713; border-radius:12px; padding:14px 20px; font-size:20px; font-weight:700; line-height:1.5; box-shadow:0 4px 18px rgba(0,0,0,.35); }   /* 第107版：最初の案内（濃い緑・白い太字、番号は白い丸） */
   #modeGuide .gst { display:flex; align-items:center; gap:12px; margin:4px 0; }
   #modeGuide .gst > span:last-child { word-break:keep-all; }   /* 第115版の後：言葉の途中で折り返さない */
@@ -440,6 +440,15 @@
 </header>
 <main>
   <!-- 第60版：上部の並び（1行目 カメラ・読み込み・画質／2行目 撮影・タイマー・保存・再開／3行目 表示の切り替え）。選べるものは1つのボタンで押すたびに切り替わる -->
+  <div class="modeRow" id="topRow">   <!-- 第133版：項目選択と、その中身を選ぶ欄を最上部に -->
+    <select id="modeSel" aria-label="測定の種類">
+      <!-- 第79版：自由測定はメニューから外した（どんな写真でも受け付けるため、腕がカメラに向く・関節が隠れる・前後の動きを正面から撮る場面の誤りを避けられない）。仕組みはページの中に残す -->
+      <option value="posture">3D解剖姿勢測定</option>
+      <option value="gait">歩行エラー解析</option>
+      <option value="motion">フリーモーション動作解析</option>   <!-- 第124版：フォームチェック（保留）を動作解析に置き換え（フォームチェックの仕組みはページの中に残す） -->
+    </select>
+    <select id="subSel" aria-label="測定" class="hidden"></select>
+  </div>
   <div class="controls">
     <button id="startBtn" class="primary">カメラ開始</button>
     <button id="flipBtn">カメラ切替</button>
@@ -473,14 +482,7 @@
     <button id="faceBtn" class="toggle hidden">顔測定：切</button>
     <button id="maxResetBtn" class="hidden">参考最大値をリセット</button>
   </div>
-  <div class="modeRow">
-    <select id="modeSel" aria-label="測定の種類">
-      <!-- 第79版：自由測定はメニューから外した（どんな写真でも受け付けるため、腕がカメラに向く・関節が隠れる・前後の動きを正面から撮る場面の誤りを避けられない）。仕組みはページの中に残す -->
-      <option value="posture">3D解剖姿勢測定</option>
-      <option value="gait">歩行エラー解析</option>
-      <option value="motion">フリーモーション動作解析</option>   <!-- 第124版：フォームチェック（保留）を動作解析に置き換え（フォームチェックの仕組みはページの中に残す） -->
-    </select>
-    <select id="subSel" aria-label="測定" class="hidden"></select>
+  <div class="modeRow" id="bodyRow">
     <label class="inlab" id="heightLab">身長 <span class="rqw"><input type="number" id="heightIn" inputmode="decimal" min="100" max="230" step="0.1" placeholder="未入力"><span class="reqb hidden" id="reqH">必須</span></span> cm</label>
     <label class="inlab" id="weightLab">体重 <input type="number" id="weightIn" inputmode="decimal" min="20" max="250" step="0.1" placeholder="未入力"> kg</label>
     <label class="inlab hidden" id="loadLab">おもり <input type="number" id="loadIn" inputmode="decimal" min="0" max="500" step="0.5" placeholder="0"> kg</label>
@@ -1646,8 +1648,9 @@ function bodyUiSync() {
   document.getElementById('weightLab').classList.toggle('hidden', m !== 'fp');
   document.getElementById('sexSel').classList.toggle('hidden', !needS);
   document.getElementById('maxResetBtn').classList.toggle('hidden', m !== 'rom');   /* 第124版の後：動作解析では出さない（押し直しで自動でリセットされるため） */
+  document.getElementById('bodyRow').classList.toggle('hidden', ['heightLab', 'weightLab', 'loadLab', 'sexSel'].every(id => document.getElementById(id).classList.contains('hidden')));   // 第133版：中身が空の行は消す（間隔を揃えるため）
 }
-function fpUiSync() { bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', modeSel.value === 'posture');   /* 第92版：姿勢測定は撮影だけ（読み込みのボタンを出さない。仕組みはページの中に残す） */ document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
+function fpUiSync() { bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', modeSel.value === 'posture');   /* 第92版：姿勢測定は撮影だけ（読み込みのボタンを出さない。仕組みはページの中に残す） */ document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('bodyRow').classList.toggle('hidden', ['heightLab', 'weightLab', 'loadLab', 'sexSel'].every(id => document.getElementById(id).classList.contains('hidden'))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
 modeSel.onchange = () => { if (modeSel.value === 'motion' && !numOn) document.getElementById('numBtn').click(); formChkSync();   /* 第124版：動作解析では関節に数値を出す */ trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); if (imgMode) imgAutoShoot(); frontPrepSoon(); };
 fillSub();   // 第81版：ページを開いたときにも、最初の測定（姿勢測定）の正面・横を入れる（第79版で自由測定を外した後、空のままで姿勢測定が記録されなかった）
 subSel.onchange = () => { postNext = false; trf = { stand: null, flex: null }; if (modeSel.value === 'posture') postViewChanged(); fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); };
