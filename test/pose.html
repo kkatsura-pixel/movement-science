@@ -1163,8 +1163,13 @@ function tiltLabel() {
   const ok = tiltRoll <= TILT_OK_ROLL && tiltPitch <= TILT_OK_PITCH;
   return { ok, text: `iPadの傾き　左右 ${Math.round(tiltRoll)}°・前後 ${Math.round(tiltPitch)}°${ok ? '　OK' : ''}` };
 }
+let gS = null, gT = 0;   // 第145版：傾きの値をならす（直前の約0.3〜0.5秒の平均。手の揺れや小さな振動で緑と赤を行き来しないように。許す傾きは変えない）
 function onMotion(e) {
-  const g = e.accelerationIncludingGravity; if (!g) return;
+  const g0 = e.accelerationIncludingGravity; if (!g0 || ![g0.x, g0.y, g0.z].every(v => typeof v === 'number')) return;
+  { const nt = performance.now(), dt = gS ? Math.min(nt - gT, 500) : 0; gT = nt;
+    if (!gS) gS = { x: g0.x, y: g0.y, z: g0.z };
+    else { const k = 1 - Math.exp(-dt / 200); gS.x += (g0.x - gS.x) * k; gS.y += (g0.y - gS.y) * k; gS.z += (g0.z - gS.z) * k; } }
+  const g = gS;
   const t = tiltFromGravity(g.x, g.y, g.z); if (!t) return;
   tiltRoll = t.roll; tiltPitch = t.pitch;
   { const sg = Math.abs(g.y) >= Math.abs(g.x) ? Math.sign(g.y) || 1 : 0;   // 第92版：傾きの丸を動かす向き（縦向きのときだけ。端末ごとの符号の違いは縦の軸の向きで打ち消す）
@@ -3201,13 +3206,34 @@ function capFitCheck() {   // 撮った直後：体が枠に合っているか�
   if (hx.length && Math.abs(hx.reduce((a, b) => a + b, 0) / hx.length - 0.5) > CAP_FIT.cx) return '体が画面の中央から外れています（人型の枠に体を合わせてください）';
   return '';
 }
+// 第145版：撮影した瞬間にシャッター音を鳴らす（カメラで撮るときだけ。消音のときも鳴るよう、音の種類を「再生」にする。端末によっては鳴らないことがある）
+let shutAC = null, shutBuf = null;
+function shutterPrep() {
+  try {
+    if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) {} }
+    if (!shutAC) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      shutAC = new AC(); const sr = shutAC.sampleRate, n = Math.round(sr * 0.16);
+      shutBuf = shutAC.createBuffer(1, n, sr); const d = shutBuf.getChannelData(0);
+      for (let i = 0; i < n; i++) { const t = i / sr, a = t < 0.03 ? Math.exp(-t / 0.006) : t >= 0.075 ? Math.exp(-(t - 0.075) / 0.012) * 0.8 : 0; d[i] = (Math.random() * 2 - 1) * a; }
+    }
+    if (shutAC.state === 'suspended') shutAC.resume();
+  } catch (e) {}
+}
+function shutterPlay() {
+  if (fileMode || imgMode || !stream) return;
+  try { if (!shutAC || !shutBuf) return; const s = shutAC.createBufferSource(), f = shutAC.createBiquadFilter(), gn = shutAC.createGain();
+    f.type = 'bandpass'; f.frequency.value = 2500; f.Q.value = 0.7; gn.gain.value = 0.9;
+    s.buffer = shutBuf; s.connect(f); f.connect(gn); gn.connect(shutAC.destination); s.start(); } catch (e) {}
+}
 shootBtn.onclick = () => {
   if (frozen) { resumeBtn.onclick(); return; }   // 第137版：撮影した後は「再開」として働く
   if (postNeedWho()) { notify('身長と性別を入力してください'); return; }   // 第107版：入るまで撮影しない
   if (!running || frozen || counting) return;
   if (capActive() && !capReady()) { capSync(); return; }   // 第92版
+  shutterPrep();
   const sec = parseInt(document.getElementById('timerSel').value, 10);
-  if (!sec) { freezeNow(); return; }
+  if (!sec) { shutterPlay(); freezeNow(); return; }
   let n = sec; countEl.textContent = n; countEl.classList.remove('hidden'); shootBtn.disabled = true;
   statusEl.textContent = `${sec}秒後に撮影します`;
   counting = setInterval(() => {
@@ -3215,7 +3241,7 @@ shootBtn.onclick = () => {
     if (n > 0) { countEl.textContent = n; return; }
     clearInterval(counting); counting = null; countEl.classList.add('hidden'); shootBtn.disabled = false;
     if (capActive() && !capReady()) { statusEl.textContent = capWhy() + '。撮影しませんでした'; recMsgHold = true; capSync(); return; }   // 第92版：数え終わったときに傾いていたら撮らない
-    freezeNow();
+    shutterPlay(); freezeNow();
   }, 1000);
 };
 saveBtn.onclick = async () => {
