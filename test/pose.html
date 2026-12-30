@@ -810,7 +810,7 @@ function freeGate(r, lm) {
 function computeAll(lm, w, h, minVis) { return motionFix(freeGate(computeAllRaw(lm, w, h, minVis), lm), lm, w, h, minVis); }
 // 第126版：動作解析では体の向きを判別し、その向きで正しく測れる値だけを出す
 // 向き：肩幅÷胴の長さ（画素で）。0.5以上＝正面、0.3以下＝横、その間＝斜め
-let motionFacingNow = null;
+let motionFacingNow = null, recFacing = null;   // 第146版：録画中は表の行を録り始めの向きのままにする
 function motionFacing(lm, w, h) {
   if (!lm || ![11, 12, 23, 24].every(i => lm[i])) return null;
   const ok = (i) => lm[i].visibility >= MIN_VIS;
@@ -1404,9 +1404,9 @@ function modeRows(md, side, res, hr, f) {
   const bMax = projStats(statBody, 'max'), bMin = projStats(statBody, 'min');
   const hMax = projStats(statHand, 'max'), fMax = projStats(statFace, 'max'), fMin = projStats(statFace, 'min');
   let items = md.items.slice();
-  if (md === MOTION_DEF.motion) items = items.filter(([k]) => !(k === 'ankle' && motionFacingNow !== 'side') && !(k === 'kneeVV' && motionFacingNow !== 'front'))   // 第126版：その向きで測れない行は出さない
+  if (md === MOTION_DEF.motion) { const mfN = recFacing || motionFacingNow; items = items.filter(([k]) => !(k === 'ankle' && mfN !== 'side') && !(k === 'kneeVV' && mfN !== 'front'))   // 第126版：その向きで測れない行は出さない
     .flatMap(it => it[0] === 'kneeVV' ? [['kneeVV', '膝の内外反 左（＋内／−外）', 'sideL'], ['kneeVV', '膝の内外反 右（＋内／−外）', 'sideR']]
-      : motionFacingNow === 'front' && MOTION_LR.includes(it[0]) ? [[it[0], it[1] + ' 左', 'sideL'], [it[0], it[1] + ' 右', 'sideR']] : [it]);   // 第126版：膝の内外反は左右両方。正面では肩・肘・股関節・膝も左右両方   // 第95版：膝の内外反の、体の回りによる止め方をやめた（真正面に立っていても回りの推定が15°を超えて隠れていたため）   // 第86版：膝の内外反は真正面（肩の線・骨盤の線の回りが15°以内）のときだけ出す
+      : mfN === 'front' && MOTION_LR.includes(it[0]) ? [[it[0], it[1] + ' 左', 'sideL'], [it[0], it[1] + ' 右', 'sideR']] : [it]); }   // 第126版：膝の内外反は左右両方。正面では肩・肘・股関節・膝も左右両方   // 第95版：膝の内外反の、体の回りによる止め方をやめた（真正面に立っていても回りの推定が15°を超えて隠れていたため）   // 第86版：膝の内外反は真正面（肩の線・骨盤の線の回りが15°以内）のときだけ出す
   if (comOn && !Object.values(ROM_DEF).includes(md)) {   // 第19版：重心（入のとき。ROM以外の、向きが決まっている測定）
     if (md.facing === 'side' && md !== MODE_DEF.side) items.push(['comAP', md === MODE_DEF.side ? '重心の前後の位置' : '重心の前後の位置（かかと0％〜つま先100％）', 'vis']);   // 第99版：姿勢測定の横は書き添えを消した
     if (md.facing === 'front' && md !== MODE_DEF.front) items.push(['comML', md === MODE_DEF.front ? '重心の左右の位置' : '重心の左右の位置（両くるぶしの真ん中0、くるぶしの上で±100％、＋右）', 'one']);   // 第95版：姿勢測定の正面は言葉で出すので書き添えを消した   // 第98版：姿勢測定の正面では表に出さない（足を閉じ気味に立つとほとんど「—」になるため。重心の印は写真の上に出す）
@@ -2667,7 +2667,10 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   const gOn = mgActive() && (mgData.size > 0 || !!reuse), gTop = fs * 0.5, gW = panelW - fs;   // 第130版：角度の推移（録画中は最初から枠を出して形を変えない）
   const gH = gOn ? mgBlock(document.createElement('canvas').getContext('2d'), 0, 0, gW, fs, false) : gBoxH, gGap = gOn || gBoxH ? Math.round(fs * 2.8 * 0.92) : 0, gOff = gOn || gBoxH ? gH + gGap : 0;   // 表との間は姿勢測定と同じ（帯の高さの約0.9倍）
   // 第130版：録画では、表が一番長くなる場合（正面の11行、どの行にも参考の2行）の高さを最初から取っておく（途中で行が増えても下が切れないように）
-  const recH = C ? Math.ceil(fs * 1.6 + gOff + fs * 2.8 + fs * 0.4 + 11 * (lh + fs * 1.5 + fs * 0.3) + fs * 0.8 + notes.length * 2 * fs * 0.9 + fs) : 0;
+  const recCap = (ri) => { if (modeSel.value !== 'motion') return 0; const kk = motionRowKeys && motionRowKeys[ri] ? motionRowKeys[ri][0] : ''; return (SIGNED.has(kk) || kk === 'kneeVV') && kk !== 'comAP' ? 2 : 1; };   // 第146版：その行につく参考値の行数（符号つきは最大と最小の2行）
+  const recNoteN = C ? (() => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(fs * 0.62); return notes.reduce((a, t) => a + noteWrap(cc, t, panelW - fs * 2).length, 0); })() : 0;
+  const recFull = modeSel.value === 'motion' && !recFacing;   // 録り始めに人の向きが読めていないときは、前と同じく一番長い場合の高さを取る（途中で行が増えても切れないように）
+  const recH = !C ? 0 : recFull ? Math.ceil(fs * 1.6 + gOff + fs * 2.8 + fs * 0.4 + 11 * (lh + fs * 1.5 + fs * 0.3) + fs * 0.8 + notes.length * 2 * fs * 0.9 + fs) : Math.ceil(Math.max(HB + Hp, fs * 1.6 + gOff + fs * 2.8 + fs * 0.4 + rows.reduce((a, r, ri) => a + lh + fs * 0.75 * recCap(ri) + fs * 0.3, 0) + fs * 0.8 + recNoteN * fs * 0.9 + fs));   // 第146版：一番長い場合ではなく、録り始めの表の実際の行数で取る（下に余白を作らない）
   const oW = leftW + panelW, oH = Math.ceil(Math.max(HB + Hp, recH, gOff + fs * 3 + rows.length * lh * 2.2 + notes.length * fs * 1.2 + fs * 8));
   let out = C && C.out; if (!out || out.width !== oW || out.height < oH) { out = document.createElement('canvas'); out.width = oW; out.height = oH; if (C) C.out = out; }
   const c = out.getContext('2d'); if (c) c.setTransform(1, 0, 0, 1, 0, 0); if (!c) throw new Error('画面の絵を作れませんでした（メモリ不足の可能性）');
@@ -5371,7 +5374,9 @@ async function startRec() {
   if (cam) mgClear();   // 第135版：カメラの録画では、グラフを録画の始まりから描く
   const s = stamp(), type = recType();
   // 第24版：録る高さは、実際に描いた高さ＋少しの余白まで（下の空白は録らない）。縦横とも最大1920（大きすぎるとiPadで録画の中身が空になるため）
-  const first = composeImage(s.text, null, true), srcH = Math.min(first.height, (first.usedH || first.height) + Math.round(first.height * 0.02));
+  recFacing = modeSel.value === 'motion' ? motionFacingNow : null;   // 第146版：録画中は表の行を切り替えない
+  const mvRec = ['motion', 'gait'].includes(modeSel.value);
+  const first = composeImage(s.text, null, true), srcH = Math.min(first.height, (first.usedH || first.height) + (mvRec ? 0 : Math.round(first.height * 0.02)));   // 第146版：動作解析・歩行は出典の下で終える
   const scale = Math.min(1, 1920 / first.width, 1920 / srcH);
   const cv = document.createElement('canvas');
   cv.width = Math.round(first.width * scale / 2) * 2; cv.height = Math.round(srcH * scale / 2) * 2;
@@ -5379,7 +5384,7 @@ async function startRec() {
   ctx2.fillStyle = '#f4f2ec'; ctx2.fillRect(0, 0, cv.width, cv.height); ctx2.drawImage(first, 0, 0, first.width, srcH, 0, 0, first.width * scale, srcH * scale);
   let mr; const recStream = gaitCam ? stream : cv.captureStream(30);
   try { mr = new MediaRecorder(recStream, type ? { mimeType: type, videoBitsPerSecond: 8000000 } : { videoBitsPerSecond: 8000000 }); }
-  catch (e) { if (!gaitCam) recStream.getTracks().forEach(t => t.stop()); statusEl.textContent = '録画を始められませんでした：' + (e && e.message ? e.message : e); return; }
+  catch (e) { recFacing = null; if (!gaitCam) recStream.getTracks().forEach(t => t.stop()); statusEl.textContent = '録画を始められませんでした：' + (e && e.message ? e.message : e); return; }
   const chunks = [], t0 = cam ? performance.now() / 1000 : video.currentTime; let tEnd = t0;
   mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   mr.onstop = () => {
@@ -5405,7 +5410,7 @@ async function startRec() {
 }
 function stopRec() {
   if (!rec) return;
-  const r = rec; rec = null;
+  const r = rec; rec = null; recFacing = null;
   if (r.cam) r.setEnd(performance.now() / 1000); else { pauseVid(); r.setEnd(video.currentTime); }
   statusEl.textContent = '録画を仕上げています…'; recMsgHold = true;
   try { r.mr.requestData(); } catch (e) {}
