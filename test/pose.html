@@ -1450,6 +1450,10 @@ function modeRows(md, side, res, hr, f) {
         const W = { kyph: ['丸まり', '反り'], lord: ['反り', '丸まり'], sac: ['前傾', '後傾'] }[k];
         const bv = br && isNum(br[k]) ? Math.round(br[k]) : null;
         const sx = document.getElementById('sexSel').value;
+        const lm2 = k === 'lord' ? lordMode(backPts, br, sx) : 'meas';
+        if (lm2 === 'avg') return [label, ['ズレなし'], [''], '', { n: 3, idx: 1, lab: '' }];   // 第144版：服で隠れていて仙骨がふつう＝平均（数字なし）
+        if (lm2 === 'hi') return [label, ['反り'], [''], '', { n: 3, idx: 0, lab: chLab(0, 3, '') }];
+        if (lm2 === 'lo') return [label, ['小さい'], [''], '', { n: 3, idx: 2, lab: chLab(2, 3, '') }];   // 案a   // 第144版：服で隠れていて仙骨が前傾＝反り（数字なし）
         if (bv !== null && (sx === 'm' || sx === 'f')) {   /* 第106版：チャート3マス。普通の範囲（Ludwig ら 2024）＝真ん中。左＝前弯・前傾の向き、右＝後弯・後傾の向き */
           const [lo, hi] = PT_RANGE[k][sx], ix = k === 'kyph' ? (bv < lo ? 0 : bv > hi ? 2 : 1) : (bv > hi ? 0 : bv < lo ? 2 : 1);
           const num = (bv < 0 ? '−' : '') + Math.abs(bv) + '°' + (k === 'kyph' && br.kyphEst ? '（推定）' : '');
@@ -1855,10 +1859,31 @@ function autoBackPointsAxis(mask, lm, side, w, h) {
 // ===== 第18版：ケンダルの5つの姿勢タイプの判定（静的姿勢（横）で撮影したとき） =====
 // 区切り（当ページの基準）：猫背 37〜55°（若い大人124人の平均46±9°）、腰の反り 男性25〜41°・女性35〜54°（同、男性33±8°・女性44±10°）、
 // 仙骨の傾き 男性7〜18°・女性8〜17°（Ludwig ら 2024 の平均±標準偏差）、頭蓋脊椎角 50°未満で頭が前、膝 −5°以下で伸びすぎ（反張膝の定義）
-const PT_RANGE = { kyph: { m: [37, 55], f: [37, 55] }, lord: { m: [25, 41], f: [35, 54] }, sac: { m: [7, 18], f: [8, 17] } };
+const PT_RANGE = { kyph: { m: [37, 55], f: [37, 55] }, lord: { m: [6, 22], f: [16, 35] }, sac: { m: [7, 18], f: [8, 17] } };   // 第144版：腰の反りは D'Amico ら 2017 の幅のまま、このアプリの測り方の低め分（約19°、目で確かめた11人から）だけずらす
 // 第59版（L-1）：腰の反りが普通より小さい（0°以上）ときは、服が腰のくぼみに橋をかけて浅く出ている可能性があるため、「小さい」として判定に使わない
 // （出っ張り＝胸の丸み・腰の丸まりは服を着ていても輪郭に出る。反りが大きい・丸まっている値はそのまま使う）
-function lordCloth(lord, sex) { if (!isNum(lord) || !sex) return false; const r = Math.round(lord); return r >= 0 && r < PT_RANGE.lord[sex][0]; }
+function lordHidden(bp) {   // 第144版：腰のあたりの背中の線がほぼまっすぐ（服が腰のくぼみの上を渡っている）か。35人で：直線からのずれ 2.0% 未満、またはくぼみの向き（背中側へ凸の逆）に曲がっていない＝隠れている
+  if (!bp || !bp.prof || bp.ax || !bp.pts || bp.pts.length < 4) return false;
+  const [C7, T12, , S] = bp.pts, L = Math.hypot(S.x - C7.x, S.y - C7.y); if (!(L > 10)) return false;
+  const y0 = Math.round(T12.y - 0.15 * L), y1 = Math.round(S.y + 0.25 * L), Y = [], X = [];
+  for (let y = y0; y <= y1; y++) { const x = profX(bp, y); if (x !== null) { Y.push(y / L); X.push(x * bp.back / L); } }
+  if (Y.length < 10) return false;
+  const fit = (deg) => { const n = deg + 1, A = Array.from({ length: n }, () => Array(n + 1).fill(0));
+    for (let i = 0; i < Y.length; i++) { const p = Array.from({ length: n }, (_, j) => Y[i] ** j); for (let r = 0; r < n; r++) { for (let c2 = 0; c2 < n; c2++) A[r][c2] += p[r] * p[c2]; A[r][n] += p[r] * X[i]; } }
+    for (let c2 = 0; c2 < n; c2++) { let m = c2; for (let r = c2 + 1; r < n; r++) if (Math.abs(A[r][c2]) > Math.abs(A[m][c2])) m = r; [A[c2], A[m]] = [A[m], A[c2]]; for (let r = 0; r < n; r++) if (r !== c2) { const f = A[r][c2] / A[c2][c2]; for (let k = c2; k <= n; k++) A[r][k] -= f * A[c2][k]; } }
+    return A.map((r, i) => r[n] / r[i]); };
+  const l = fit(1), q = fit(2);
+  const rms = Math.sqrt(Y.reduce((a, y, i) => a + (X[i] - l[0] - l[1] * y) ** 2, 0) / Y.length) * 100;
+  return !(rms >= 2.0 && q[2] > 0.03);
+}
+function lordMode(bp, ba, sex) {   // 第144版：'meas'＝測った値／'avg'＝服で隠れていて仙骨がふつう→平均（ズレなし、数字なし）／'hi'＝服で隠れていて仙骨が前傾→反り（数字なし）
+  if (!ba || !isNum(ba.lord) || !(sex === 'm' || sex === 'f') || !lordHidden(bp)) return 'meas';
+  if (Math.round(ba.lord) < 0 || !isNum(ba.sac)) return 'meas';   // 丸まりは服の上からも輪郭に出る
+  const [lo, hi] = PT_RANGE.sac[sex], sc = Math.round(ba.sac);
+  if (sc < lo) return Math.round(ba.lord) > PT_RANGE.lord[sex][1] ? 'lo' : 'meas';   // 案a：仙骨が後傾なのに反りが大きく出たら、服の影響とみなし「小さい」（数字なし）
+  return sc > hi ? 'hi' : 'avg';   // 仙骨が後傾なら腰椎は平ら・丸まり（運動連鎖）＝測った値
+}
+function lordCloth(lord, sex) { return false; }   // 第144版：lordMode に置き換え（使わない）
 function classifyPosture() {
   if (pv() !== 'side' || !backPts || backPts.ax) return null;
   const sex = document.getElementById('sexSel').value;
@@ -1877,8 +1902,8 @@ function classifyPosture() {
   if ([ec, sc, hc, kc].some(x => x === null)) miss.push('cm');
   if (miss.length) return { type: '—', reasons: ['測れていない項目があります（' + miss.map(k => ({ kyph: '猫背', lord: '腰の反り', sac: '仙骨の傾き', cm: '耳・肩・股関節・膝の前後のずれ' })[k]).join('・') + '）'], notes };   // 第99版：判定できないときは正面と同じ「—」（理由の文は出さない）
   const lv = (k) => { const [lo, hi] = PT_RANGE[k][sex]; return v[k] > hi ? 'hi' : v[k] < lo ? 'lo' : 'n'; };
-  const lc = lordCloth(ba && ba.lord, sex), K = lv('kyph'), L = lc ? 'n' : lv('lord'), Sc = lv('sac');
-  const txt = (k, label) => { const [lo, hi] = PT_RANGE[k][sex], st = k === 'lord' && lc ? 'n' : lv(k); return `${label} ${v[k]}°${k === 'lord' && lc ? '（服の上から）' : ''}（普通 ${lo}〜${hi}°）${st === 'hi' ? '↑' : st === 'lo' ? '↓' : ''}`; };
+  const lmd = lordMode(backPts, ba, sex), lc = false, K = lv('kyph'), L = lmd === 'avg' ? 'n' : lmd === 'hi' ? 'hi' : lmd === 'lo' ? 'lo' : lv('lord'), Sc = lv('sac');   // 第144版
+  const txt = (k, label) => { if (k === 'lord' && lmd !== 'meas') return `${label}：${lmd === 'hi' ? '反り' : lmd === 'lo' ? '小さい' : 'ズレなし'}（服で腰の形が隠れているため、仙骨の傾きから判断）`; const [lo, hi] = PT_RANGE[k][sex], st = k === 'lord' && lc ? 'n' : lv(k); return `${label} ${v[k]}°${k === 'lord' && lc ? '（服の上から）' : ''}（普通 ${lo}〜${hi}°）${st === 'hi' ? '↑' : st === 'lo' ? '↓' : ''}`; };
   const base = [txt('kyph', '猫背') + (ba && ba.kyphEst ? '（首の後ろが隠れているため、首の付け根の位置を体の点から推定した値）' : ''), txt('lord', '腰の反り'), txt('sac', '仙骨')];
   // 第57版：猫背がマイナス（胸が反っている）は、ふつうの大人ではまずないので、背中の点のずれとしてタイプを出さない
   if (v.kyph < 0) return { type: '—', reasons: [`猫背が ${v.kyph}°で、ふつうはあり得ない値のため、背中の線を正しく読めていない可能性があります。首の後ろが髪や襟で隠れていると、背中の線を読めません。髪をまとめて、首の後ろが見える服で撮り直してください`], notes };
@@ -1887,21 +1912,22 @@ function classifyPosture() {
   // 第90版：スウェイバック＝骨盤そのものが前に移動し、膝も前に出る（反り腰とは別）。骨盤（股関節）が肩より1.5cm以上前、かつ膝が「前小」以上（2.25cm以上）、かつ腰の反りが大きくない。
   //         スウェイの角度（C7・大転子・外くるぶし）での判定はやめた（C7 の位置で変わり、膝が前に出ていない人もスウェイバックになるため）
   const HS_CUT = 1.5, hs = Math.round((hc - sc) * 10) / 10;
-  const swayCond = hs >= HS_CUT && kc >= BOX_TH.knCm[0] && L !== 'hi';
+  const swayPos = hs >= HS_CUT && kc >= BOX_TH.knCm[0], swayCond = swayPos && L !== 'hi';   // 第144版：骨盤と膝が前で腰の反りが大きいときは「スウェイバック・前弯」
   const swayTxt = `骨盤が肩より ${hs > 0 ? '+' : ''}${hs.toFixed(1)}cm 前・膝 ${kc > 0 ? '+' : ''}${kc.toFixed(1)}cm（スウェイバックの目安：骨盤が肩より${HS_CUT}cm以上前、かつ膝が${BOX_TH.knCm[0]}cm以上前）`;
   const headF = ec >= BOX_TH.earCm[1];   // 第90版：頭部前方＝耳の前後のずれが「前大」
   const headTxt = `耳の前後のずれ ${ec > 0 ? '+' : ''}${ec.toFixed(1)}cm（頭部前方の目安：${BOX_TH.earCm[1]}cm以上）`;
   let type;
   if (swayCond) type = 'スウェイバック';
+  else if (swayPos && L === 'hi') type = 'スウェイバック・前弯';
   else if (K === 'hi' && L === 'hi') type = '後弯前弯';
   else if (L === 'hi' && Sc === 'hi' && K === 'n') type = '前弯';
   else if (L === 'lo' && Sc !== 'hi') type = '平背';
   else if (K === 'n' && L === 'n' && Sc === 'n' && !swayCond) type = '理想';
   else type = 'アライメント不良';   // 第100版：ずれはあるがケンダルの型に当てはまらないとき（前は「どのタイプにも当てはまらない」）
-  const kendall = type;
+  const kendall = type === 'スウェイバック・前弯' ? 'スウェイバック' : type;   // 第144版：3Dの筋肉の色はスウェイバックのもの
   if (headF) type = type === '理想' ? '頭部前方姿勢' : type + '・頭部前方';   // 第90版：頭が前に出ていれば「理想」にしない。第101版の後：つなぎは正面と同じ「・」（＋は総合判定で正面と横をつなぐときだけ）
   if (type === '理想') type = 'ノーマル';   // 第99版：画面・保存画像の言葉は「ノーマル」（正面と同じ）。判定の中の名前（kendall）は「理想」のまま
-  const reasons = base.concat([swayTxt + (swayCond ? '↑' : ''), headTxt + (headF ? '↑' : '')]);
+  const reasons = base.concat([swayTxt + (swayPos ? '↑' : ''), headTxt + (headF ? '↑' : '')]);
   return { type, kendall, headF, reasons, notes };   // 第96版：headF（頭部前方）を3Dの筋肉に使う
 }
 // C7を使う3項目（Hazar 2015）：頭蓋脊椎角・体幹の角度・スウェイの角度
@@ -2054,7 +2080,7 @@ function drawBack(c, bp, w, h, mirror) {
   const nv = bp.ax ? bp.ax.n : { x: bp.back, y: 0 }, ox = r * 4.5 * nv.x, oy = r * 4.5 * nv.y;   // 角度の数字は、点の背中側に出す
   const [p1, p2, p3] = bp.pts;
   if (ba && isNum(ba.kyph)) drawLabel(c, '猫背 ' + fmt(ba.kyph, true, '°') + (ba.kyphEst ? '（推定）' : ''), (p1.x + p2.x) / 2 + ox, (p1.y + p2.y) / 2 + oy, fs, mirror, 'rgba(160,20,90,.85)');
-  if (ba && isNum(ba.lord)) drawLabel(c, (ba.lord < -0.5 ? '丸まり ' : '反り ') + fmt(ba.lord, true, '°'), (p2.x + p3.x) / 2 + ox, (p2.y + p3.y) / 2 + oy, fs, mirror, 'rgba(160,20,90,.85)');
+  if (ba && isNum(ba.lord) && lordMode(bp, ba, document.getElementById('sexSel').value) === 'meas') drawLabel(c, (ba.lord < -0.5 ? '丸まり ' : '反り ') + fmt(ba.lord, true, '°'), (p2.x + p3.x) / 2 + ox, (p2.y + p3.y) / 2 + oy, fs, mirror, 'rgba(160,20,90,.85)');
   const p4 = bp.pts[3];
   if (p4 && ba && isNum(ba.sac)) drawLabel(c, '仙骨 ' + fmt(ba.sac, true, '°'), p4.x + ox * 0.8 + (bp.ax ? bp.ax.a.x : 0) * r * 1.5, p4.y + oy * 0.8 + (bp.ax ? bp.ax.a.y : 1) * r * 1.5, fs, mirror, 'rgba(120,90,0,.9)');
 }
@@ -2601,7 +2627,7 @@ function noteLines() {
   if (modeSel.value === 'posture' && pv() === 'side') t.push('前後のズレの基準線：Haas ら 2016');   /* 第112版の後：外くるぶしの2cm前の線 */
   if (modeSel.value === 'posture' && pv() === 'front') t.push('膝の内外反の区切り：Bellemans ら 2012');   /* 第112版の後：0±3°（健康な若い大人の立位レントゲン） */
   if (pv() === 'side' && backPts && !backPts.ax) {
-    t.push('姿勢タイプ：Kendall の分類／区切り：D\'Amico ら 2017、Ludwig ら 2024');   /* 第112版の後：猫背・腰の反りの普通の範囲（D\'Amico ら 2017）も記載 */   // 第100版：Shin & Yoo 2024（スウェイの角度）は第90版から判定に使っていないので外した
+    t.push('姿勢タイプ：Kendall の分類／区切り：D\'Amico ら 2017、Ludwig ら 2024／腰椎と仙骨の連動：Roussouly ら 2005');   /* 第144版：服で腰が隠れているときの腰の反りの判断に使用 */   /* 第112版の後：猫背・腰の反りの普通の範囲（D\'Amico ら 2017）も記載 */   // 第100版：Shin & Yoo 2024（スウェイの角度）は第90版から判定に使っていないので外した
   }
   return t;
 }
@@ -4472,7 +4498,8 @@ function b3SidePose(X) {   // 静的姿勢（横）：体の点（＋撮影後�
   D.TRK = seg(S.hip, S.sh, 'hip' + sR, 'shoulder' + sR);   // 第82版：上半身（股関節〜肩）の向き
   D.PEL = ba && isNum(ba.sac) ? ba.sac - mid('sac') : 0;
   const bad = ba && isNum(ba.kyph) && ba.kyph < 0;   // 第58版：猫背がマイナス（あり得ない値）＝背中の点のずれ。背骨は平均の形のままにする
-  D.lumb = ba && !bad && isNum(ba.lord) && !lordCloth(ba.lord, document.getElementById('sexSel').value) ? ba.lord - 22 : 0;   /* 第104版の後：3Dの人体（BodyParts3D）の腰の反りを、写真と同じ測り方（L5の点の傾き）で測った値 約22°との差だけ曲げる（平均の値ではずれていた） */   // 第59版（L-1）：「服の上から」のときは腰を平均の形のまま
+  const lmd3 = lordMode(backPts, ba, document.getElementById('sexSel').value);   // 第144版
+  D.lumb = ba && !bad && isNum(ba.lord) && lmd3 === 'meas' ? ba.lord - 22 : 0;   /* 第104版の後：3Dの人体（BodyParts3D）の腰の反りを、写真と同じ測り方（L5の点の傾き）で測った値 約22°との差だけ曲げる（平均の値ではずれていた） */   // 第59版（L-1）：「服の上から」のときは腰を平均の形のまま
   D.thor = ba && !bad && isNum(ba.kyph) ? ba.kyph - 34 : 0;   /* 第104版の後：3Dの人体の猫背を同じ測り方で測った値 約34°との差だけ曲げる */
   const ear = g(side === 'L' ? 7 : 8);
   if (ba && !bad) { const c7 = backPts.pts[0]; D.neck = ear ? b3Wrap(b3Phi(c7, ear, dir) - b3PhiM(V('C7sp'), V('ear'))) : null; }
