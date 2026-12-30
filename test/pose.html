@@ -254,6 +254,7 @@
   #gaitText { font-size:14px; line-height:1.6; font-variant-numeric: tabular-nums; }
   #gaitText .gi { margin:8px 0; padding-top:6px; border-top:1px solid var(--line); }
   #gaitText .gr { font-weight:700; }
+  #gaitText .gg { margin-top:10px; }   /* 第148版：まとまりの間 */
   #pitchBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
   #pitchBox .spdRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
   #pitchBox select, #pitchBox button { font-size:13px; padding:9px 10px; }
@@ -2669,14 +2670,16 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   const gt = modeSel.value === 'gait', notes = (gt ? [NOTE0] : [MOTION_NOTE, NOTE0]).concat(noteLines());   // 第140版：歩行も同じ作り（注釈は画面と同じ）
   const gL = gt ? gaitImgLines() : [], gLs = (o) => o.b ? fs : o.s ? fs * 0.62 : fs * 0.8, gLh = (o) => o.b ? lh : o.s ? fs * 0.9 : fs * 1.2;   // 第140版：歩行の結果（画面の「歩行エラー解析の結果」と同じ）
   const gTxtW = panelW - fs * 2, gWrap = (o) => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(gLs(o), !!o.b); return noteWrap(cc, o.t, gTxtW); };
-  const gBoxH = gL.length ? Math.ceil(fs * 2.8 + fs * 0.9 + gL.reduce((a, o) => a + gWrap(o).length * gLh(o), 0) + fs * 0.6) : 0;
+  const gGapH = fs * 0.6, gBoxH = gL.length ? Math.ceil(fs * 2.8 + fs * 0.9 + gL.reduce((a, o, i) => a + gWrap(o).length * gLh(o) + (gaitGap(gL, i) ? gGapH : 0), 0) + fs * 0.6) : 0;   // 第148版：まとまりの間を空ける
   // 左上の白い部分：「動作解析」と日時（姿勢測定の「総合判定」の位置）
   const iy0 = Math.max(h1B + fs * 1.0, headMin), iRes = iy0 + fs * 1.2 + fs * 1.7, iEnd = iRes + fs * 0.7 + fs * 0.8, HB = Math.ceil(iEnd + fs * 1.2);
   const gOn = mgActive() && (mgData.size > 0 || !!reuse), gTop = fs * 0.5, gW = panelW - fs;   // 第130版：角度の推移（録画中は最初から枠を出して形を変えない）
   const gH = gOn ? mgBlock(document.createElement('canvas').getContext('2d'), 0, 0, gW, fs, false) : gBoxH, gGap = gOn || gBoxH ? Math.round(fs * 2.8 * 0.92) : 0, gOff = gOn || gBoxH ? gH + gGap : 0;   // 表との間は姿勢測定と同じ（帯の高さの約0.9倍）
   // 第130版：録画では、表が一番長くなる場合（正面の11行、どの行にも参考の2行）の高さを最初から取っておく（途中で行が増えても下が切れないように）
+  const nWrap = (cc, t) => { const tk = String(t).split('、').map((x, k, a) => k < a.length - 1 ? x + '、' : x), W = panelW - fs * 2, out = []; let line = '';   // 第148版：出典は「、」で区切ったかたまりごとに折り返す（名前の途中で切らない）
+    tk.forEach(x => { if (line && cc.measureText(line + x).width > W) { out.push(line); line = ''; } if (!line && cc.measureText(x).width > W) noteWrap(cc, x, W).forEach((u, j, A) => { if (j < A.length - 1) out.push(u); else line = u; }); else line += x; }); if (line) out.push(line); return out; };
   const recCap = (ri) => { if (modeSel.value !== 'motion') return 0; const kk = motionRowKeys && motionRowKeys[ri] ? motionRowKeys[ri][0] : ''; return (SIGNED.has(kk) || kk === 'kneeVV') && kk !== 'comAP' ? 2 : 1; };   // 第146版：その行につく参考値の行数（符号つきは最大と最小の2行）
-  const recNoteN = C ? (() => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(fs * 0.62); return notes.reduce((a, t) => a + noteWrap(cc, t, panelW - fs * 2).length, 0); })() : 0;
+  const recNoteN = C ? (() => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(fs * 0.62); return notes.reduce((a, t) => a + nWrap(cc, t).length, 0); })() : 0;
   const recFull = modeSel.value === 'motion' && !recFacing;   // 録り始めに人の向きが読めていないときは、前と同じく一番長い場合の高さを取る（途中で行が増えても切れないように）
   const recH = !C ? 0 : recFull ? Math.ceil(fs * 1.6 + gOff + fs * 2.8 + fs * 0.4 + 11 * (lh + fs * 1.5 + fs * 0.3) + fs * 0.8 + notes.length * 2 * fs * 0.9 + fs) : Math.ceil(Math.max(HB + Hp, fs * 1.6 + gOff + fs * 2.8 + fs * 0.4 + rows.reduce((a, r, ri) => a + lh + fs * 0.75 * recCap(ri) + fs * 0.3, 0) + fs * 0.8 + recNoteN * fs * 0.9 + fs));   // 第146版：一番長い場合ではなく、録り始めの表の実際の行数で取る（下に余白を作らない）
   const oW = leftW + panelW, oH = Math.ceil(Math.max(HB + Hp, recH, gOff + fs * 3 + rows.length * lh * 2.2 + notes.length * fs * 1.2 + fs * 8));
@@ -2695,7 +2698,7 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
     const bx = leftW + fs * 0.5; c.fillStyle = '#ffffff'; c.fillRect(bx, gTop, gW, gBoxH); c.fillStyle = '#5b6e4f'; c.fillRect(bx, gTop, gW, fs * 2.8);
     c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('歩行エラー解析の結果', leftW + fs, gTop + fs * 1.4); c.textBaseline = 'alphabetic';
     let gy = gTop + fs * 2.8 + fs * 0.9 + fs * 0.4;
-    gL.forEach(o => { c.font = F(gLs(o), !!o.b); c.fillStyle = o.s ? '#5b6658' : '#1d2a1a'; gWrap(o).forEach(u => { c.fillText(u, leftW + fs, gy); gy += gLh(o); }); });
+    gL.forEach((o, i) => { if (gaitGap(gL, i)) gy += gGapH; c.font = F(gLs(o), !!o.b); c.fillStyle = o.s ? '#5b6658' : '#1d2a1a'; gWrap(o).forEach(u => { c.fillText(u, leftW + fs, gy); gy += gLh(o); }); });
   }
   const x0 = leftW + fs, cv = leftW + panelW - fs * 1.5, bh = fs * 2.8;
   let y = fs * 1.6 + gOff;
@@ -2715,7 +2718,7 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   });
   // 注釈と出典（表の下）
   y += fs * 0.8; c.textAlign = 'left'; c.font = F(fs * 0.62); c.fillStyle = '#5b6658';
-  notes.forEach(t => noteWrap(c, t, panelW - fs * 2).forEach(u => { c.fillText(u, x0, y); y += fs * 0.9; }));
+  notes.forEach(t => nWrap(c, t).forEach(u => { c.fillText(u, x0, y); y += fs * 0.9; }));
   const H = Math.ceil(Math.max(HB + Hp, y + fs));
   c.fillStyle = '#f4f2ec'; c.fillRect(0, HB + Hp, leftW, out.height - HB - Hp);   // 第130版：映像の下に空きができたら、右側と同じ背景色（録画の下の余白も）
   if (C) { out.usedH = Math.max(H, recH); return out; }   // 録画中：作った絵をそのまま使う（下は録る高さで切る）
@@ -4236,18 +4239,19 @@ function gaitPlainLines() {   // 画面と保存画像の、わかりやすい�
     L.push({ t: `当てはまる歩き方：${hits.length}つ`, b: 1 });
     hits.forEach((h, i) => { L.push({ t: `${i + 1}. ${h.name}`, b: 1 }); h.lines.forEach(x => L.push({ t: '・' + x })); L.push({ t: h.expl, s: 1 }); });
   } else L.push({ t: und.length || pend.side.length || pend.front.length ? '判定できた歩き方の中に、当てはまるものはありませんでした' : '当てはまる歩き方は見つかりませんでした', b: 1 });
-  if (und.length) L.push({ t: `判定できなかった歩き方：${und.join('・')}（歩く区切りを動画から見つけられませんでした。撮り直すと判定できることがあります）`, s: 1 });
-  if (small) L.push({ t: '人物が小さく写っているため、判定の精度が下がります。体が画面の高さの半分以上に写るように撮ってください', s: 1 });
-  if (pend.side.length) L.push({ t: `まだ確認していない歩き方が${pend.side.length}つあります（横から撮った動画で確認できます）`, s: 1 });
-  if (pend.front.length) L.push({ t: `まだ確認していない歩き方が${pend.front.length}つあります（正面または後ろから撮った動画で確認できます）`, s: 1 });
-  L.push({ t: 'カメラの映像から推定した結果で、診断ではありません。', s: 1 });
+  if (und.length) L.push({ t: `判定できなかった歩き方：${und.join('・')}（歩く区切りを動画から見つけられませんでした。撮り直すと判定できることがあります）`, s: 1, n: 1 });
+  if (small) L.push({ t: '人物が小さく写っているため、判定の精度が下がります。体が画面の高さの半分以上に写るように撮ってください', s: 1, n: 1 });
+  if (pend.side.length) L.push({ t: `まだ確認していない歩き方が${pend.side.length}つあります（横から撮った動画で確認できます）`, s: 1, n: 1 });
+  if (pend.front.length) L.push({ t: `まだ確認していない歩き方が${pend.front.length}つあります（正面または後ろから撮った動画で確認できます）`, s: 1, n: 1 });
+  L.push({ t: 'カメラの映像から推定した結果で、診断ではありません。', s: 1, n: 1 });
   return L;
 }
+function gaitGap(L, i) { const o = L[i], p = L[i - 1]; return !!p && ((o.b && !p.b) || (o.n && !p.n)); }   // 第148版：まとまりの間（次の見出しの前・最後の注意書きの前）を少し空ける
 function renderGait() {
   const box = document.getElementById('gaitBox'), show = modeSel.value === 'gait' && gaitAny();
   box.classList.toggle('hidden', !show); if (!show) return;
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const plain = gaitPlainLines().map(x => x.b ? `<div class="gr">${esc(x.t)}</div>` : x.s ? `<div class="note">${esc(x.t)}</div>` : `<div>${esc(x.t)}</div>`).join('');
+  const PL = gaitPlainLines(), plain = PL.map((x, i) => { const g = gaitGap(PL, i) ? ' gg' : ''; return x.b ? `<div class="gr${g}">${esc(x.t)}</div>` : x.s ? `<div class="note${g}">${esc(x.t)}</div>` : `<div${g ? ' class="gg"' : ''}>${esc(x.t)}</div>`; }).join('');
   document.getElementById('gaitText').innerHTML = !gaitAny() ? ''
     : plain + '<details class="note"><summary>くわしい数値と基準</summary>' + gaitSrcLines().map(t => `<div>${esc(t)}</div>`).join('') +
       gaitItems().map((it, i) => `<div class="gi"><div class="gr">${i + 1}. ${it.name}</div><div>${esc(it.res)}</div><div class="note">${esc(it.crit)}</div></div>`).join('') +
