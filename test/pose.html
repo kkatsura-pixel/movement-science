@@ -565,7 +565,7 @@
         <div id="spdText"></div>
       </div>
       <div id="gaitBox" class="hidden">
-        <div class="grfHead">歩行エラー解析の結果</div>
+        <div class="grfHead">歩行エラー解析結果</div>
         <div id="gaitText"></div>
         <button id="gaitClear">歩行の結果を消す</button>
       </div>
@@ -2696,7 +2696,7 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   if (gOn) mgBlock(c, leftW + fs * 0.5, gTop, gW, fs, true);
   if (gBoxH) {   // 第140版：歩行の結果の枠（白地に緑の帯の見出し）
     const bx = leftW + fs * 0.5; c.fillStyle = '#ffffff'; c.fillRect(bx, gTop, gW, gBoxH); c.fillStyle = '#5b6e4f'; c.fillRect(bx, gTop, gW, fs * 2.8);
-    c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('歩行エラー解析の結果', leftW + fs, gTop + fs * 1.4); c.textBaseline = 'alphabetic';
+    c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('歩行エラー解析結果', leftW + fs, gTop + fs * 1.4); c.textBaseline = 'alphabetic';
     let gy = gTop + fs * 2.8 + fs * 0.9 + fs * 0.4;
     gL.forEach((o, i) => { if (gaitGap(gL, i)) gy += gGapH; c.font = F(gLs(o), !!o.b); c.fillStyle = o.s ? '#5b6658' : '#1d2a1a'; gWrap(o).forEach(u => { c.fillText(u, leftW + fs, gy); gy += gLh(o); }); });
   }
@@ -3950,7 +3950,7 @@ async function runGait() {
     S.h = h;
     const r = gaitAnalyze(view, S, fps, n);
     gait[view] = Object.assign(r, { fps, n, miss, fpsNote, file: fileName });
-    statusEl.textContent = '歩行の解析が終わりました。下の「歩行エラー解析の結果」をご覧ください。';
+    statusEl.textContent = '歩行の解析が終わりました。下の「歩行エラー解析結果」をご覧ください。';
   } catch (e) {
     notify('歩行：' + (e && e.message ? e.message : e));
   } finally {
@@ -4232,13 +4232,10 @@ function gaitSummary() {
 function gaitPlainLines() {   // 画面と保存画像の、わかりやすい表示
   const { hits, und, pend, small } = gaitSummary(), L = [];
   if (hits.length) {
-    L.push({ t: `当てはまる歩き方：${hits.length}つ`, b: 1 });
-    hits.forEach((h, i) => { L.push({ t: `${i + 1}. ${h.name}`, b: 1 }); h.lines.forEach(x => L.push({ t: '・' + x })); L.push({ t: h.expl, s: 1 }); });
+    hits.forEach(h => { L.push({ t: h.name, b: 1 }); h.lines.forEach(x => L.push({ t: x })); L.push({ t: h.expl, s: 1 }); });   // 第150版：件数の行・番号・「・」を出さない
   } else L.push({ t: und.length || pend.side.length || pend.front.length ? '判定できた歩き方の中に、当てはまるものはありませんでした' : '当てはまる歩き方は見つかりませんでした', b: 1 });
   if (und.length) L.push({ t: `判定できなかった歩き方：${und.join('・')}（歩く区切りを動画から見つけられませんでした。撮り直すと判定できることがあります）`, s: 1, n: 1 });
   if (small) L.push({ t: '人物が小さく写っているため、判定の精度が下がります。体が画面の高さの半分以上に写るように撮ってください', s: 1, n: 1 });
-  if (pend.side.length) L.push({ t: `まだ確認していない歩き方が${pend.side.length}つあります（横から撮った動画で確認できます）`, s: 1, n: 1 });
-  if (pend.front.length) L.push({ t: `まだ確認していない歩き方が${pend.front.length}つあります（正面または後ろから撮った動画で確認できます）`, s: 1, n: 1 });
   L.push({ t: 'カメラの映像から推定した結果で、診断ではありません。', s: 1, n: 1 });
   return L;
 }
@@ -4249,9 +4246,7 @@ function renderGait() {
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const PL = gaitPlainLines(), plain = PL.map((x, i) => { const g = gaitGap(PL, i) ? ' gg' : ''; return x.b ? `<div class="gr${g}">${esc(x.t)}</div>` : x.s ? `<div class="note${g}">${esc(x.t)}</div>` : `<div${g ? ' class="gg"' : ''}>${esc(x.t)}</div>`; }).join('');
   document.getElementById('gaitText').innerHTML = !gaitAny() ? ''
-    : plain + '<details class="note"><summary>くわしい数値と基準</summary>' + gaitSrcLines().map(t => `<div>${esc(t)}</div>`).join('') +
-      gaitItems().map((it, i) => `<div class="gi"><div class="gr">${i + 1}. ${it.name}</div><div>${esc(it.res)}</div><div class="note">${esc(it.crit)}</div></div>`).join('') +
-      `<div class="note">${GAIT_NOTE}</div></details>`;
+    : plain;   // 第150版：「くわしい数値と基準」を出さない
 }
 function gaitImgLines() {   // 保存画像に載せる行（わかりやすい表示だけ）
   return gaitAny() ? gaitPlainLines() : [];
