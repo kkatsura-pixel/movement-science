@@ -2530,7 +2530,7 @@ function poseUpright(lm) {   // 立っている形：頭が肩より上、胴が
   return ty > 0 && ty > tx && ((lm[0].visibility || 0) < 0.5 || lm[0].y < sm.y);
 }
 // 第32版：タップした人物（または小さく写った人物）の周りを切り出して拡大し、もう一度探す
-let cropLandmarker = null, cropLoading = false, pickSize = null;
+let cropLandmarker = null, cropLoading = false, pickSize = null, gStuck = 0, gReload = false;
 const cropCanvas = document.createElement('canvas');
 function cropLoad() {
   if (cropLandmarker || cropLoading || !window.__mp) return;
@@ -2555,11 +2555,15 @@ function pickPose(res, w, h, analysis) {
   const okFull = (o) => poseOk(o.lm, w, h) && !pickExclude.some(e => near(o.c, e, 0.08)) && (!stand || poseUpright(o.lm));
   let c = L.map((lm, i) => ({ lm, world: Wd[i] || null, c: poseCenter(lm) })).filter(okFull);
   if (!analysis) lastCands = c;
+  // 第147版：歩行のカメラ画面では、人が小さく写っているときも切り出して探す（遠くの人を本人の約2倍の大きさで捉える誤認識を防ぐ）
+  const gLive = !analysis && modeSel.value === 'gait' && !fileMode && !imgMode && !!stream;
+  const gIn = (lm) => { const K = [0, 11, 12, 23, 24, 27, 28]; return K.filter(i => lm[i] && lm[i].x >= -0.02 && lm[i].x <= 1.02 && lm[i].y >= -0.02 && lm[i].y <= 1.02).length / K.length; };   // 体の点が画面の中に収まっている割合
+  const gOut = (lm) => gIn(lm) < 1;
   // 切り出して探す：タップした人物を追いかけるとき、または解析で人が小さく写っているとき
-  const tgt = analysis ? pickPrev : pickTarget;
-  if (tgt && (!analysis || (pickSize && pickSize < h * 0.6))) {
+  const tgt = analysis ? pickPrev : (pickTarget || (gLive ? pickPrev : null));
+  if (tgt && (analysis || !pickTarget ? (pickSize && pickSize < h * 0.6) : true)) {
     const z = cropDetect(w, h, tgt, (pickSize || h * 0.6) * 1.6);
-    if (z && okFull(z)) { if (!analysis) { pickTarget = z.c; lastCands = [z].concat(c.filter(o => !near(o.c, z.c, 0.08))); }
+    if (z && okFull(z) && !(gLive && !pickTarget && gOut(z.lm))) { if (!analysis) { if (pickTarget) pickTarget = z.c; lastCands = [z].concat(c.filter(o => !near(o.c, z.c, 0.08))); }
       const b = poseBox(z.lm); pickSize = (b.y1 - b.y0) * h; pickPrev = z.c; return z; }
   }
   if (!c.length) return null;
@@ -2568,9 +2572,13 @@ function pickPose(res, w, h, analysis) {
     let sc;
     if (!analysis && pickTarget) sc = -Math.hypot(o.c.x - pickTarget.x, o.c.y - pickTarget.y);
     else { const b = poseBox(o.lm), K = [11, 12, 23, 24, 25, 26, 27, 28], v = K.reduce((t, i) => t + (o.lm[i].visibility || 0), 0) / K.length;
-           sc = (b.x1 - b.x0) * (b.y1 - b.y0) * v * (near(o.c, pickPrev, 0.15) ? 1.5 : 1) * (poseUpright(o.lm) ? 2 : 1); }
+           sc = (b.x1 - b.x0) * (b.y1 - b.y0) * v * (near(o.c, pickPrev, 0.15) ? 1.5 : 1) * (poseUpright(o.lm) ? 2 : 1) * (gLive ? Math.pow(gIn(o.lm), 2) : 1); }   // 第147版：歩行のカメラ画面では、点が画面からはみ出す候補を選びにくくする
     if (sc > bs) { bs = sc; best = o; }
   });
+  if (gLive && !pickTarget && gOut(best.lm)) {   // 第147版：選んだ線がはみ出しているときは、前のコマの手がかりを使わずに画面全体から探し直す
+    const z = cropDetect(w, h, { x: 0.5, y: 0.5 }, Math.max(w, h));
+    if (z && okFull(z) && !gOut(z.lm)) { best = z; lastCands = [z]; if (++gStuck >= 15 && !gReload) { gStuck = 0; gReload = true; loadModel(document.getElementById('modelSel').value).catch(() => {}).then(() => { statusEl.textContent = '読み取り中'; }).finally(() => { gReload = false; }); } }   // 追いかけが外れたままなら、認識をやり直す
+  } else if (gLive) gStuck = 0;
   pickPrev = best.c; if (!analysis && pickTarget) pickTarget = best.c;
   const bb = poseBox(best.lm); pickSize = (bb.y1 - bb.y0) * h;
   return best;
