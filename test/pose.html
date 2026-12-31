@@ -2465,8 +2465,27 @@ function drawPose(lm, hands, face) {
   if (comOn && lm) drawCom(ctx, lm, canvas.width, canvas.height, mirrored());
 }
 
+// 第152版：1コマの中でエラーが起きても、繰り返しを止めない（前は一度のエラーで止まり、最後の線が固まって残った）。
+// エラーが続くとき（人体認識の部品が壊れたとき）は、コマとコマの間で人体認識を作り直す。
+let loopErrN = 0, lmRebuild = false, lmRebuildN = 0;
 function loop() {
   if (!running) return;
+  try { loopMain(); loopErrN = 0; } catch (e) { loopErr(e); }
+  requestAnimationFrame(loop);
+}
+function loopErr(e) {
+  if (++loopErrN < 10 || lmRebuild || !landmarker) return;
+  if (lmRebuildN >= 3) { if (loopErrN === 10) notify('読み取りが止まりました。ページを読み込み直してください'); return; }
+  lmRebuild = true; lmRebuildN++; const old = landmarker; landmarker = null; lastLm = null; clearSmoothing();   // 作り直す間は読み取りを休む
+  statusEl.textContent = '読み取りを準備し直しています…';
+  setTimeout(async () => {
+    try { old.close(); } catch (err) {}
+    try { landmarker = await createWithFallback(window.__mp.PoseLandmarker, MODELS[document.getElementById('modelSel').value], { numPoses: 3 }); lastTime = -1; }
+    catch (err) { notify('読み取りが止まりました。ページを読み込み直してください'); }
+    finally { lmRebuild = false; loopErrN = 0; }
+  }, 0);
+}
+function loopMain() {
   if (!frozen && !grfBusy && !gaitBusy && !formBusy && landmarker && video.readyState >= 2 && video.currentTime !== lastTime) {   // 床反力の解析中は、解析の側で読み取る
     lastTime = video.currentTime;
     const now = performance.now(), w = video.videoWidth, h = video.videoHeight;
@@ -2514,7 +2533,6 @@ function loop() {
       notify(msg); recStopNote = msg;
     }
   }
-  requestAnimationFrame(loop);
 }
 
 
@@ -2578,14 +2596,14 @@ function pickPose(res, w, h, analysis) {
   const gIn = (lm) => { const K = [0, 11, 12, 23, 24, 27, 28]; return K.filter(i => lm[i] && lm[i].x >= -0.02 && lm[i].x <= 1.02 && lm[i].y >= -0.02 && lm[i].y <= 1.02).length / K.length; };   // 体の点が画面の中に収まっている割合
   const gOut = (lm) => gIn(lm) < 1;
   // 切り出して探す：タップした人物を追いかけるとき、または解析で人が小さく写っているとき
-  const tgt = analysis ? pickPrev : (pickTarget || (gLive ? pickPrev : null));
-  if (tgt && (analysis || !pickTarget ? (pickSize && pickSize < h * 0.6) : true)) {
+  const tgt = analysis ? pickPrev : pickTarget;   // 第152版：歩行のカメラ画面で毎コマ切り出して探すのはやめる（負担を減らす）。見失ったとき・はみ出したときだけ探し直す
+  if (tgt && (!analysis || (pickSize && pickSize < h * 0.6))) {
     const z = cropDetect(w, h, tgt, (pickSize || h * 0.6) * 1.6);
-    if (z && okFull(z) && !(gLive && !pickTarget && gOut(z.lm))) { if (!analysis) { if (pickTarget) pickTarget = z.c; lastCands = [z].concat(c.filter(o => !near(o.c, z.c, 0.08))); }
+    if (z && okFull(z)) { if (!analysis) { pickTarget = z.c; lastCands = [z].concat(c.filter(o => !near(o.c, z.c, 0.08))); }
       const b = poseBox(z.lm); pickSize = (b.y1 - b.y0) * h; pickPrev = z.c; return z; }
   }
   if (!c.length) {   // 第151版：動作解析で人を見失ったコマは、前のコマの手がかりを使わずに画面全体から探し直す（深く前に倒したときに線が消えるのを防ぐ）
-    if (modeSel.value === 'motion' && !pickTarget) { const z = cropDetect(w, h, { x: 0.5, y: 0.5 }, Math.max(w, h));
+    if ((modeSel.value === 'motion' || gLive) && !pickTarget) { const z = cropDetect(w, h, { x: 0.5, y: 0.5 }, Math.max(w, h));
       if (z && okFull(z)) { if (!analysis) lastCands = [z]; const b = poseBox(z.lm); pickSize = (b.y1 - b.y0) * h; pickPrev = z.c; return z; } }
     return null;
   }
@@ -2599,8 +2617,8 @@ function pickPose(res, w, h, analysis) {
   });
   if (gLive && !pickTarget && gOut(best.lm)) {   // 第147版：選んだ線がはみ出しているときは、前のコマの手がかりを使わずに画面全体から探し直す
     const z = cropDetect(w, h, { x: 0.5, y: 0.5 }, Math.max(w, h));
-    if (z && okFull(z) && !gOut(z.lm)) { best = z; lastCands = [z]; if (++gStuck >= 15 && !gReload) { gStuck = 0; gReload = true; loadModel(document.getElementById('modelSel').value).catch(() => {}).then(() => { statusEl.textContent = '読み取り中'; }).finally(() => { gReload = false; }); } }   // 追いかけが外れたままなら、認識をやり直す
-  } else if (gLive) gStuck = 0;
+    if (z && okFull(z) && !gOut(z.lm)) { best = z; lastCands = [z]; }   // 第152版：自動で人体認識を閉じて立ち上げ直す作りはやめる
+  }
   pickPrev = best.c; if (!analysis && pickTarget) pickTarget = best.c;
   const bb = poseBox(best.lm); pickSize = (bb.y1 - bb.y0) * h;
   return best;
