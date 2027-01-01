@@ -2350,8 +2350,8 @@ async function startCamera() {
 function drawSkeleton(c, lm, w, h) {
   if (!lm) return;
   const C = window.__mp && window.__mp.PoseLandmarker ? window.__mp.PoseLandmarker.POSE_CONNECTIONS : [];
-  c.lineWidth = Math.max(2.4, Math.max(w, h) / 320 * 1.2) * (modeSel.value === 'motion' ? 1.5 : 1);   /* 第122版の後：線を1.2倍に（点も線に合わせて大きくなる）／第124版：動作解析はその1.5倍 */
-  const noFace = modeSel.value === 'motion';   /* 第124版：動作解析では顔の点（0〜10）を描かない（使う項目がないため） */
+  c.lineWidth = Math.max(2.4, Math.max(w, h) / 320 * 1.2) * (modeSel.value === 'motion' || modeSel.value === 'gait' ? 1.5 : 1);   /* 第162版：歩行も動作解析と同じ太さ */   /* 第122版の後：線を1.2倍に（点も線に合わせて大きくなる）／第124版：動作解析はその1.5倍 */
+  const noFace = modeSel.value === 'motion' || modeSel.value === 'gait';   /* 第162版：歩行も顔の点を描かない（判定に使わないため） */   /* 第124版：動作解析では顔の点（0〜10）を描かない（使う項目がないため） */
   for (const k of C) {
     if (noFace && (k.start <= 10 || k.end <= 10)) continue;
     const a = lm[k.start], b = lm[k.end];
