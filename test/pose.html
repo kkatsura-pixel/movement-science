@@ -3163,7 +3163,7 @@ function composePosture(when) {   // 第56版：姿勢測定の保存画像。�
   if (noteL.length) { c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; c.textAlign = 'left'; let ny = by - fs * 1.4 - (noteL.length - 1) * fs * 0.9;   /* 最後の行が上の段の下端の少し上に来る */
     noteL.forEach(t => { c.fillText(t, x0, ny); ny += fs * 0.9; }); }
   c.fillStyle = '#f4f6f8'; c.fillRect(0, by, leftW, out.height - by);
-  c.fillStyle = '#d8d4c8'; c.fillRect(0, by, leftW + panelW, Math.max(1, Math.round(fs * 0.08)));
+  /* 第160版：写真の下端・出典の下の区切り線は出さない */
   y = by + lh * 1.1;
   let lastB = 0, lastSz = 0;
   const wrap = (t, sz, col, bold, sw) => { c.font = F(sz, bold); c.fillStyle = col; c.textAlign = 'left'; let line = '', first = true;
