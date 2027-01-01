@@ -391,14 +391,20 @@
     #modeTable.post .psubl { font-size:10px; }
     #modeTable.post tr.ptotal .ptr { font-size:18px; margin-top:6px; }
     #gaitText .gr { font-size:16px; }
-    body #modeTable.gaitT tbody tr:not(.gsec):not(.ggap) td { height:48px; }   /* 第156版：スマホの1行の高さは姿勢測定と同じ */
+    body #modeTable.gaitT tbody tr:not(.gsec):not(.ggap) td { height:48px; }
+    body #modeTable.motion tbody td { height:57px; padding-top:14px; }   /* 第165版：スマホも保存画像と同じ比 */
+    body #modeTable.motion thead th { height:50px; font-size:14px; }   /* 第165版：スマホの帯は姿勢測定と同じ */   /* 第156版：スマホの1行の高さは姿勢測定と同じ */
     #modeTable.gaitT thead th, #modeTable.gaitT tr.gsec td { height:50px; font-size:14px; }   /* 第156版：スマホの帯は姿勢測定と同じ */   /* 第155版：スマホでは姿勢測定の総合判定と同じ18px */   /* 第119版の後：「総合判定」と結果の間を空ける */
     #modeTable.post tr.ptotal .psc { font-size:22px; padding:2px 8px; }
     #modeTable.post tr.ptotal .psb { gap:4px; }
     #modeTable.post tr.ptotal .psb i { font-size:11px; }
     #modeTable.post tr.ptotal .psb small { font-size:9px; }
   }
-  #modeTable.post ~ .note:not(#evNote), #modeTable.gaitT ~ .note:not(#evNote) { margin-top:36px; }   /* 第156版：歩行も姿勢測定と同じ */
+  #modeTable.post ~ .note:not(#evNote), #modeTable.gaitT ~ .note:not(#evNote), #modeTable.motion ~ .note:not(#evNote) { margin-top:36px; }   /* 第165版：動作解析も */
+  #modeTable.motion { background:transparent; overflow:visible; border-radius:0; }   /* 第165版：動作解析の表も姿勢測定と同じく下地なし・帯は四角 */
+  #modeTable.motion tbody td, #modeTable.motion thead th { border-bottom:none; }   /* 第165版：行の線なし */
+  #modeTable.motion tbody td { height:54px; padding-top:9px; padding-bottom:0; box-sizing:border-box; vertical-align:baseline; }   /* 第165版：項目名と値の文字の下端をそろえ、青い参考の行はその下（保存画像と同じ） */   /* 第165版：1行の高さは保存画像と同じ比（姿勢測定の行の約1.2倍） */
+  #modeTable.motion tbody td:first-child { font-size:16px; }   /* 第165版：項目名は姿勢測定と同じ16px */   /* 第156版：歩行も姿勢測定と同じ */
   #modeTable.gaitT { background:transparent; overflow:visible; border-radius:0; }   /* 第156版：歩行の表は姿勢測定と同じく下地なし・帯は四角 */
   #modeTable.gaitT tbody td, #modeTable.gaitT thead th { border-bottom:none; }   /* 第156版：行の線なし（姿勢測定と同じ） */
   #modeTable.gaitT tbody tr:not(.gsec):not(.ggap) td { height:39px; padding-top:0; padding-bottom:0; box-sizing:border-box; }   /* 第156版：1行の高さは姿勢測定と同じ */
@@ -432,7 +438,7 @@
   #frozenCan { display:none; } #stage.frozen #frozenCan { display:block; }   /* 第54版：撮影した瞬間の絵 */   /* 第53版：撮影した状態では撮り方の案内を出さない */
   #modeGuide { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:90%; padding:10px 16px; border-radius:8px; font-size:14px; line-height:1.6; background:rgba(30,90,168,.85); color:#fff; pointer-events:none; text-align:center; }   /* 第64版：横長にして画面の真ん中に */
   #modeTable td.big { font-size:20px; font-weight:700; text-align:right; font-variant-numeric: tabular-nums; }
-  #mgBox { background:#fff; border-radius:10px; overflow:hidden; margin:24px 0 36px; }   /* 第130版：角度の推移（上下の余白は姿勢測定の3Dの枠と同じ） */
+  #mgBox { background:#fff; border-radius:0; overflow:hidden; margin:24px 0 28px; }   /* 第165版：角は四角、表との間は姿勢測定の正面と横の間（28px）と同じ */   /* 第130版：角度の推移（上下の余白は姿勢測定の3Dの枠と同じ） */
   #mgBox .mgHead { background:#5b6e4f; color:#fff; font-weight:700; font-size:17px; height:58px; display:flex; align-items:center; padding:0 20px; }
   #mgLeg { padding:20px 22px 10px; line-height:2; }
   #mgLeg .mgl { display:inline-flex; align-items:center; gap:6px; margin:0 22px 4px 0; font-size:14px; color:#1d2a1a; }
