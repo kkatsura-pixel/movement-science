@@ -402,7 +402,8 @@
   }
   #modeTable.post ~ .note:not(#evNote), #modeTable.gaitT ~ .note:not(#evNote), #modeTable.motion ~ .note:not(#evNote) { margin-top:36px; }   /* 第165版：動作解析も */
   #modeTable.motion { background:transparent; overflow:visible; border-radius:0; }   /* 第165版：動作解析の表も姿勢測定と同じく下地なし・帯は四角 */
-  #modeTable.motion tbody td, #modeTable.motion thead th { border-bottom:none; }   /* 第165版：行の線なし */
+  #modeTable.motion tbody td, #modeTable.motion thead th { border-bottom:none; }
+  #modeTable.motion thead th:last-child, #modeTable.gaitT thead th:last-child, #modeTable.gaitT tr.gsec td:last-child { padding-right:14px; }   /* 第166版：帯の「値」の文字を、下の数字の右端よりごくわずかに内側へ */   /* 第165版：行の線なし */
   #modeTable.motion tbody td { height:54px; padding-top:9px; padding-bottom:0; box-sizing:border-box; vertical-align:baseline; }   /* 第165版：項目名と値の文字の下端をそろえ、青い参考の行はその下（保存画像と同じ） */   /* 第165版：1行の高さは保存画像と同じ比（姿勢測定の行の約1.2倍） */
   #modeTable.motion tbody td:first-child { font-size:16px; }   /* 第165版：項目名は姿勢測定と同じ16px */   /* 第156版：歩行も姿勢測定と同じ */
   #modeTable.gaitT { background:transparent; overflow:visible; border-radius:0; }   /* 第156版：歩行の表は姿勢測定と同じく下地なし・帯は四角 */
@@ -1659,11 +1660,12 @@ function renderMode(res, hr, f) {
     if (modeSel.value === 'posture' && String(n).replace(/<[^>]*>/g, '') === '姿勢タイプ') return `<tr><td style="font-weight:700">${n}</td><td colspan="3" class="ptxt">${String(vals[0]).split(/(?<=・)/).map(t => `<span class="nw">${t}</span>`).join('')}</td></tr>`;   /* 第115版の後：言葉の途中では折り返さない */   // 第106版：姿勢タイプは太字の文字
     if (vals.length === 2) return `<tr><td>${n}</td><td class="big">${vals[0]}${mx(subs[0])}</td><td class="big">${vals[1]}${mx(subs[1])}</td><td class="num diff">${d}</td></tr>`;
     if (modeSel.value === 'posture') return `<tr><td>${n}</td><td class="big" colspan="3"${/ズレ大/.test(String(vals[0]).replace(/<[^>]*>/g, '')) ? ' style="color:#d23c3c"' : ''}>${vals[0]}${mx(subs[0])}</td></tr>`;   /* 第100版：「ズレ大」は赤 */   // 第95版：姿勢測定では「左右差」の空いた列にも値を広げる（無駄な余白で折り返さないように）
+    if (['motion', 'gait'].includes(modeSel.value)) return `<tr><td>${n}</td><td class="big" colspan="3">${vals[0]}${mx(subs[0])}</td></tr>`;   // 第166版：歩行・動作解析は値を右の端にそろえる（空の列を使わない）
     return `<tr><td>${n}</td><td class="big" colspan="2">${vals[0]}${mx(subs[0])}</td><td></td></tr>`;
   }).join('');
   document.getElementById('modeTable').classList.toggle('post', modeSel.value === 'posture');
   document.getElementById('resetBtn').classList.toggle('hidden', !(modeSel.value === 'posture' && (POST.front || POST.side)));   // 第114版の後：姿勢測定で撮影した記録があるときだけ
-  { const th = document.querySelectorAll('#modeTable thead th'), mo = ['motion', 'gait'].includes(modeSel.value); ['左', '右', '左右差'].forEach((t, i) => { if (th[i + 1]) th[i + 1].textContent = modeSel.value === 'posture' ? '' : mo ? (i === 1 ? '値' : '') : t; if (th[i + 1]) th[i + 1].style.textAlign = mo && i === 1 ? 'right' : ''; }); }   /* 第124版の後：「値」は数値の列の右端にそろえる */   /* 第124版：動作解析は「値」だけ */
+  { const th = document.querySelectorAll('#modeTable thead th'), mo = ['motion', 'gait'].includes(modeSel.value); ['左', '右', '左右差'].forEach((t, i) => { if (th[i + 1]) th[i + 1].textContent = modeSel.value === 'posture' ? '' : mo ? (i === 2 ? '値' : '') : t; if (th[i + 1]) th[i + 1].style.textAlign = mo && i === 2 ? 'right' : '';   /* 第166版：「値」は右の端の列に */ }); }   /* 第124版の後：「値」は数値の列の右端にそろえる */   /* 第124版：動作解析は「値」だけ */
   document.getElementById('modeTable').classList.toggle('motion', modeSel.value === 'motion');
   document.getElementById('modeTable').classList.toggle('gaitT', modeSel.value === 'gait');
   document.getElementById('motionNote').classList.toggle('hidden', modeSel.value !== 'motion');
@@ -3675,7 +3677,7 @@ function gSetTick(force) {
 }
 function gSetRowsHtml(rowsHtml) {   // 表：正面と横（行の作り方は renderMode の中のものを使う）
   return rowsHtml(modeRows(GAIT_DEF.gaitFront, gSet.F ? gSet.F.side : null, gSet.F ? gSet.F.res : null, null, null)) +
-    '<tr class="ggap"><td colspan="4"></td></tr><tr class="gsec"><td>横</td><td></td><td style="text-align:right">値</td><td></td></tr>' +
+    '<tr class="ggap"><td colspan="4"></td></tr><tr class="gsec"><td>横</td><td></td><td></td><td style="text-align:right">値</td></tr>' +
     rowsHtml(modeRows(GAIT_DEF.gaitSide, gSet.S ? gSet.S.side : null, gSet.S ? gSet.S.res : null, null, null));
 }
 async function gaitGoView(v, msg) {   // 第153版：カメラに戻って、次の向きの撮影に切り替える
