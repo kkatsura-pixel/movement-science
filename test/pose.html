@@ -245,7 +245,8 @@
   #pickHint { font-size:14px; color:var(--sub); margin:-4px 0 8px; }
   #gaitBox { background:#fff; border-radius:10px; overflow:hidden; margin:24px 0 36px; padding:0; }
   #gaitBox .grfHead { background:#5b6e4f; color:#fff; font-weight:700; font-size:17px; height:58px; display:flex; align-items:center; padding:0 20px; margin:0; }
-  #gaitBox #gaitText { padding:10px 22px 0; }
+  #gaitBox #gaitText { padding:14px 22px 22px; }   /* 第155版：枠の下の余白は姿勢測定（総合判定の下 22px）と同じ */
+  #gaitRefs { margin:-26px 0 36px; }   /* 第155版：結果の枠のすぐ下 */
   #gaitBox #gaitClear { margin:6px 22px 20px; }
   #modeTable thead th { white-space:nowrap; }
   #modeTable.motion, #modeTable.gaitT { margin-top:24px; }
@@ -253,8 +254,12 @@
   #modeTable.gaitT tbody tr:last-child td { border-bottom:none; }
   #gaitText { font-size:14px; line-height:1.6; font-variant-numeric: tabular-nums; }
   #gaitText .gi { margin:8px 0; padding-top:6px; border-top:1px solid var(--line); }
-  #gaitText .gr { font-weight:700; }
-  #gaitText .gg { margin-top:10px; }   /* 第148版：まとまりの間 */
+  #gaitText .gr { font-weight:800; font-size:22px; line-height:1.3; color:#d23c3c; margin-bottom:4px; }   /* 第155版：歩き方の名前は姿勢測定の総合判定と同じ大きさで赤 */
+  #gaitText .go { color:#e0702f; }   /* 第155版：その下の行はオレンジ */
+  #gaitText .note { font-size:13px; color:#5b6658; margin-top:2px; }
+  #gaitText .note.nt { font-size:12px; }
+  #gaitText .gg { margin-top:22px; }   /* 第148版：まとまりの間／第155版：歩き方と歩き方の間を広く */
+  #gaitText .nt.gg { margin-top:11px; }
   #pitchBox { background:#fff; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
   #pitchBox .spdRow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
   #pitchBox select, #pitchBox button { font-size:13px; padding:9px 10px; }
@@ -384,7 +389,8 @@
     #modeTable.post tr.pc td.pcc, #modeTable.post tr.psub td.pcc { --P:4px; --G:6px; }
     #modeTable.post .pp { display:none; }   /* スマホでは前弯・前傾などの（）を出さない */   /* スマホでは全部の行の上を同じだけ高く */
     #modeTable.post .psubl { font-size:10px; }
-    #modeTable.post tr.ptotal .ptr { font-size:18px; margin-top:6px; }   /* 第119版の後：「総合判定」と結果の間を空ける */
+    #modeTable.post tr.ptotal .ptr { font-size:18px; margin-top:6px; }
+    #gaitText .gr { font-size:18px; }   /* 第155版：スマホでは姿勢測定の総合判定と同じ18px */   /* 第119版の後：「総合判定」と結果の間を空ける */
     #modeTable.post tr.ptotal .psc { font-size:22px; padding:2px 8px; }
     #modeTable.post tr.ptotal .psb { gap:4px; }
     #modeTable.post tr.ptotal .psb i { font-size:11px; }
@@ -574,6 +580,7 @@
         <div id="gaitText"></div>
         <button id="gaitClear" class="hidden">歩行の結果を消す</button>   <!-- 第153版：出さない（新しい人の正面の録画で自動で消える） -->
       </div>
+      <div class="note hidden" id="gaitRefs"></div>   <!-- 第155版：歩き方ごとの出典 -->
       <div id="formBox" class="hidden">
         <div class="grfHead">フォームチェック結果</div>
         <div id="formText"></div>
@@ -2682,7 +2689,7 @@ function noteLines() {
   }
   if (backPts && backPts.pts[3]) t.push('仙骨の傾き：Ludwig ら 2024');
   if (t3On || modeSel.value === 'motion') t.push('3Dの角度：Grishchenko ら 2022');   // 第135版：フリーモーション動作解析は正面・斜めで3Dを使うので、いつも出す
-  if (modeSel.value === 'gait') { t.push('点の揺れを抑える処理：Winter ら 1974'); t.push('着地の見つけ方：Zeni ら 2008'); t.push('判定の基準：G.A.I.T.（Daly ら 2009）、Westhoff ら 2005、Chung 2010、Patterson ら 2012、Read ら 2003（EVGS）、Malays J Med Sci 2021、Seber 2000、Burnfield・Cesar、Egerton ら 2012、UPDRS（Fahn・Elton 1987）、Stolze ら 2002'); }   // 第135版：フリーモーション動作解析は正面・斜めで3Dを使うので、いつも出す
+  if (modeSel.value === 'gait') { t.push('点の揺れを抑える処理：Winter ら 1974'); t.push('着地の見つけ方：Zeni ら 2008');  }   // 第135版：フリーモーション動作解析は正面・斜めで3Dを使うので、いつも出す
   if (modeSel.value === 'motion' && shKind === 'sq') t.push('参考フォーム：Myer ら 2014');   // 第131版：青い影（体幹がすねと平行）
   if (modeSel.value === 'motion' && shKind === 'dl') t.push('参考フォーム：NSCA 2016、Holmes 2020、Sjöberg ら 2020');   // 第131版：青い影（棒が足の真ん中の上・肩が棒の真上・腰を丸めない）   // 第76版：MediaPipe の3Dの点（BlazePose GHUM Holistic）
   if (comOn) t.push(modeSel.value === 'posture' ? '重心：de Leva 1996／区切り：Meyer 1853' : '重心：de Leva 1996');   /* 第112版の後：重心の前後のズレの区切りの出典 */
@@ -2720,13 +2727,15 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   const tbls = gsp ? [['正面', rows], ['横', modeRows(GAIT_DEF.gaitSide, gSet.S.side, gSet.S.res, null, null)]] : [['関節', rows]];   // 第153版：セットは正面と横の2つの表
   const tGapH = fs * 1.6, tblH = tbls.reduce((a, [, rr], ti) => a + (ti ? tGapH : 0) + fs * 2.8 + fs * 0.4 + rr.reduce((b, r, ri) => b + lh + fs * 0.75 * (modeSel.value === 'motion' ? 0 : 0) + fs * 0.3, 0), 0);
   const gt = modeSel.value === 'gait', notes = (gt ? [NOTE0] : [MOTION_NOTE, NOTE0]).concat(noteLines());   // 第140版：歩行も同じ作り（注釈は画面と同じ）
-  const gL = gt ? gaitImgLines() : [], gLs = (o) => o.b ? fs : o.s ? fs * 0.62 : fs * 0.8, gLh = (o) => o.b ? lh : o.s ? fs * 0.9 : fs * 1.2;   // 第140版：歩行の結果（画面の「歩行エラー解析の結果」と同じ）
+  const gL = gt ? gaitImgLines() : [], gLs = (o) => o.b ? fs * 1.7 : o.n ? fs * 0.62 : o.s ? fs * 0.8 : fs, gLh = (o) => o.b ? fs * 2.3 : o.n ? fs * 0.9 : o.s ? fs * 1.15 : fs * 1.4;   // 第155版：歩き方の名前は姿勢測定の総合判定と同じ大きさ   // 第155版：結果の枠の文字を大きく（歩き方の名前・説明は表の文字と同じくらい、解説は出典より大きく。最後の注意書きは出典と同じ）   // 第140版：歩行の結果（画面の「歩行エラー解析の結果」と同じ）
   const gTxtW = panelW - fs * 2, gWrap = (o) => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(gLs(o), !!o.b); return noteWrap(cc, o.t, gTxtW); };
-  const gGapH = fs * 0.6, gBoxH = gL.length ? Math.ceil(fs * 2.8 + fs * 0.9 + gL.reduce((a, o, i) => a + gWrap(o).length * gLh(o) + (gaitGap(gL, i) ? gGapH : 0), 0) + fs * 0.6) : 0;   // 第148版：まとまりの間を空ける
+  const gGapH = fs * 1.6, gFirst = gL.length ? fs * 2.8 + fs * 1.0 + gLs(gL[0]) : 0;   // 第155版：見出しの帯の下を少し空け、歩き方と歩き方の間を広く
+  const gBoxH = gL.length ? Math.ceil(gFirst + gL.reduce((a, o, i) => a + (i && gaitGap(gL, i) ? (gL[i].n ? fs * 0.8 : gGapH) : 0) + gWrap(o).length * gLh(o), 0) - gLh(gL[gL.length - 1]) + fs * 1.2) : 0;
   // 左上の白い部分：「動作解析」と日時（姿勢測定の「総合判定」の位置）
   const iy0 = Math.max(h1B + fs * 1.0, headMin), iRes = iy0 + fs * 1.2 + fs * 1.7, iEnd = iRes + fs * 0.7 + fs * 0.8, HB = Math.ceil(iEnd + fs * 1.2);
   const gOn = mgActive() && (mgData.size > 0 || !!reuse), gTop = fs * 0.5, gW = panelW - fs;   // 第130版：角度の推移（録画中は最初から枠を出して形を変えない）
-  const gH = gOn ? mgBlock(document.createElement('canvas').getContext('2d'), 0, 0, gW, fs, false) : gBoxH, gGap = gOn || gBoxH ? Math.round(fs * 2.8 * 0.92) : 0, gOff = gOn || gBoxH ? gH + gGap : 0;   // 表との間は姿勢測定と同じ（帯の高さの約0.9倍）
+  const gRefL = gBoxH ? (() => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(fs * 0.62); return GAIT_REFS.flatMap(t => noteWrap(cc, t, panelW - fs * 2)); })() : [], gRefH = gRefL.length ? fs * 0.8 + gRefL.length * fs * 0.9 : 0;   // 第155版：結果の枠の下に、歩き方ごとの出典
+  const gH = gOn ? mgBlock(document.createElement('canvas').getContext('2d'), 0, 0, gW, fs, false) : gBoxH + gRefH, gGap = gOn || gBoxH ? Math.round(fs * 2.8 * 0.92) : 0, gOff = gOn || gBoxH ? gH + gGap : 0;   // 表との間は姿勢測定と同じ（帯の高さの約0.9倍）
   // 第130版：録画では、表が一番長くなる場合（正面の11行、どの行にも参考の2行）の高さを最初から取っておく（途中で行が増えても下が切れないように）
   const nWrap = (cc, t) => { const tk = String(t).split('、').map((x, k, a) => k < a.length - 1 ? x + '、' : x), W = panelW - fs * 2, out = []; let line = '';   // 第148版：出典は「、」で区切ったかたまりごとに折り返す（名前の途中で切らない）
     tk.forEach(x => { if (line && cc.measureText(line + x).width > W) { out.push(line); line = ''; } if (!line && cc.measureText(x).width > W) noteWrap(cc, x, W).forEach((u, j, A) => { if (j < A.length - 1) out.push(u); else line = u; }); else line += x; }); if (line) out.push(line); return out; };
@@ -2749,8 +2758,9 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   if (gBoxH) {   // 第140版：歩行の結果の枠（白地に緑の帯の見出し）
     const bx = leftW + fs * 0.5; c.fillStyle = '#ffffff'; c.fillRect(bx, gTop, gW, gBoxH); c.fillStyle = '#5b6e4f'; c.fillRect(bx, gTop, gW, fs * 2.8);
     c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('歩行エラー解析結果', leftW + fs, gTop + fs * 1.4); c.textBaseline = 'alphabetic';
-    let gy = gTop + fs * 2.8 + fs * 0.9 + fs * 0.4;
-    gL.forEach((o, i) => { if (gaitGap(gL, i)) gy += gGapH; c.font = F(gLs(o), !!o.b); c.fillStyle = o.s ? '#5b6658' : '#1d2a1a'; gWrap(o).forEach(u => { c.fillText(u, leftW + fs, gy); gy += gLh(o); }); });
+    let gy = gTop + gFirst;
+    gL.forEach((o, i) => { if (i && gaitGap(gL, i)) gy += o.n ? fs * 0.8 : gGapH; c.font = F(gLs(o), !!o.b); c.fillStyle = o.b ? '#d23c3c' : o.s ? '#5b6658' : '#e0702f'; gWrap(o).forEach(u => { c.fillText(u, leftW + fs, gy); gy += gLh(o); }); });
+    c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; gRefL.forEach((u, k) => c.fillText(u, leftW + fs, gTop + gBoxH + fs * 0.8 + fs * 0.62 + k * fs * 0.9));   // 第155版：歩き方ごとの出典（姿勢測定の出典と同じ文字）   // 第155版：歩き方の名前は赤、その下の行はオレンジ
   }
   const x0 = leftW + fs, cv = leftW + panelW - fs * 1.5, bh = fs * 2.8;
   let y = fs * 1.6 + gOff;
@@ -3621,7 +3631,7 @@ function gSetSync() {   // 正面の動画を横の動画に合わせる（短�
 }
 function gSetPic() {   // 左に正面、右に横（高さを揃える）。線・数字は解析で残した点で描く
   const Fr = gait.front, Sd = gait.side, fv = gSet.fv;
-  const Hc = Math.max(Fr.h, Sd.h), aW = Math.round(Fr.w * Hc / Fr.h), bW = Math.round(Sd.w * Hc / Sd.h), gap = Math.round(Hc * 0.006);
+  const Hc = Math.max(Fr.h, Sd.h), aW = Math.round(Fr.w * Hc / Fr.h), bW = Math.round(Sd.w * Hc / Sd.h), gap = 0;   // 第155版：姿勢測定と同じく、正面と横の間にすき間を作らない
   const pic = gSet.pic; if (pic.width !== aW + gap + bW || pic.height !== Hc) { pic.width = aW + gap + bW; pic.height = Hc; }
   const pc = pic.getContext('2d'); pc.fillStyle = '#f4f2ec'; pc.fillRect(0, 0, pic.width, pic.height);
   const one = (i, G, src, t, md, dx, dw) => {
@@ -4320,6 +4330,7 @@ function gaitWrapCount(L, fs, panelW) {   // 保存画像で折り返したと�
     let line = ''; for (const ch of t) { if (c.measureText(line + ch).width > gw && line) { n++; line = '　' + ch; } else line += ch; } if (line) n++; });
   return n;
 }
+const GAIT_REFS = ['トレンデレンブルグ歩行：G.A.I.T.（Daly ら 2009）、Westhoff ら 2005', 'デュシェンヌ歩行：G.A.I.T.（Daly ら 2009）、Chung 2010', '動揺性歩行：G.A.I.T.（Daly ら 2009）、Westhoff ら 2005、Chung 2010', '疼痛回避歩行：Patterson ら 2012', '鶏歩（下垂足）：G.A.I.T.（Daly ら 2009）', 'ぶん回し歩行：G.A.I.T.（Daly ら 2009）、Malays J Med Sci 2021、Burnfield・Cesar、Seber 2000', '伸び上がり歩行：EVGS（Read ら 2003）、G.A.I.T.（Daly ら 2009）', '大殿筋歩行：EVGS（Read ら 2003）、G.A.I.T.（Daly ら 2009）', '反張膝歩行：G.A.I.T.（Daly ら 2009）', 'かがみ歩行：G.A.I.T.（Daly ら 2009）', 'パーキンソン様歩行：Egerton ら 2012、UPDRS（Fahn・Elton 1987）', '失調性歩行：Stolze ら 2002'];   // 第155版：歩き方ごとの出典（結果の枠の下。判定した12の歩き方すべて）
 function gaitAny() { return !!(gait.side && gait.front); }   // 第153版：正面と横のセットがそろってから結果を出す
 function gaitSrcLines() {
   return [['side', '横から'], ['front', '正面（後ろ）から']].map(([k, nm]) => { const g = gait[k];
@@ -4371,15 +4382,16 @@ function gaitPlainLines() {   // 画面と保存画像の、わかりやすい�
   } else L.push({ t: und.length || pend.side.length || pend.front.length ? '判定できた歩き方の中に、当てはまるものはありませんでした' : '当てはまる歩き方は見つかりませんでした', b: 1 });
   if (und.length) L.push({ t: `判定できなかった歩き方：${und.join('・')}（歩く区切りを動画から見つけられませんでした。撮り直すと判定できることがあります）`, s: 1, n: 1 });
   if (small) L.push({ t: '人物が小さく写っているため、判定の精度が下がります。体が画面の高さの半分以上に写るように撮ってください', s: 1, n: 1 });
-  L.push({ t: 'カメラの映像から推定した結果で、診断ではありません。', s: 1, n: 1 });
+  L.push({ t: '映像から推定した結果で、診断ではありません', s: 1, n: 1 });   // 第155版：スマホで1行に収まる文言に
   return L;
 }
 function gaitGap(L, i) { const o = L[i], p = L[i - 1]; return !!p && ((o.b && !p.b) || (o.n && !p.n)); }   // 第148版：まとまりの間（次の見出しの前・最後の注意書きの前）を少し空ける
 function renderGait() {
   const box = document.getElementById('gaitBox'), show = modeSel.value === 'gait' && gaitAny();
-  box.classList.toggle('hidden', !show); if (!show) return;
+  box.classList.toggle('hidden', !show); const rf = document.getElementById('gaitRefs'); rf.classList.toggle('hidden', !show); if (!show) return;
+  rf.innerHTML = GAIT_REFS.map(t => `<div>${t.split('、').map((x, k, A) => `<span class="cite">${x}${k < A.length - 1 ? '、' : ''}</span>`).join('')}</div>`).join('');   // 「、」で区切ったかたまりごとに折り返す（姿勢測定・保存動画と同じ）   // 第155版：歩き方ごとの出典
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const PL = gaitPlainLines(), plain = PL.map((x, i) => { const g = gaitGap(PL, i) ? ' gg' : ''; return x.b ? `<div class="gr${g}">${esc(x.t)}</div>` : x.s ? `<div class="note${g}">${esc(x.t)}</div>` : `<div${g ? ' class="gg"' : ''}>${esc(x.t)}</div>`; }).join('');
+  const PL = gaitPlainLines(), plain = PL.map((x, i) => { const g = gaitGap(PL, i) ? ' gg' : ''; return x.b ? `<div class="gr${g}">${esc(x.t)}</div>` : x.s ? `<div class="note${x.n ? ' nt' : ''}${g}">${esc(x.t)}</div>` : `<div class="go${g}">${esc(x.t)}</div>`; }).join('');
   document.getElementById('gaitText').innerHTML = !gaitAny() ? ''
     : plain;   // 第150版：「くわしい数値と基準」を出さない
 }
