@@ -311,6 +311,10 @@
   #stage.frozen #modeGuide.next { display:block; }   /* 第84版：撮影した状態でも「次に横」の案内は出す */
   button.toggle.on { background:#1e5aa8; color:#fff; border-color:#1e5aa8; }
   button:disabled { opacity:.4; }
+  .gHide { display:none !important; }   /* 第153版 */
+  #setCv { display:none; } #stage.gset #setCv { display:block; } #stage.gset #video, #stage.gset #canvas { visibility:hidden; } #stage.gset #modeGuide { display:none !important; }   /* 第153版：歩行のセット（正面と横を横並び） */
+  #modeTable tr.gsec td { background:#5b6e4f; color:#fff; font-weight:700; font-size:17px; height:58px; vertical-align:middle; box-sizing:border-box; }
+  #modeTable tr.ggap td { height:24px; padding:0; background:var(--bg, #f4f2ec); border:none; }
   .fileWrap { position:relative; display:inline-block; }   /* 第46版：透明の選択部品をボタンに重ね、押すと端末自身が動画を選ぶ画面を開く */
   .fileWrap input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; }   /* 第87版：文字の大きさ0をやめた */
   .fileWrap button { pointer-events:none; }   /* 第87版：ボタンの上を押しても、ラベルが選択部品を開く */
@@ -536,6 +540,7 @@
       <video id="video" playsinline muted></video>
       <canvas id="frozenCan"></canvas>
       <canvas id="canvas"></canvas>
+      <canvas id="setCv"></canvas>
       <div id="count" class="hidden"></div>
       <div id="tilt" class="hidden"></div>
       <div id="guide" class="hidden"></div>
@@ -567,7 +572,7 @@
       <div id="gaitBox" class="hidden">
         <div class="grfHead">歩行エラー解析結果</div>
         <div id="gaitText"></div>
-        <button id="gaitClear">歩行の結果を消す</button>
+        <button id="gaitClear" class="hidden">歩行の結果を消す</button>   <!-- 第153版：出さない（新しい人の正面の録画で自動で消える） -->
       </div>
       <div id="formBox" class="hidden">
         <div class="grfHead">フォームチェック結果</div>
@@ -1330,11 +1335,11 @@ const GOLF_DEF = {   // 第38版：ゴルフスイング分析
   golfFront: { name: 'ゴルフスイング（正面から）', items: [], noTable: true,   // 第40版：項目の表は出さない
     guide: 'ゴルファーの正面から、三脚で固定し、頭から足先まで全身が入るように1スイングずつ撮ります。スローではなく、通常の速さで撮ってください' },
 };
-const GAIT_DEF = {
-  gaitSide: { name: '歩行：横から', facing: 'side', items: [['kneeS', '膝（＋曲がり／−伸びすぎ）', 'vis'], ['hip', '股関節', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis'], ['trunkS', '体幹の傾き', 'vis']],
-    guide: '全身を入れて横に歩いてください' },
-  gaitFront: { name: '歩行：正面（または後ろ）から', facing: 'front', items: [['pelvisTilt', '骨盤の高さの左右差（＋右が下）', 'one'], ['trunk', '体幹の傾き', 'one']],
+const GAIT_DEF = {   // 第153版：姿勢測定と同じく、正面 → 横の順にする
+  gaitFront: { name: '正面', facing: 'front', items: [['pelvisTilt', '骨盤の高さの左右差（＋右が下）', 'one'], ['trunk', '体幹の傾き', 'one']],
     guide: '全身を入れて正面に歩いてください' },
+  gaitSide: { name: '横', facing: 'side', items: [['kneeS', '膝（＋曲がり／−伸びすぎ）', 'vis'], ['hip', '股関節', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis'], ['trunkS', '体幹の傾き', 'vis']],
+    guide: '全身を入れて横に歩いてください' },
 };
 const MOTION_DEF = {   // 第124版：動作解析（どんな動きでも、カメラに近い側の角度をその場で出す）
   motion: { name: 'フリーモーション動作解析', items: [['shoulder', '肩', 'vis'], ['elbow', '肘', 'vis'], ['trunkS', '体幹の傾き', 'vis'], ['hip', '股関節', 'vis'], ['knee', '膝', 'vis'], ['kneeVV', '膝の内外反（＋内／−外）', 'vis'], ['ankle', '足首（＋背屈／−底屈）', 'vis']],
@@ -1605,18 +1610,19 @@ function renderMode(res, hr, f) {
   let g = md.guide + guideExtra(md);   // 第44版：読み取りが崩れにくくなる撮り方の注意
   if (md.needHand && !handOn) g += '（「手測定」を入にしてください）';
   if (md.needFace && !faceOn) g += '（「顔測定」を入にしてください）';
-  const intro = modeSel.value === 'posture' && !running && !frozen;   // 第82版：姿勢測定で、まだボタンを押していないとき
+  const intro = modeSel.value === 'posture' && !running && !frozen, introG = modeSel.value === 'gait' && !running && !frozen && !fileMode;   // 第153版：歩行も姿勢測定と同じ最初の案内   // 第82版：姿勢測定で、まだボタンを押していないとき
   const st = (n, t) => `<div class="gst"><span class="gn">${n}</span><span>${t.startsWith('「') ? '<span class="hk">「</span>' + t.slice(1) : t}</span></div>`;   // 第136版：行の頭の「「」は半文字分左に寄せて揃える   // 第107版：身長・性別が未入力の間は①だけ、入力したら②③
   if (intro) g = postNeedWho() ? st(1, '「身長」と「性別」を<wbr>入力してください')   /* 第115版の後：案内の言葉 */ : st(2, '「カメラ開始」を<wbr>押します') + st(3, '縦向きで<wbr>「正面」と<wbr>「横」を撮影します')   /* 第118版の後：スマホで言葉の区切りで折り返す */;   // 第92版：姿勢測定は撮影だけ
+  if (introG) g = st(1, '「カメラ開始」を<wbr>押します') + st(2, '「正面」次に「横」を<wbr>撮影します');
   const next = modeSel.value === 'posture' && frozen && postNext;   // 第84版：正面を撮ったあとの案内は、画像の上の青い枠に出す
   if (next) g = '<span class="hk">「</span>再開」を押して「横」を撮影してください';   // 第137版：行の頭の「「」を半文字分左に寄せて揃える   // 第136版：言葉を短く（iPhoneでも1行）   // 第92版
   mg.classList.toggle('next', next);
-  mg.classList.toggle('intro', intro);
+  mg.classList.toggle('intro', intro || introG);
   mg.classList.toggle('mo', ['motion', 'gait'].includes(modeSel.value));   // 第128版：動作解析の案内も姿勢測定と同じデザイン
   if (intro && statusEl.textContent === '「カメラ開始」か「読み込み」を押してください') statusEl.textContent = '';   // 第82版：案内（③）と同じ文は出さない
   if (!postNeedWho() && statusEl.textContent === '身長と性別を入力してください') { statusEl.textContent = ''; const ge = document.getElementById('guide'); if (ge.textContent === '身長と性別を入力してください') { ge.textContent = ''; ge.classList.add('hidden'); } }   // 第107版：入力したら「入力してください」の知らせを消す
   { const nw = postNeedWho(); document.getElementById('reqH').classList.toggle('hidden', !(nw && !heightCm())); document.getElementById('reqS').classList.toggle('hidden', !(nw && !['m', 'f'].includes(document.getElementById('sexSel').value))); }   // 第107版
-  if (intro || next) mg.innerHTML = g; else mg.textContent = g; mg.classList.toggle('hidden', !next && running && (Date.now() >= guideUntil || capActive()));   // 第92版：姿勢測定の撮影中は、画面の下の案内（2行）だけを出す   // 第64版：カメラ・動画が動き出してから4秒で消す
+  if (intro || introG || next) mg.innerHTML = g; else mg.textContent = g; mg.classList.toggle('hidden', !next && running && (Date.now() >= guideUntil || capActive()));   // 第92版：姿勢測定の撮影中は、画面の下の案内（2行）だけを出す   // 第64版：カメラ・動画が動き出してから4秒で消す
   document.getElementById('modeTitle').textContent = md.name;
   const pcRow = (n, ch, idx) => {   // 第106版：チャートの1行
     const bx = ch.n === 5 ? [0, 1, 2, 3, 4].map(i => `<i class="${i === idx ? 'on lv' + Math.abs(i - 2) : ''}"></i>`).join('') : [0, 1, 2].map(i => `<i class="${i !== 1 ? 'w2 ' : ''}${i === idx ? 'on lv' + (i === 1 ? 0 : 2) : ''}"></i>`).join('');   /* 第109版の後：B案（端＝赤、少し＝薄い赤、ズレなし＝緑） */
@@ -1655,7 +1661,8 @@ function renderMode(res, hr, f) {
     { let grp = [];   // 第106版：真ん中のズレなしの枠を、帯から次の帯までのチャートの行で縦1本につなぐ
       const flush = () => { if (grp.length) { grp[0].classList.add('first'); grp[grp.length - 1].classList.add('last'); } grp = []; };
       [...tb.rows].forEach(tr => { if (tr.classList.contains('psec')) flush(); const f = tr.querySelector('.pcf'); if (f) grp.push(f); else if (!tr.classList.contains('psec')) flush(); }); flush(); }
-  } else document.querySelector('#modeTable tbody').innerHTML = rowsHtml(modeRows(md, lastSide, res, hr, f));
+  } else if (gSet && modeSel.value === 'gait') { document.getElementById('modeTitle').textContent = '正面'; document.querySelector('#modeTable tbody').innerHTML = gSetRowsHtml(rowsHtml); }   // 第153版：セットは正面と横の2つの表
+  else document.querySelector('#modeTable tbody').innerHTML = rowsHtml(modeRows(md, lastSide, res, hr, f));
   mgDraw();   // 第130版
 }
 // 第130版：フリーモーション動作解析の表の行を押すと、その項目の線を出したり消したりする（行は毎回作り直すので、表に1つだけ付ける）
@@ -1690,7 +1697,7 @@ function bodyUiSync() {
   document.getElementById('maxResetBtn').classList.toggle('hidden', m !== 'rom');   /* 第124版の後：動作解析では出さない（押し直しで自動でリセットされるため） */
   document.getElementById('bodyRow').classList.toggle('hidden', ['heightLab', 'weightLab', 'loadLab', 'sexSel'].every(id => document.getElementById(id).classList.contains('hidden')));   // 第133版：中身が空の行は消す（間隔を揃えるため）
 }
-function fpUiSync() { bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', modeSel.value === 'posture');   /* 第92版：姿勢測定は撮影だけ（読み込みのボタンを出さない。仕組みはページの中に残す） */ document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('bodyRow').classList.toggle('hidden', ['heightLab', 'weightLab', 'loadLab', 'sexSel'].every(id => document.getElementById(id).classList.contains('hidden'))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
+function fpUiSync() { bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', ['posture', 'gait'].includes(modeSel.value));   /* 第153版：歩行も撮影だけ。第92版：姿勢測定は撮影だけ（読み込みのボタンを出さない。仕組みはページの中に残す） */ document.getElementById('loadLab').classList.toggle('hidden', !(modeSel.value === 'fp' && ['sq', 'dl'].includes(fpKind()))); document.getElementById('bodyRow').classList.toggle('hidden', ['heightLab', 'weightLab', 'loadLab', 'sexSel'].every(id => document.getElementById(id).classList.contains('hidden'))); document.getElementById('grfBtn').classList.toggle('hidden', modeSel.value !== 'fp'); document.getElementById('gaitBtn').classList.toggle('hidden', modeSel.value !== 'gait'); document.getElementById('formBtn').classList.toggle('hidden', modeSel.value !== 'form'); ['trfStand', 'trfFlex'].forEach(id => document.getElementById(id).classList.toggle('hidden', !(modeSel.value === 'rom' && subSel.value === 'trFlex'))); if (typeof renderForm === 'function') renderForm(); if (typeof renderPitch === 'function') renderPitch(); if (typeof renderGolf === 'function') renderGolf(); if (typeof renderSpd === 'function') { renderSpd(); spdEnsureFps(); } if (typeof renderGait === 'function') renderGait(); if (typeof renderGrf === 'function') { grfDrawnAt = null; renderGrf(); } }
 modeSel.onchange = () => { if (modeSel.value === 'motion' && !numOn) document.getElementById('numBtn').click(); formChkSync(); if (typeof camRecSync === 'function') camRecSync();   /* 第124版：動作解析では関節に数値を出す */ trf = { stand: null, flex: null }; fillSub(); if (modeSel.value === 'posture') { B3.colView = subSel.value; B3.yaw = B3.home[subSel.value] || 0; } fpUiSync(); resetStats(); clearSmoothing(); if ((backPts || shotCm) && frozen) { clearBack(); setEditable(); drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (frozen) { drawPose(lastLm, lastHands, lastFace); makeShot(); } else if (fileMode) drawPose(lastLm, lastHands, lastFace); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); if (imgMode) imgAutoShoot(); frontPrepSoon(); };
 fillSub();   // 第81版：ページを開いたときにも、最初の測定（姿勢測定）の正面・横を入れる（第79版で自由測定を外した後、空のままで姿勢測定が記録されなかった）
 subSel.onchange = () => { postNext = false; trf = { stand: null, flex: null }; if (modeSel.value === 'posture') postViewChanged(); fpUiSync(); resetStats(); clearSmoothing(); renderMode(lastRes, lastHandRes, lastFaceRes); guideShow4(); };
@@ -2486,7 +2493,8 @@ function loopErr(e) {
   }, 0);
 }
 function loopMain() {
-  if (!frozen && !grfBusy && !gaitBusy && !formBusy && landmarker && video.readyState >= 2 && video.currentTime !== lastTime) {   // 床反力の解析中は、解析の側で読み取る
+  if (gSet && fileMode) gSetTick();   // 第153版
+  else if (!frozen && !grfBusy && !gaitBusy && !formBusy && landmarker && video.readyState >= 2 && video.currentTime !== lastTime) {   // 床反力の解析中は、解析の側で読み取る
     lastTime = video.currentTime;
     const now = performance.now(), w = video.videoWidth, h = video.videoHeight;
     const res = landmarker.detectForVideo(video, now);
@@ -2520,7 +2528,7 @@ function loopMain() {
     const gt = [guideText(lastLm), lastLm ? facingWarning(lastLm) : null].filter(Boolean).join('／'), ge = document.getElementById('guide');
     if (!(recMsgHold && ge.classList.contains('note'))) { ge.classList.remove('note'); ge.textContent = gt || ''; ge.classList.toggle('hidden', !gt); }   // 第21版：床反力の解析後の案内は、次の操作まで残す
     if (rec) statusEl.textContent = (rec.cam ? '録画中…（残り' + Math.max(0, Math.ceil(CAM_REC_MAX - (performance.now() / 1000 - rec.t0))) + '秒）' : '録画中…（最後まで行くか「録画停止」で止まります）') + (lm ? '' : '　体が映っていません');
-    else if (!counting && !recMsgHold) statusEl.textContent = (fileMode ? '動画：' : imgMode ? '写真：' : '') + (lm ? '読み取り中' : '体が映っていません');
+    else if (!counting && !recMsgHold) { if (modeSel.value === 'gait' && lm && !fileMode) statusEl.innerHTML = '<b>読み取り中</b>'; else statusEl.textContent = (fileMode ? '動画：' : imgMode ? '写真：' : '') + (lm ? '読み取り中' : '体が映っていません'); }   // 第153版：歩行は太字
   }
   if (fileMode) { updVidBar(); if (grf) renderGrf(); }
   pickHintSync(); if (typeof camRecSync === 'function') camRecSync();
@@ -2630,7 +2638,7 @@ function segIdx(r) {   // 人の形の切り抜き：選んだ人物に一番近
 function pickReset() { pickTarget = null; pickPrev = null; pickSize = null; pickExclude = []; lastCands = []; pickHintSync(); }
 function pickHintSync() {
   const el = document.getElementById('pickHint'); if (!el) return;
-  const show = !!lastLm && !frozen;
+  const show = !!lastLm && !frozen && !(modeSel.value === 'gait' && fileMode);   // 第153版：歩行の解析の後は出さない
   if (show) cropLoad();   // 切り出して探す準備（タップしたときすぐ使えるように）
   el.classList.toggle('hidden', !show);
   const t = '測りたい人とは別のもの（ほかの人や機械など）に骨格の線が出ているときは、測りたい人をタップすると切り替わります';
@@ -2687,7 +2695,8 @@ function noteLines() {
 // 第124版の後：動作解析の保存画像。左＝ヘッダー・「動作解析」と日時・映像（線と数値）、右＝緑の帯の表と注釈（姿勢測定の保存画像と同じ作り）
 function composeMotion(when, reuse) {   // 第126版：reuse があれば録画中（描く絵を使い回し、毎回作り直さない）
   const C = reuse ? (composeMotion.cache = composeMotion.cache || {}) : null;
-  const vw = vidW() || 1280, vh = vidH() || 960;
+  const gsp = modeSel.value === 'gait' && gSet && fileMode ? gSetPic() : null;   // 第153版：歩行のセットは、正面と横を横並びにした絵
+  const vw = gsp ? gsp.width : (vidW() || 1280), vh = gsp ? gsp.height : (vidH() || 960);
   const Hp = Math.max(960, vh), leftW = Math.round(vw * Hp / vh), fs = Math.round(Hp / 34), lh = Math.round(fs * 1.5), panelW = Math.round(Hp * 1.25);
   const F = (sz, bold) => `${bold ? 'bold ' : ''}${Math.round(sz)}px -apple-system, "Hiragino Sans", sans-serif`;
   const hdT = document.querySelector('header.top'), hdR = hdT.getBoundingClientRect(), hk = leftW / hdR.width;
@@ -2697,6 +2706,7 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   // 映像（点と線・数字）をいったん元の大きさで描く
   let pic = C && C.pic; if (!pic || pic.width !== vw || pic.height !== vh) { pic = document.createElement('canvas'); pic.width = vw; pic.height = vh; if (C) C.pic = pic; }
   const pc = pic.getContext('2d'); pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, vw, vh);
+  if (gsp) pc.drawImage(gsp, 0, 0); else {
   pc.save(); if (mirrored()) { pc.translate(vw, 0); pc.scale(-1, 1); }
   try { pc.drawImage(frameSrc(), 0, 0, vw, vh); } catch (e) {}
   if (gridOn) drawGrid(pc, vw, vh);
@@ -2704,8 +2714,10 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   drawSkeleton(pc, lastLm, vw, vh);
   if (numOn) { const md0 = currentMode(); drawNumbers(pc, lastLm, lastRes, vw, vh, mirrored(), md0 ? modeNumList(md0, lastSide) : null); }
   if (comOn && lastLm) drawCom(pc, lastLm, vw, vh, mirrored());
-  pc.restore();
-  const md = currentMode(), rows = modeRows(md, lastSide, lastRes, lastHandRes, lastFaceRes);
+  pc.restore(); }
+  const md = currentMode(), rows = gsp ? modeRows(GAIT_DEF.gaitFront, gSet.F.side, gSet.F.res, null, null) : modeRows(md, lastSide, lastRes, lastHandRes, lastFaceRes);
+  const tbls = gsp ? [['正面', rows], ['横', modeRows(GAIT_DEF.gaitSide, gSet.S.side, gSet.S.res, null, null)]] : [['関節', rows]];   // 第153版：セットは正面と横の2つの表
+  const tGapH = fs * 1.6, tblH = tbls.reduce((a, [, rr], ti) => a + (ti ? tGapH : 0) + fs * 2.8 + fs * 0.4 + rr.reduce((b, r, ri) => b + lh + fs * 0.75 * (modeSel.value === 'motion' ? 0 : 0) + fs * 0.3, 0), 0);
   const gt = modeSel.value === 'gait', notes = (gt ? [NOTE0] : [MOTION_NOTE, NOTE0]).concat(noteLines());   // 第140版：歩行も同じ作り（注釈は画面と同じ）
   const gL = gt ? gaitImgLines() : [], gLs = (o) => o.b ? fs : o.s ? fs * 0.62 : fs * 0.8, gLh = (o) => o.b ? lh : o.s ? fs * 0.9 : fs * 1.2;   // 第140版：歩行の結果（画面の「歩行エラー解析の結果」と同じ）
   const gTxtW = panelW - fs * 2, gWrap = (o) => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(gLs(o), !!o.b); return noteWrap(cc, o.t, gTxtW); };
@@ -2720,8 +2732,8 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   const recCap = (ri) => { if (modeSel.value !== 'motion') return 0; const kk = motionRowKeys && motionRowKeys[ri] ? motionRowKeys[ri][0] : ''; return (SIGNED.has(kk) || kk === 'kneeVV') && kk !== 'comAP' ? 2 : 1; };   // 第146版：その行につく参考値の行数（符号つきは最大と最小の2行）
   const recNoteN = C ? (() => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(fs * 0.62); return notes.reduce((a, t) => a + nWrap(cc, t).length, 0); })() : 0;
   const recFull = modeSel.value === 'motion' && !recFacing;   // 録り始めに人の向きが読めていないときは、前と同じく一番長い場合の高さを取る（途中で行が増えても切れないように）
-  const recH = !C ? 0 : recFull ? Math.ceil(fs * 1.6 + gOff + fs * 2.8 + fs * 0.4 + 11 * (lh + fs * 1.5 + fs * 0.3) + fs * 0.8 + notes.length * 2 * fs * 0.9 + fs) : Math.ceil(Math.max(HB + Hp, fs * 1.6 + gOff + fs * 2.8 + fs * 0.4 + rows.reduce((a, r, ri) => a + lh + fs * 0.75 * recCap(ri) + fs * 0.3, 0) + fs * 0.8 + recNoteN * fs * 0.9 + fs));   // 第146版：一番長い場合ではなく、録り始めの表の実際の行数で取る（下に余白を作らない）
-  const oW = leftW + panelW, oH = Math.ceil(Math.max(HB + Hp, recH, gOff + fs * 3 + rows.length * lh * 2.2 + notes.length * fs * 1.2 + fs * 8));
+  const recH = !C ? 0 : recFull ? Math.ceil(fs * 1.6 + gOff + fs * 2.8 + fs * 0.4 + 11 * (lh + fs * 1.5 + fs * 0.3) + fs * 0.8 + notes.length * 2 * fs * 0.9 + fs) : gsp ? Math.ceil(Math.max(HB + Hp, fs * 1.6 + gOff + tblH + fs * 0.8 + recNoteN * fs * 0.9 + fs)) : Math.ceil(Math.max(HB + Hp, fs * 1.6 + gOff + fs * 2.8 + fs * 0.4 + rows.reduce((a, r, ri) => a + lh + fs * 0.75 * recCap(ri) + fs * 0.3, 0) + fs * 0.8 + recNoteN * fs * 0.9 + fs));   // 第146版：一番長い場合ではなく、録り始めの表の実際の行数で取る（下に余白を作らない）
+  const oW = leftW + panelW, oH = Math.ceil(Math.max(HB + Hp, recH, gOff + fs * 3 + tbls.reduce((a, t) => a + t[1].length, 0) * lh * 2.2 + tbls.length * fs * 4 + notes.length * fs * 1.2 + fs * 8));
   let out = C && C.out; if (!out || out.width !== oW || out.height < oH) { out = document.createElement('canvas'); out.width = oW; out.height = oH; if (C) C.out = out; }
   const c = out.getContext('2d'); if (c) c.setTransform(1, 0, 0, 1, 0, 0); if (!c) throw new Error('画面の絵を作れませんでした（メモリ不足の可能性）');
   c.fillStyle = '#000'; c.fillRect(0, 0, leftW, out.height); c.fillStyle = '#f4f2ec'; c.fillRect(leftW, 0, panelW, out.height);
@@ -2741,11 +2753,12 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   }
   const x0 = leftW + fs, cv = leftW + panelW - fs * 1.5, bh = fs * 2.8;
   let y = fs * 1.6 + gOff;
+  const strip = (t) => String(t).replace(/<[^>]*>/g, '');
+  tbls.forEach(([ttl, rows], ti) => { if (ti) y += tGapH;   // 第153版：表ごとに（セットは正面と横）
   c.fillStyle = '#5b6e4f'; c.fillRect(leftW + fs * 0.5, y - fs * 1.1, panelW - fs, bh);
   const mid = y - fs * 1.1 + bh / 2; c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textBaseline = 'middle';
-  c.textAlign = 'left'; c.fillText('関節', x0, mid); c.textAlign = 'right'; c.fillText('値', cv, mid); c.textBaseline = 'alphabetic';
+  c.textAlign = 'left'; c.fillText(ttl, x0, mid); c.textAlign = 'right'; c.fillText('値', cv, mid); c.textBaseline = 'alphabetic';
   y += bh + fs * 0.4;
-  const strip = (t) => String(t).replace(/<[^>]*>/g, '');
   rows.forEach(([n, vals, subs], ri) => {
     c.font = F(fs); c.fillStyle = '#1d2a1a'; c.textAlign = 'left'; c.fillText(strip(n), x0, y);
     c.font = F(fs * 1.2, true); c.textAlign = 'right'; c.fillText(strip(vals[0]), cv, y);
@@ -2754,6 +2767,7 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
     y += lh + fs * 0.75 * extra;
     if (ri < rows.length - 1) { c.strokeStyle = '#e4e1d8'; c.lineWidth = 1; c.beginPath(); c.moveTo(leftW + fs * 0.5, y - lh * 0.55); c.lineTo(leftW + panelW - fs * 0.5, y - lh * 0.55); c.stroke(); }   // 第129版：最後の行の下の区切り線は引かない（画面と同じ）
     y += fs * 0.3;
+  });
   });
   // 注釈と出典（表の下）
   y += fs * 0.8; c.textAlign = 'left'; c.font = F(fs * 0.62); c.fillStyle = '#5b6658';
@@ -3365,7 +3379,7 @@ function cycleSel(selId, btnId, label) {
   b.textContent = label + '：' + sel.options[sel.selectedIndex].text;
 }
 cycleSel('modelSel', 'modelBtn', '画質'); cycleSel('timerSel', 'timerBtn', 'タイマー');
-bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', modeSel.value === 'posture');   // 第92版：開いたときも姿勢測定なら読み込みを出さない
+bodyUiSync(); document.querySelector('.fileWrap').classList.toggle('hidden', ['posture', 'gait'].includes(modeSel.value));   // 第92版：開いたときも姿勢測定なら読み込みを出さない
 document.getElementById('formChkBtn').onclick = () => {   // 第131版：フォームチェック（青い影）の切り替え
   const i = FORMCHK.findIndex(q => q[0] === shKind); shKind = FORMCHK[(i + 1) % FORMCHK.length][0]; formChkSync();
   if (fileMode || frozen) drawPose(lastLm, lastHands, lastFace); if (frozen) makeShot(); renderMode(lastRes, lastHandRes, lastFaceRes);
@@ -3400,6 +3414,7 @@ function postNeedWho() { return modeSel.value === 'posture' && !(heightCm() && [
 document.getElementById('startBtn').onclick = async () => {
   if (postNeedWho()) { notify('身長と性別を入力してください'); renderAllNow(); return; }   // 第107版：入るまでカメラを始めない
   postAutoSide();   // 第82版
+  if (modeSel.value === 'gait' && subSel.value !== 'gaitFront') { subSel.value = 'gaitFront'; subSel.onchange(); }   // 第153版：リセットで正面から
   askMotion();
   resetStats();
   try {
@@ -3443,8 +3458,8 @@ function applyRate() {   // 選んだ再生速度を動画に反映する。受�
   for (const c of RATE_STEPS) { if (c > r && tryRate(c)) { rateUsed = c; say(`この端末のブラウザでは ${r}倍 を受け付けないため、受け付ける一番遅い ${c}倍 で再生しています`); return false; } }
   tryRate(1); rateUsed = 1; say(`この端末のブラウザでは ${r}倍 を受け付けないため、1倍で再生しています`); return false;
 }
-function playVid() { applyRate(); return video.play(); }
-function pauseVid() { try { video.pause(); } catch (e) {} }
+function playVid() { applyRate(); if (gSet) { const d = gSet.fv.duration; if (video.currentTime < d) { gSet.fv.currentTime = video.currentTime; gSet.fv.play().catch(() => {}); } } return video.play(); }
+function pauseVid() { try { video.pause(); } catch (e) {} try { if (gSet) gSet.fv.pause(); } catch (e) {} }
 const fileIn = document.getElementById('fileIn'), seekEl = document.getElementById('seek'), playBtn = document.getElementById('playBtn');
 let seekDragging = false;
 function fmtSec(t) { return (isFinite(t) ? t : 0).toFixed(2) + '秒'; }
@@ -3455,6 +3470,7 @@ function updVidBar() {
   playBtn.textContent = vidPlaying() ? '一時停止' : '再生';
 }
 function exitFile() {   // 動画をやめる（カメラに戻る前に呼ぶ）
+  gSetClose();   // 第153版
   fileMode = false;
   try { video.pause(); video.defaultPlaybackRate = 1; video.playbackRate = 1; } catch (e) {}   // カメラの映像は等速に戻す
   video.removeAttribute('src'); video.load();
@@ -3574,11 +3590,81 @@ async function openMedia(f) {   // 第141版：読み込みの処理（歩行の
     statusEl.textContent = '動画を読み込めませんでした：' + (e && e.message ? e.message : e) + '（「カメラ開始」でカメラに戻れます）';
   }
 }
+const gaitClips = { front: null, side: null };   // 第153版：セットの正面・横の録画（保存する動画で横に並べる）
+// 第153版：歩行のセット（正面と横）の表示。横の動画（video）を主にして、正面の動画を一緒に流し、解析で残した点で線を描く
+let gSet = null;
+async function gSetOpen() {
+  gSetClose(); if (!gaitClips.front || !gait.front || !gait.side) return;
+  const fv = document.createElement('video'); fv.muted = true; fv.playsInline = true; fv.setAttribute('playsinline', ''); fv.preload = 'auto';
+  const url = URL.createObjectURL(gaitClips.front.blob); fv.src = url;
+  await waitEvent(fv, 'loadeddata', 10000).catch(() => {});
+  if (!isFinite(fv.duration)) { const sk = waitEvent(fv, 'seeked', 10000); fv.currentTime = 1e9; await sk.catch(() => {}); }
+  const s0 = waitEvent(fv, 'seeked', 10000); fv.currentTime = 0; await s0.catch(() => {});
+  fv.addEventListener('ended', () => { if (rec && !rec.cam && video.ended) stopRec(); });
+  gSet = { fv, url, pic: document.createElement('canvas'), sub: [document.createElement('canvas'), document.createElement('canvas')] };
+  document.getElementById('stage').classList.add('gset');
+  gSetTick(true);
+}
+function gSetClose() {
+  if (!gSet) return; try { gSet.fv.pause(); URL.revokeObjectURL(gSet.url); } catch (e) {}
+  gSet = null; const st = document.getElementById('stage'); st.classList.remove('gset'); st.style.aspectRatio = '';
+}
+const gLmAt = (G, t) => G && G.lms ? G.lms[Math.max(0, Math.min(G.n - 1, Math.floor(t * G.fps)))] : null;
+function gSetSync() {   // 正面の動画を横の動画に合わせる（短い方は最後の場面で止まる）
+  const fv = gSet.fv, d = isFinite(fv.duration) ? fv.duration : 0, t = video.currentTime;
+  if (!video.paused && !video.ended) { if (fv.paused && t < d) fv.play().catch(() => {}); if (Math.abs(fv.currentTime - Math.min(t, d)) > 0.15 && t < d) fv.currentTime = Math.min(t, d); fv.playbackRate = video.playbackRate; }
+  else if (!(rec && video.ended && !fv.ended)) { if (!fv.paused) fv.pause(); if (Math.abs(fv.currentTime - Math.min(t, d)) > 0.04) fv.currentTime = Math.min(t, d); }
+}
+function gSetPic() {   // 左に正面、右に横（高さを揃える）。線・数字は解析で残した点で描く
+  const Fr = gait.front, Sd = gait.side, fv = gSet.fv;
+  const Hc = Math.max(Fr.h, Sd.h), aW = Math.round(Fr.w * Hc / Fr.h), bW = Math.round(Sd.w * Hc / Sd.h), gap = Math.round(Hc * 0.006);
+  const pic = gSet.pic; if (pic.width !== aW + gap + bW || pic.height !== Hc) { pic.width = aW + gap + bW; pic.height = Hc; }
+  const pc = pic.getContext('2d'); pc.fillStyle = '#f4f2ec'; pc.fillRect(0, 0, pic.width, pic.height);
+  const one = (i, G, src, t, md, dx, dw) => {
+    const sc = gSet.sub[i]; if (sc.width !== G.w || sc.height !== G.h) { sc.width = G.w; sc.height = G.h; }
+    const g = sc.getContext('2d'); g.clearRect(0, 0, G.w, G.h); try { g.drawImage(src, 0, 0, G.w, G.h); } catch (e) {}
+    const lm = gLmAt(G, t), res = lm ? computeAll(lm, G.w, G.h) : null, side = lm ? visibleSide(lm) : null;
+    if (gridOn) drawGrid(g, G.w, G.h);
+    drawSkeleton(g, lm, G.w, G.h);
+    if (numOn && lm) drawNumbers(g, lm, res, G.w, G.h, false, modeNumList(md, side));
+    pc.drawImage(sc, dx, 0, dw, Hc);
+    return { res, side };
+  };
+  const tS = video.currentTime, tF = gSet.fv.currentTime;
+  gSet.F = one(0, Fr, gSet.fv, tF, GAIT_DEF.gaitFront, 0, aW);
+  gSet.S = one(1, Sd, video, tS, GAIT_DEF.gaitSide, aW + gap, bW);
+  return pic;
+}
+function gSetTick(force) {
+  if (!gSet || !fileMode) return;
+  gSetSync();
+  const pic = gSetPic(), cv = document.getElementById('setCv');
+  if (cv.width !== pic.width || cv.height !== pic.height) { cv.width = pic.width; cv.height = pic.height; document.getElementById('stage').style.aspectRatio = `${pic.width} / ${pic.height}`; }
+  cv.getContext('2d').drawImage(pic, 0, 0);
+  { const ge = document.getElementById('guide'); if (!ge.classList.contains('note')) ge.classList.add('hidden'); }
+  lastSide = gSet.S.side || lastSide;
+  renderMode(gSet.S.res, null, null);
+}
+function gSetRowsHtml(rowsHtml) {   // 表：正面と横（行の作り方は renderMode の中のものを使う）
+  return rowsHtml(modeRows(GAIT_DEF.gaitFront, gSet.F ? gSet.F.side : null, gSet.F ? gSet.F.res : null, null, null)) +
+    '<tr class="ggap"><td colspan="4"></td></tr><tr class="gsec"><td>横</td><td></td><td style="text-align:right">値</td><td></td></tr>' +
+    rowsHtml(modeRows(GAIT_DEF.gaitSide, gSet.S ? gSet.S.side : null, gSet.S ? gSet.S.res : null, null, null));
+}
+async function gaitGoView(v, msg) {   // 第153版：カメラに戻って、次の向きの撮影に切り替える
+  subSel.value = v; subSel.onchange();
+  try { await startCamera(); } catch (e) { notify(e && e.message ? e.message : String(e)); return; }
+  resetStats(); clearSmoothing(); lastTime = -1; guideShow4();
+  statusEl.innerHTML = msg; recMsgHold = true;
+}
 async function gaitAfterRec(blob, mt) {   // 第141版：歩行のカメラの録画のあと、その動画を読み込んで歩行の解析にかける
   const f = new File([blob], 'walk_' + stamp().file.replace('pose_', '').replace('.png', mt.includes('mp4') ? '.mp4' : '.webm'), { type: mt });
   await openMedia(f); if (!fileMode) return;
   if (!isFinite(video.duration)) { const sk = waitEvent(video, 'seeked', 10000); video.currentTime = 1e9; await sk.catch(() => {}); const s0 = waitEvent(video, 'seeked', 10000); video.currentTime = 0; await s0.catch(() => {}); }   // 録った動画は長さが分からないことがあるため
-  await runGait();
+  const view = { gaitSide: 'side', gaitFront: 'front' }[subSel.value];
+  await runGait(true);
+  // 第153版：正面が終わったら、自動で横の撮影に切り替える。横が終わって正面とそろったら、デザインの入った動画を作る
+  if (view === 'front' && gait.front) { gaitClips.front = { blob, mt }; await gaitGoView('gaitSide', '<b>正面の解析が終わりました。横から撮影してください</b>'); return; }
+  if (view === 'side' && gait.side) { gaitClips.side = { blob, mt }; if (!gait.front) { await gaitGoView('gaitFront', '<b>先に正面から撮影してください</b>'); return; } await gSetOpen(); }
   if (!fileMode || rec || !gaitAny()) return;   // 第141版：解析が終わったら、デザインの入った動画を自動で作る（終わると「ビデオを保存」が出る）
   const s0 = waitEvent(video, 'seeked', 10000); video.currentTime = 0; await s0.catch(() => {});
   await startRec();
@@ -3965,7 +4051,7 @@ async function runGait() {
   gaitBusy = true; gaitStop = false; setGaitUI(true); pauseVid(); pickPrev = null;
   const keepT = video.currentTime;
   try {
-    statusEl.textContent = '歩行：動画のコマ数を確かめています…';
+    statusEl.innerHTML = '<b>解析中</b>';   // 第153版
     await seekWait(0);
     let fps = await detectFps(), fpsNote = '';
     if (!fps) { fps = 30; fpsNote = 'コマ数を確かめられなかったため、1秒30コマとして計算しました。'; }
@@ -3974,22 +4060,23 @@ async function runGait() {
     if (!isFinite(dur) || n < fps * 2) throw new Error('動画が短すぎます（2秒以上必要です）');
     const w = video.videoWidth, h = video.videoHeight, raw = {};
     GAIT_PTS.forEach(i => raw[i] = { x: new Array(n).fill(null), y: new Array(n).fill(null), v: new Array(n).fill(0) });
-    let miss = 0;
+    let miss = 0; const lms = new Array(n).fill(null);   // 第153版：コマごとの点を残す（セットの表示・保存動画で使う）
     for (let k = 0; k < n; k++) {
       if (gaitStop) throw new Error('解析をやめました');
       await seekWait((k + 0.5) / fps);
       const res = landmarker.detectForVideo(video, performance.now());
       const pk = pickPose(res, w, h, true), lm = pk ? pk.lm : null;   // 第31版
       lastLm = lm || null; lastRes = lm ? computeAll(lm, w, h) : null;
+      if (lm) lms[k] = lm.map(q => ({ x: q.x, y: q.y, z: q.z, visibility: q.visibility }));
       if (!lm) miss++; else GAIT_PTS.forEach(i => { if (lm[i]) { raw[i].x[k] = lm[i].x * w; raw[i].y[k] = lm[i].y * h; raw[i].v[k] = lm[i].visibility || 0; } });
-      if (k % 3 === 0 || k === n - 1) { drawPose(lastLm, null, null); updVidBar(); statusEl.textContent = `歩行を解析中… ${Math.round((k + 1) / n * 100)}%（「解析をやめる」で中止）`; }
+      if (k % 3 === 0 || k === n - 1) { drawPose(lastLm, null, null); updVidBar(); statusEl.innerHTML = `<b>解析中</b>　${Math.round((k + 1) / n * 100)}%（「解析をやめる」で中止）`; /* 第153版 */ }
     }
     if (miss > n * 0.3) throw new Error(`体を読み取れないコマが多すぎます（${miss}／${n}コマ）`);
     const S = {}; GAIT_PTS.forEach(i => { S[i] = { x: lowpass(gFill(raw[i].x), fps, GAIT_FC), y: lowpass(gFill(raw[i].y), fps, GAIT_FC), v: raw[i].v }; });
     S.h = h;
     const r = gaitAnalyze(view, S, fps, n);
-    gait[view] = Object.assign(r, { fps, n, miss, fpsNote, file: fileName });
-    statusEl.textContent = '歩行の解析が終わりました。下の「歩行エラー解析結果」をご覧ください。';
+    gait[view] = Object.assign(r, { fps, n, miss, fpsNote, file: fileName, lms, w, h });
+    statusEl.innerHTML = gait.side && gait.front ? '<b>歩行解析が完了しました</b>　下の「歩行エラー解析結果」をご覧ください。' : '';   // 第153版
   } catch (e) {
     notify('歩行：' + (e && e.message ? e.message : e));
   } finally {
@@ -4224,7 +4311,7 @@ function gaitWrapCount(L, fs, panelW) {   // 保存画像で折り返したと�
     let line = ''; for (const ch of t) { if (c.measureText(line + ch).width > gw && line) { n++; line = '　' + ch; } else line += ch; } if (line) n++; });
   return n;
 }
-function gaitAny() { return !!(gait.side || gait.front); }
+function gaitAny() { return !!(gait.side && gait.front); }   // 第153版：正面と横のセットがそろってから結果を出す
 function gaitSrcLines() {
   return [['side', '横から'], ['front', '正面（後ろ）から']].map(([k, nm]) => { const g = gait[k];
     return g ? `${nm}：${g.file}（1秒${g.fps}コマ・着地 左${g.ev.L.hs.length}回／右${g.ev.R.hs.length}回・読み取れないコマ${g.miss}）${g.fpsNote ? '（' + g.fpsNote + '）' : ''}${k === 'side' && g.sides.L.vis !== null && g.sides.R.vis !== null ? `　奥側の脚（${g.sides.L.vis < g.sides.R.vis ? '左' : '右'}）は点が隠れやすく、精度が下がります` : ''}` : `${nm}：未解析`; });
@@ -5407,11 +5494,13 @@ let recStopNote = '';   // 第23版：録画を途中で止めた理由
 async function startRec() {
   const cam = !fileMode;   // 第135版：カメラの録画（フリーモーション動作解析）
   if (frozen || rec || (cam && (!['motion', 'gait'].includes(modeSel.value) || imgMode || !running))) return;   // 第141版：歩行もカメラで録画できる
-  const gaitCam = cam && modeSel.value === 'gait' && !!stream;   // 第141版：歩行はカメラの映像そのものを録る（録ったあと歩行の解析にかけるため）
+  const gaitCam = cam && modeSel.value === 'gait' && !!stream;
+  if (gaitCam && subSel.value === 'gaitFront') { gait.side = gait.front = null; gaitClips.front = gaitClips.side = null; renderGait(); }   // 第153版：正面の録画を始めたら、新しい人のセットとして前の結果を消す   // 第141版：歩行はカメラの映像そのものを録る（録ったあと歩行の解析にかけるため）
   if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) { statusEl.textContent = 'この端末のブラウザでは録画できません'; return; }
   if (!cam && (video.ended || (isFinite(video.duration) && video.currentTime >= video.duration - 0.05))) {   // 最後まで行っていたら、最初から
     const sk = waitEvent(video, 'seeked', 5000); video.currentTime = 0; await sk.catch(() => {});
   }
+  if (gSet && !cam) { const s1 = waitEvent(gSet.fv, 'seeked', 5000); gSet.fv.currentTime = video.currentTime; await s1.catch(() => {}); }   // 第153版
   recBlob = null; vidSaveBtn.classList.add('hidden'); camVidSaveBtn.classList.add('hidden');
   if (cam) mgClear();   // 第135版：カメラの録画では、グラフを録画の始まりから描く
   const s = stamp(), type = recType();
@@ -5477,11 +5566,12 @@ camRecBtn.onclick = () => {   // 第139版：タイマーを選んでいると�
 function camRecSync() {   // 第135版：フリーモーション動作解析のカメラのときだけ出す（撮影して止めている間は出さない）
   const show = !!rec && rec.cam || (['motion', 'gait'].includes(modeSel.value) && !fileMode && !imgMode && !frozen);
   shootBtn.classList.toggle('hidden', modeSel.value === 'gait');
+  { const gm = modeSel.value === 'gait'; recBtn.classList.toggle('gHide', gm); document.getElementById('camBackBtn').classList.toggle('gHide', gm); document.getElementById('gaitBtn').classList.toggle('gHide', gm && !gaitBusy); }   // 第153版
   camRecBtn.classList.toggle('hidden', !show); camRecBtn.disabled = (!rec && !running) || !!counting;
   if (!show || fileMode) camVidSaveBtn.classList.add('hidden');
 }
 camRecSync();
-video.addEventListener('ended', () => { if (rec && !rec.cam) stopRec(); });
+video.addEventListener('ended', () => { if (rec && !rec.cam && !(gSet && !gSet.fv.ended && gSet.fv.currentTime < gSet.fv.duration - 0.05)) stopRec(); });   // 第153版：セットは長い方の終わりまで
 camVidSaveBtn.onclick = () => vidSaveBtn.onclick();   // 第135版
 vidSaveBtn.onclick = async () => {
   if (!recBlob) return;
