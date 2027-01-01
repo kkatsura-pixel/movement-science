@@ -2741,7 +2741,7 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   // 左上の白い部分：「動作解析」と日時（姿勢測定の「総合判定」の位置）
   const iy0 = Math.max(h1B + fs * 1.0, headMin), iRes = iy0 + fs * 1.2 + fs * 1.7, iEnd = iRes + fs * 0.7 + fs * 0.8, HB = Math.ceil(iEnd + fs * 1.2);
   const gOn = mgActive() && (mgData.size > 0 || !!reuse), gTop = fs * 0.5, gW = panelW - fs;   // 第130版：角度の推移（録画中は最初から枠を出して形を変えない）
-  const gRefL = gBoxH ? (() => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(fs * 0.62); return GAIT_REFS.flatMap(t => noteWrap(cc, t, panelW - fs * 2)); })() : [], gRefH = gRefL.length ? fs * 0.8 + gRefL.length * fs * 0.9 : 0;   // 第155版：結果の枠の下に、歩き方ごとの出典
+  const gRefL = gBoxH ? (() => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(fs * 0.62); const W = panelW - fs * 2, out = []; let line = ''; GAIT_REFS.join('、').split('、').map((t, k, A) => k < A.length - 1 ? t + '、' : t).forEach(tk => { if (line && cc.measureText(line + tk).width > W) { out.push(line); line = ''; } if (!line && cc.measureText(tk).width > W) noteWrap(cc, tk, W).forEach((u, j, B) => { if (j < B.length - 1) out.push(u); else line = u; }); else line += tk; }); if (line) out.push(line); return out; })()   /* 第158版：姿勢測定と同じく、名前つきで「、」でつないで続けて書く（出典ごとのかたまりで折り返す＝名前の途中で切らない） */ : [], gRefH = gRefL.length ? fs * 0.8 + gRefL.length * fs * 0.9 : 0;   // 第155版：結果の枠の下に、歩き方ごとの出典
   const gH = gOn ? mgBlock(document.createElement('canvas').getContext('2d'), 0, 0, gW, fs, false) : gBoxH + gRefH, gGap = gOn || gBoxH ? Math.round(fs * 2.8 * 0.92) : 0, gOff = gOn || gBoxH ? gH + gGap : 0;   // 表との間は姿勢測定と同じ（帯の高さの約0.9倍）
   // 第130版：録画では、表が一番長くなる場合（正面の11行、どの行にも参考の2行）の高さを最初から取っておく（途中で行が増えても下が切れないように）
   const nWrap = (cc, t) => { const tk = String(t).split('、').map((x, k, a) => k < a.length - 1 ? x + '、' : x), W = panelW - fs * 2, out = []; let line = '';   // 第148版：出典は「、」で区切ったかたまりごとに折り返す（名前の途中で切らない）
@@ -4396,7 +4396,7 @@ function gaitGap(L, i) { const o = L[i], p = L[i - 1]; return !!p && ((o.b && !p
 function renderGait() {
   const box = document.getElementById('gaitBox'), show = modeSel.value === 'gait' && gaitAny();
   box.classList.toggle('hidden', !show); const rf = document.getElementById('gaitRefs'); rf.classList.toggle('hidden', !show); if (!show) return;
-  rf.innerHTML = GAIT_REFS.map(t => `<div>${t.split('、').map((x, k, A) => `<span class="cite">${x}${k < A.length - 1 ? '、' : ''}</span>`).join('')}</div>`).join('');   // 「、」で区切ったかたまりごとに折り返す（姿勢測定・保存動画と同じ）   // 第155版：歩き方ごとの出典
+  rf.innerHTML = GAIT_REFS.join('、').split('、').map((t, k, A) => `<span class="cite">${t}${k < A.length - 1 ? '、' : ''}</span>`).join('');   // 第158版：姿勢測定と同じく、名前つきで続けて書く（出典ごとのかたまりで折り返す＝名前の途中で切らない）   // 「、」で区切ったかたまりごとに折り返す（姿勢測定・保存動画と同じ）   // 第155版：歩き方ごとの出典
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const PL = gaitPlainLines(), plain = PL.map((x, i) => { const g = gaitGap(PL, i) ? ' gg' : ''; return x.b ? `<div class="gr${g}">${esc(x.t)}</div>` : x.s ? `<div class="note${x.n ? ' nt' : ''}${g}">${esc(x.t)}</div>` : `<div class="go${g}">${esc(x.t)}</div>`; }).join('');
   document.getElementById('gaitText').innerHTML = !gaitAny() ? ''
