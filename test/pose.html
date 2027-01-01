@@ -246,7 +246,7 @@
   #gaitBox { background:#fff; border-radius:0; overflow:hidden; margin:24px 0 36px; padding:0; }
   #gaitBox .grfHead { background:#5b6e4f; color:#fff; font-weight:700; font-size:17px; height:58px; display:flex; align-items:center; padding:0 20px; margin:0; }
   #gaitBox #gaitText { padding:14px 22px 22px; }   /* 第155版：枠の下の余白は姿勢測定（総合判定の下 22px）と同じ */
-  #gaitRefs { margin:-26px 0 36px; }   /* 第155版：結果の枠のすぐ下 */
+  #gaitRefs { margin:0 0 36px; }   /* 第159版：枠と出典の間・出典と正面の帯の間は、姿勢測定の表と出典の間（36px）と同じ */
   #gaitBox #gaitClear { margin:6px 22px 20px; }
   #modeTable thead th { white-space:nowrap; }
   #modeTable.motion, #modeTable.gaitT { margin-top:24px; }
@@ -2741,8 +2741,8 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
   // 左上の白い部分：「動作解析」と日時（姿勢測定の「総合判定」の位置）
   const iy0 = Math.max(h1B + fs * 1.0, headMin), iRes = iy0 + fs * 1.2 + fs * 1.7, iEnd = iRes + fs * 0.7 + fs * 0.8, HB = Math.ceil(iEnd + fs * 1.2);
   const gOn = mgActive() && (mgData.size > 0 || !!reuse), gTop = fs * 0.5, gW = panelW - fs;   // 第130版：角度の推移（録画中は最初から枠を出して形を変えない）
-  const gRefL = gBoxH ? (() => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(fs * 0.62); const W = panelW - fs * 2, out = []; let line = ''; GAIT_REFS.join('、').split('、').map((t, k, A) => k < A.length - 1 ? t + '、' : t).forEach(tk => { if (line && cc.measureText(line + tk).width > W) { out.push(line); line = ''; } if (!line && cc.measureText(tk).width > W) noteWrap(cc, tk, W).forEach((u, j, B) => { if (j < B.length - 1) out.push(u); else line = u; }); else line += tk; }); if (line) out.push(line); return out; })()   /* 第158版：姿勢測定と同じく、名前つきで「、」でつないで続けて書く（出典ごとのかたまりで折り返す＝名前の途中で切らない） */ : [], gRefH = gRefL.length ? fs * 0.8 + gRefL.length * fs * 0.9 : 0;   // 第155版：結果の枠の下に、歩き方ごとの出典
-  const gH = gOn ? mgBlock(document.createElement('canvas').getContext('2d'), 0, 0, gW, fs, false) : gBoxH + gRefH, gGap = gOn || gBoxH ? Math.round(fs * 2.8 * 0.92) : 0, gOff = gOn || gBoxH ? gH + gGap : 0;   // 表との間は姿勢測定と同じ（帯の高さの約0.9倍）
+  const gRefL = gBoxH ? (() => { const cc = document.createElement('canvas').getContext('2d'); cc.font = F(fs * 0.62); const W = panelW - fs * 2, out = []; let line = ''; GAIT_REFS.join('、').split('、').map((t, k, A) => k < A.length - 1 ? t + '、' : t).forEach(tk => { if (line && cc.measureText(line + tk).width > W) { out.push(line); line = ''; } if (!line && cc.measureText(tk).width > W) noteWrap(cc, tk, W).forEach((u, j, B) => { if (j < B.length - 1) out.push(u); else line = u; }); else line += tk; }); if (line) out.push(line); return out; })()   /* 第158版：姿勢測定と同じく、名前つきで「、」でつないで続けて書く（出典ごとのかたまりで折り返す＝名前の途中で切らない） */ : [], gRefT = fs * 1.7, gRefH = gRefL.length ? gRefT + gRefL.length * fs * 0.9 : 0;   /* 第159版：枠と出典の間は、姿勢測定の枠と出典の間（約1.8倍）と同じ */   // 第155版：結果の枠の下に、歩き方ごとの出典
+  const gH = gOn ? mgBlock(document.createElement('canvas').getContext('2d'), 0, 0, gW, fs, false) : gBoxH + gRefH, gGap = gOn ? Math.round(fs * 2.8 * 0.92) : gBoxH ? Math.round(fs * 1.7) : 0,   /* 第159版：歩行は出典と正面の帯の間を、姿勢測定の出典と次の帯の間（約1.9倍）と同じに */ gOff = gOn || gBoxH ? gH + gGap : 0;   // 表との間は姿勢測定と同じ（帯の高さの約0.9倍）
   // 第130版：録画では、表が一番長くなる場合（正面の11行、どの行にも参考の2行）の高さを最初から取っておく（途中で行が増えても下が切れないように）
   const nWrap = (cc, t) => { const tk = String(t).split('、').map((x, k, a) => k < a.length - 1 ? x + '、' : x), W = panelW - fs * 2, out = []; let line = '';   // 第148版：出典は「、」で区切ったかたまりごとに折り返す（名前の途中で切らない）
     tk.forEach(x => { if (line && cc.measureText(line + x).width > W) { out.push(line); line = ''; } if (!line && cc.measureText(x).width > W) noteWrap(cc, x, W).forEach((u, j, A) => { if (j < A.length - 1) out.push(u); else line = u; }); else line += x; }); if (line) out.push(line); return out; };
@@ -2767,7 +2767,7 @@ function composeMotion(when, reuse) {   // 第126版：reuse があれば録画�
     c.font = F(fs * 1.1, true); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('歩行エラー解析結果', leftW + fs, gTop + fs * 1.4); c.textBaseline = 'alphabetic';
     let gy = gTop + gFirst;
     gL.forEach((o, i) => { if (i && gaitGap(gL, i)) gy += o.n ? fs * 0.8 : gGapH; c.font = F(gLs(o), !o.s); c.fillStyle = o.b ? '#d23c3c' : o.s ? '#5b6658' : '#e0702f'; gWrap(o).forEach(u => { c.fillText(u, leftW + fs, gy); gy += gLh(o); }); });
-    c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; gRefL.forEach((u, k) => c.fillText(u, leftW + fs, gTop + gBoxH + fs * 0.8 + fs * 0.62 + k * fs * 0.9));   // 第155版：歩き方ごとの出典（姿勢測定の出典と同じ文字）   // 第155版：歩き方の名前は赤、その下の行はオレンジ
+    c.font = F(fs * 0.62); c.fillStyle = '#5b6658'; gRefL.forEach((u, k) => c.fillText(u, leftW + fs, gTop + gBoxH + gRefT + fs * 0.62 + k * fs * 0.9));   // 第155版：歩き方ごとの出典（姿勢測定の出典と同じ文字）   // 第155版：歩き方の名前は赤、その下の行はオレンジ
   }
   const x0 = leftW + fs, cv = leftW + panelW - fs * 1.5, bh = fs * 2.8;
   let y = fs * 1.6 + gOff;
