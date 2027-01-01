@@ -479,7 +479,7 @@
   <div class="controls">
     <button id="shootBtn" class="shoot" disabled>撮影</button>
     <button id="camRecBtn" class="recb hidden" disabled>録画開始</button>   <!-- 第135版：フリーモーション動作解析のカメラの録画 -->
-    <button id="camVidSaveBtn" class="hidden">ビデオを保存</button>
+    <button id="camVidSaveBtn" class="hidden">解析動画を保存</button>
     <button id="timerBtn">タイマー：なし</button>
     <select id="timerSel" aria-label="タイマー" class="hidden">
       <option value="0">なし</option>
@@ -530,7 +530,7 @@
     <button id="gaitBtn" class="hidden">歩行を解析</button>
     <button id="formBtn" class="hidden">動作を解析</button>
     <button id="recBtn" class="recb">録画開始</button>
-    <button id="vidSaveBtn" class="hidden">ビデオを保存</button>
+    <button id="vidSaveBtn" class="hidden">解析動画を保存</button>
     <button id="camBackBtn">カメラに戻る</button>
   </div>
   <div id="status">「カメラ開始」か「読み込み」を押してください</div>
@@ -652,6 +652,7 @@
 const P = { NOSE:0, L_EYE:2, R_EYE:5, L_EAR:7, R_EAR:8, L_SH:11, R_SH:12, L_EL:13, R_EL:14, L_WR:15, R_WR:16,
   L_IDX:19, R_IDX:20, L_HIP:23, R_HIP:24, L_KN:25, R_KN:26, L_AN:27, R_AN:28, L_HEEL:29, R_HEEL:30, L_FT:31, R_FT:32 };
 let grf = null, grfBusy = false, grfStop = false;
+let gaitQuiet = false, gaitDiscard = false;   // 第154版：リセットで解析・録画をやめるとき（知らせを出さない・録った動画を使わない）
 let gaitBusy = false, gaitStop = false, formBusy = false, formStop = false;   // 第29版：歩行の解析中か・やめる合図   // 第21版：床反力の解析結果・解析中か・やめる合図
 let t3On = false, lastWorld = null, last3D = null;   // 第20版：3Dの角度（最初は切）
 let comOn = false;   // 第19版：重心の表示（最初は切。表の計算より前に宣言しておく）
@@ -3414,7 +3415,10 @@ function postNeedWho() { return modeSel.value === 'posture' && !(heightCm() && [
 document.getElementById('startBtn').onclick = async () => {
   if (postNeedWho()) { notify('身長と性別を入力してください'); renderAllNow(); return; }   // 第107版：入るまでカメラを始めない
   postAutoSide();   // 第82版
-  if (modeSel.value === 'gait' && subSel.value !== 'gaitFront') { subSel.value = 'gaitFront'; subSel.onchange(); }   // 第153版：リセットで正面から
+  if (modeSel.value === 'gait') {   // 第154版：リセットで、今撮っているところ（正面または横）を取り直す。正面と横がそろった後は、次の人のために正面へ
+    if (rec && rec.cam) { gaitDiscard = true; stopRec(); } if (gaitBusy) { gaitQuiet = true; gaitStop = true; }
+    const v = gait.front && gait.side ? 'gaitFront' : subSel.value; if (subSel.value !== v) { subSel.value = v; subSel.onchange(); }
+  }
   askMotion();
   resetStats();
   try {
@@ -3656,7 +3660,9 @@ async function gaitGoView(v, msg) {   // 第153版：カメラに戻って、次
   resetStats(); clearSmoothing(); lastTime = -1; guideShow4();
   statusEl.innerHTML = msg; recMsgHold = true;
 }
-async function gaitAfterRec(blob, mt) {   // 第141版：歩行のカメラの録画のあと、その動画を読み込んで歩行の解析にかける
+async function gaitAfterRec(blob, mt) {
+  if (gaitDiscard) { gaitDiscard = false; return; }   // 第154版：リセットで止めた録画は使わない
+  // 第141版：歩行のカメラの録画のあと、その動画を読み込んで歩行の解析にかける
   const f = new File([blob], 'walk_' + stamp().file.replace('pose_', '').replace('.png', mt.includes('mp4') ? '.mp4' : '.webm'), { type: mt });
   await openMedia(f); if (!fileMode) return;
   if (!isFinite(video.duration)) { const sk = waitEvent(video, 'seeked', 10000); video.currentTime = 1e9; await sk.catch(() => {}); const s0 = waitEvent(video, 'seeked', 10000); video.currentTime = 0; await s0.catch(() => {}); }   // 録った動画は長さが分からないことがあるため
@@ -4042,6 +4048,7 @@ function gPeaks(sig, fps, sign) {   // 一番前（sign=1）・一番後ろ（si
 function setGaitUI(on) {
   GRF_LOCK.concat(['grfBtn']).forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on; });
   const b = document.getElementById('gaitBtn'); b.disabled = false; b.textContent = on ? '解析をやめる' : '歩行を解析'; b.classList.toggle('on', on);
+  if (modeSel.value === 'gait') document.getElementById('startBtn').disabled = false;   // 第154版：解析中も「リセット」で取り直せる
 }
 async function runGait() {
   if (gaitBusy) { gaitStop = true; return; }
@@ -4069,7 +4076,7 @@ async function runGait() {
       lastLm = lm || null; lastRes = lm ? computeAll(lm, w, h) : null;
       if (lm) lms[k] = lm.map(q => ({ x: q.x, y: q.y, z: q.z, visibility: q.visibility }));
       if (!lm) miss++; else GAIT_PTS.forEach(i => { if (lm[i]) { raw[i].x[k] = lm[i].x * w; raw[i].y[k] = lm[i].y * h; raw[i].v[k] = lm[i].visibility || 0; } });
-      if (k % 3 === 0 || k === n - 1) { drawPose(lastLm, null, null); updVidBar(); statusEl.innerHTML = `<b>解析中</b>　${Math.round((k + 1) / n * 100)}%（「解析をやめる」で中止）`; /* 第153版 */ }
+      if (k % 3 === 0 || k === n - 1) { drawPose(lastLm, null, null); updVidBar(); statusEl.innerHTML = `<b>解析中</b>　${Math.round((k + 1) / n * 100)}%`; /* 第153版 */ }
     }
     if (miss > n * 0.3) throw new Error(`体を読み取れないコマが多すぎます（${miss}／${n}コマ）`);
     const S = {}; GAIT_PTS.forEach(i => { S[i] = { x: lowpass(gFill(raw[i].x), fps, GAIT_FC), y: lowpass(gFill(raw[i].y), fps, GAIT_FC), v: raw[i].v }; });
@@ -4078,9 +4085,11 @@ async function runGait() {
     gait[view] = Object.assign(r, { fps, n, miss, fpsNote, file: fileName, lms, w, h });
     statusEl.innerHTML = gait.side && gait.front ? '<b>歩行解析が完了しました</b>　下の「歩行エラー解析結果」をご覧ください。' : '';   // 第153版
   } catch (e) {
-    notify('歩行：' + (e && e.message ? e.message : e));
+    if (!gaitQuiet) notify('歩行：' + (e && e.message ? e.message : e));
   } finally {
-    gaitBusy = false; setGaitUI(false); clearSmoothing(); lastTime = -1; recMsgHold = true;
+    gaitBusy = false; setGaitUI(false);
+    if (gaitQuiet) { gaitQuiet = false; return; }   // 第154版：リセットでやめたときは、カメラの画面をそのままにする
+    clearSmoothing(); lastTime = -1; recMsgHold = true;
     try { await seekWait(Math.min(keepT, video.duration || 0)); } catch (e) {}
     renderGait(); renderAllNow(); if (frozen) makeShot();
   }
@@ -5523,10 +5532,10 @@ async function startRec() {
     const mt = (mr.mimeType || type || 'video/webm').split(';')[0];
     recBlob = new Blob(chunks, { type: mt });
     recName = s.file.replace('pose_', 'analysis_').replace('.png', mt.includes('mp4') ? '.mp4' : '.webm');
-    if (!recBlob.size) { recBlob = null; statusEl.textContent = '録画できませんでした（中身が空でした）'; recMsgHold = true; return; }
+    if (!recBlob.size) { recBlob = null; statusEl.innerHTML = '<b>録画できませんでした。再度録画してください</b>';   /* 第154版 */ recMsgHold = true; return; }
     if (gaitCam) { const b = recBlob; recBlob = null; gaitAfterRec(b, mt); return; }   // 第141版：歩行は録った動画をそのまま読み込んで解析する
     const sv = cam ? camVidSaveBtn : vidSaveBtn; sv.classList.remove('hidden'); sv.disabled = false;
-    statusEl.textContent = (recStopNote ? recStopNote + '。' : '') + (cam ? `録画しました（${fmtSec(tEnd - t0)}）。「ビデオを保存」で保存できます。` : `録画しました（動画の ${fmtSec(t0)}〜${fmtSec(tEnd)}）。「ビデオを保存」で保存できます。`); recMsgHold = true;
+    statusEl.innerHTML = (recStopNote ? String(recStopNote).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '。' : '') + '<b>録画しました。「解析動画を保存」で保存できます。</b>'; recMsgHold = true;   // 第154版
   };
   rec = { cv, ctx: ctx2, scale, when: s.text, mr, last: performance.now(), setEnd: (t) => { tEnd = t; }, work: document.createElement('canvas'), srcH, cam, t0, gaitCam };
   recStopNote = '';
@@ -5566,7 +5575,7 @@ camRecBtn.onclick = () => {   // 第139版：タイマーを選んでいると�
 function camRecSync() {   // 第135版：フリーモーション動作解析のカメラのときだけ出す（撮影して止めている間は出さない）
   const show = !!rec && rec.cam || (['motion', 'gait'].includes(modeSel.value) && !fileMode && !imgMode && !frozen);
   shootBtn.classList.toggle('hidden', modeSel.value === 'gait');
-  { const gm = modeSel.value === 'gait'; recBtn.classList.toggle('gHide', gm); document.getElementById('camBackBtn').classList.toggle('gHide', gm); document.getElementById('gaitBtn').classList.toggle('gHide', gm && !gaitBusy); }   // 第153版
+  { const gm = modeSel.value === 'gait'; recBtn.classList.toggle('gHide', gm); document.getElementById('camBackBtn').classList.toggle('gHide', gm); document.getElementById('gaitBtn').classList.toggle('gHide', gm);   /* 第154版：「解析をやめる」も出さない（「リセット」でやめられる） */ }   // 第153版
   camRecBtn.classList.toggle('hidden', !show); camRecBtn.disabled = (!rec && !running) || !!counting;
   if (!show || fileMode) camVidSaveBtn.classList.add('hidden');
 }
